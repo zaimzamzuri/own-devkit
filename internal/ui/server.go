@@ -72,6 +72,8 @@ func Start(ctx context.Context, st *stack.Stack, version string) (string, error)
 	srv := &http.Server{Handler: s.routes(), ReadHeaderTimeout: 10 * time.Second}
 	go srv.Serve(ln)
 	go s.updateLoop(ctx)
+	st.RunPulse(ctx)
+	go st.ResumeShares(ctx)
 	go func() {
 		<-ctx.Done()
 		srv.Close()
@@ -127,6 +129,8 @@ func (s *Server) routes() http.Handler {
 	api("POST /api/update/check", s.updateCheck)
 	api("POST /api/update", s.updateInstall)
 	s.moreRoutes(api)
+	s.projectRoutes(api)
+	s.kitRoutes(api)
 	return m
 }
 
@@ -222,7 +226,7 @@ func (s *Server) state(r *http.Request) (any, error) {
 		editor = t.Name
 	}
 	return map[string]any{"version": s.version, "root": s.stack.Root, "portable": s.stack.Portable, "catalog": catalog.All().Generated,
-		"editor": editor, "update": s.updateView(), "noLinks": s.stack.NoLinks,
+		"editor": editor, "update": s.updateView(), "noLinks": s.stack.NoLinks, "mica": Mica,
 		"projectsDir": set.Projects, "webPort": set.WebPort, "tools": tools, "projects": projects, "windows": runtime.GOOS == "windows"}, nil
 }
 

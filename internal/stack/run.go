@@ -1,0 +1,523 @@
+package stack
+
+// Projects that run. OWN DevKit gets a project going from what it is
+// (package project says): the tool versions it asks for, installed if
+// missing; its database server started and its database made; its setup
+// steps (composer install, npm install, a .env pointing at OWN DevKit's
+// database and mail catcher, migrations); then its dev servers, in the
+// background, each on a port of its own, with its .localhost address
+// forwarding to them.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/zaimzamzuri/own-devkit/internal/catalog"
+	"github.com/zaimzamzuri/own-devkit/internal/project"
+)
+
+// firstProjectPort is where projects' dev server ports start; each project
+// has two (its server, and a second for a front-end build such as Vite).
+const firstProjectPort = 3100
+
+// ProjectPort is a project's own port, the same every time.
+func (s *Stack) ProjectPort(name string) int {
+	if p := s.Settings().ProjectPorts[name]; p > 0 {
+		return p
+	}
+	taken := map[int]bool{}
+	for _, p := range s.Settings().ProjectPorts {
+		taken[p] = true
+	}
+	p := firstProjectPort
+	for taken[p] || listening(p) || listening(p+1) {
+		p += 2
+	}
+	s.Update(func(st *Settings) {
+		if st.ProjectPorts == nil {
+			st.ProjectPorts = map[string]int{}
+		}
+		st.ProjectPorts[name] = p
+	})
+	return p
+}
+
+// ProjectDir is a project's folder.
+func (s *Stack) ProjectDir(name string) string { return filepath.Join(s.Settings().Projects, name) }
+
+// versionFor is the version of a tool a project uses: what its own.toml
+// asks for, else what OWN DevKit picked for it, else the one in use.
+func (s *Stack) versionFor(tool, dir string) string {
+	if want, _ := ProjectVersions(dir); want[tool] != "" {
+		if v := s.Match(tool, want[tool]); v != "" {
+			return v
+		}
+	}
+	if p := s.Settings().Pins[filepath.Base(dir)][tool]; p != "" {
+		if v := s.Match(tool, p); v != "" {
+			return v
+		}
+	}
+	return s.Active(tool)
+}
+
+// atLeast says whether version v is on line min or newer (8.4.28 ≥ 8.2).
+func atLeast(v, min string) bool {
+	if min == "" {
+		return true
+	}
+	parts := strings.Split(v, ".")
+	n := len(strings.Split(min, "."))
+	if len(parts) > n {
+		parts = parts[:n]
+	}
+	return !catalog.Less(strings.Join(parts, "."), min)
+}
+
+// ensureTool finds a version of a tool that's new enough, installing the
+// newest that is when none is.
+func (s *Stack) ensureTool(ctx context.Context, t catalog.Tool, min string, progress Progress) (string, error) {
+	if v := s.Active(t.Name); v != "" && atLeast(v, min) {
+		return v, nil
+	}
+	for _, v := range s.Installed(t.Name) {
+		if atLeast(v, min) {
+			return v, nil
+		}
+	}
+	var pick *catalog.Build
+	for i := range t.Versions {
+		b := t.Versions[i]
+		if atLeast(b.Version, min) && (pick == nil || catalog.Less(pick.Version, b.Version)) {
+			pick = &b
+		}
+	}
+	if pick == nil {
+		return "", fmt.Errorf("it needs %s %s or newer, and OWN DevKit's newest is older", t.Title, min)
+	}
+	if err := s.Install(ctx, t, *pick, progress); err != nil {
+		return "", err
+	}
+	return pick.Version, nil
+}
+
+// pin keeps the version a project uses when it isn't the one in use.
+func (s *Stack) pin(project, tool, version string) {
+	s.Update(func(st *Settings) {
+		if st.Pins == nil {
+			st.Pins = map[string]map[string]string{}
+		}
+		if st.Pins[project] == nil {
+			st.Pins[project] = map[string]string{}
+		}
+		if version == "" || version == st.Active[tool] {
+			delete(st.Pins[project], tool)
+			return
+		}
+		st.Pins[project][tool] = version
+	})
+}
+
+// Prepare readies a project: its tools, its services and database, then
+// the setup steps it hasn't had yet.
+func (s *Stack) Prepare(ctx context.Context, in project.Info, step func(string), progress Progress) error {
+	for _, n := range in.Needs {
+		t, err := catalog.Get(n.Tool)
+		if err != nil {
+			continue
+		}
+		if v := s.versionFor(t.Name, in.Dir); v != "" && atLeast(v, n.Min) {
+			continue
+		}
+		step("Getting " + t.Title + map[bool]string{true: "", false: " " + n.Min + " or newer"}[n.Min == ""])
+		v, err := s.ensureTool(ctx, t, n.Min, progress)
+		if err != nil {
+			return err
+		}
+		if t.Service == nil {
+			s.pin(in.Name, t.Name, v)
+		}
+	}
+	for _, n := range in.Needs {
+		if t, err := catalog.Get(n.Tool); err == nil && t.Service != nil && !s.State(t).Running {
+			step("Starting " + t.Title)
+			if err := s.Start(ctx, t); err != nil {
+				return err
+			}
+		}
+	}
+	// Mail goes to Mailpit when it's here.
+	if t, err := catalog.Get("mailpit"); err == nil && s.Active("mailpit") != "" && !s.State(t).Running {
+		s.Start(ctx, t)
+	}
+	if in.DBTool != "" && in.Database != "" {
+		step("Making its database, " + in.Database)
+		if err := s.createDatabase(ctx, in.DBTool, in.Database); err != nil {
+			return err
+		}
+	}
+	for _, c := range in.Setup {
+		if s.stepDone(in, c) {
+			continue
+		}
+		step(c.Show)
+		if err := s.runStep(ctx, in, c); err != nil {
+			return fmt.Errorf("%s didn't work: %w", c.Show, err)
+		}
+	}
+	return nil
+}
+
+func (s *Stack) markerDir(name string) string {
+	return filepath.Join(s.DataDir("projects"), siteName(name))
+}
+
+func (s *Stack) stepDone(in project.Info, c project.Command) bool {
+	switch c.Unless {
+	case "":
+		return false
+	case "app-key":
+		return regexp.MustCompile(`(?m)^APP_KEY=\S+`).MatchString(readFile(filepath.Join(in.Dir, ".env")))
+	case "migrated":
+		return fileExists(filepath.Join(s.markerDir(in.Name), "migrated"))
+	}
+	return fileExists(filepath.Join(in.Dir, filepath.FromSlash(c.Unless)))
+}
+
+func readFile(p string) string {
+	b, _ := os.ReadFile(p)
+	return string(b)
+}
+
+// ProjectEnv is the environment a project's commands run with: the
+// versions it uses on PATH, the kit's settings, and its port.
+func (s *Stack) ProjectEnv(in project.Info) ([]string, error) {
+	env, _, err := s.Env(in.Dir)
+	if err != nil {
+		return nil, err
+	}
+	port := s.ProjectPort(in.Name)
+	return withEnv(env, []string{"PORT=" + strconv.Itoa(port), "BROWSER=none"}), nil
+}
+
+// expand fills a command's {port}, {port2} and {python}.
+func (s *Stack) expand(in project.Info, args []string) []string {
+	port := s.ProjectPort(in.Name)
+	python := "python"
+	for _, p := range []string{filepath.Join(in.Dir, ".venv", "Scripts", "python.exe"), filepath.Join(in.Dir, ".venv", "bin", "python")} {
+		if fileExists(p) {
+			python = p
+		}
+	}
+	r := strings.NewReplacer("{port}", strconv.Itoa(port), "{port2}", strconv.Itoa(port+1), "{python}", python)
+	out := make([]string, len(args))
+	for i, a := range args {
+		out[i] = r.Replace(a)
+	}
+	return out
+}
+
+// lookPathIn finds a program on an environment's PATH (npm is npm.cmd).
+func lookPathIn(env []string, name string) (string, error) {
+	if filepath.IsAbs(name) {
+		return name, nil
+	}
+	var path string
+	for _, e := range env {
+		if k, v, ok := strings.Cut(e, "="); ok && strings.EqualFold(k, "PATH") {
+			path = v
+		}
+	}
+	exts := []string{""}
+	if exeSuffix != "" && filepath.Ext(name) == "" {
+		exts = []string{".exe", ".cmd", ".bat", ".com"}
+	}
+	for _, dir := range filepath.SplitList(path) {
+		for _, x := range exts {
+			p := filepath.Join(dir, name+x)
+			if st, err := os.Stat(p); err == nil && !st.IsDir() {
+				return p, nil
+			}
+		}
+	}
+	return "", fmt.Errorf("%s isn't installed (or isn't on the project's PATH)", name)
+}
+
+// command makes a project command ready to run.
+func (s *Stack) command(ctx context.Context, in project.Info, args []string) (*exec.Cmd, error) {
+	env, err := s.ProjectEnv(in)
+	if err != nil {
+		return nil, err
+	}
+	args = s.expand(in, args)
+	prog, err := lookPathIn(env, args[0])
+	if err != nil && (args[0] == "pnpm" || args[0] == "yarn") {
+		// Node.js brings them through Corepack.
+		if cp, cerr := lookPathIn(env, "corepack"); cerr == nil {
+			c := exec.CommandContext(ctx, cp, "enable")
+			c.Env = env
+			hide(c)
+			c.Run()
+			prog, err = lookPathIn(env, args[0])
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	var cmd *exec.Cmd
+	if ctx != nil {
+		cmd = exec.CommandContext(ctx, prog, args[1:]...)
+	} else {
+		cmd = exec.Command(prog, args[1:]...)
+	}
+	cmd.Dir, cmd.Env = in.Dir, env
+	hide(cmd)
+	return cmd, nil
+}
+
+// projectLog is the log of a project's setup, or of one of its commands.
+func (s *Stack) projectLog(name, cmd string) string {
+	if cmd == "" {
+		return s.logFile("proj-" + siteName(name))
+	}
+	return s.logFile("proj-" + siteName(name) + "--" + cmd)
+}
+
+// RunIn runs one command in a project's folder, to its end, logged.
+func (s *Stack) RunIn(ctx context.Context, in project.Info, c project.Command) error {
+	return s.runStep(ctx, in, c)
+}
+
+func (s *Stack) runStep(ctx context.Context, in project.Info, c project.Command) error {
+	if c.Args[0] == "copy-env" {
+		return s.copyEnv(in)
+	}
+	cmd, err := s.command(ctx, in, c.Args)
+	if err != nil {
+		return err
+	}
+	log, err := os.OpenFile(s.projectLog(in.Name, ""), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(log, "\n$ %s\n", c.Show)
+	cmd.Stdout, cmd.Stderr = log, log
+	err = cmd.Run()
+	log.Close()
+	if err != nil {
+		return fmt.Errorf("%v: %s", err, lastLines(tail(s.projectLog(in.Name, ""), 4096), 3))
+	}
+	switch c.Unless {
+	case "migrated":
+		os.MkdirAll(s.markerDir(in.Name), 0o755)
+		os.WriteFile(filepath.Join(s.markerDir(in.Name), "migrated"), nil, 0o644)
+	case ".venv/.own-installed":
+		os.WriteFile(filepath.Join(in.Dir, ".venv", ".own-installed"), nil, 0o644)
+	}
+	return nil
+}
+
+// tail is the end of a file.
+func tail(path string, n int64) string {
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	st, _ := f.Stat()
+	off := st.Size() - n
+	if off < 0 {
+		off = 0
+	}
+	b := make([]byte, st.Size()-off)
+	f.ReadAt(b, off)
+	return string(b)
+}
+
+// copyEnv makes .env from .env.example, pointed at OWN DevKit's database,
+// mail catcher and the project's own address.
+func (s *Stack) copyEnv(in project.Info) error {
+	text := readFile(filepath.Join(in.Dir, ".env.example"))
+	set := map[string]string{"APP_URL": s.SiteURL(in.Name)}
+	if t, err := catalog.Get(in.DBTool); err == nil && t.Service != nil {
+		user := "root"
+		if in.DBTool == "postgresql" {
+			user = "postgres"
+		}
+		set["DB_HOST"], set["DB_PORT"], set["DB_USERNAME"], set["DB_PASSWORD"], set["DB_DATABASE"] = "127.0.0.1", strconv.Itoa(s.portOf(t)), user, "", in.Database
+	}
+	if t, err := catalog.Get("mailpit"); err == nil && s.Active("mailpit") != "" {
+		set["MAIL_MAILER"], set["MAIL_HOST"], set["MAIL_PORT"] = "smtp", "127.0.0.1", strconv.Itoa(s.portOf(t))
+	}
+	return os.WriteFile(filepath.Join(in.Dir, ".env"), []byte(setEnvKeys(text, set)), 0o644)
+}
+
+// setEnvKeys sets KEY=value lines in a .env, uncommenting "# KEY=" ones.
+func setEnvKeys(text string, set map[string]string) string {
+	for k, v := range set {
+		re := regexp.MustCompile(`(?m)^#?\s*` + regexp.QuoteMeta(k) + `=.*$`)
+		line := k + "=" + v
+		if re.MatchString(text) {
+			done := false
+			text = re.ReplaceAllStringFunc(text, func(string) string {
+				if done {
+					return ""
+				}
+				done = true
+				return line
+			})
+		} else {
+			text = strings.TrimRight(text, "\r\n") + "\n" + line + "\n"
+		}
+	}
+	return text
+}
+
+var dbNameRe = regexp.MustCompile(`^[A-Za-z0-9_]{1,64}$`)
+
+// createDatabase makes a database if it isn't there.
+func (s *Stack) createDatabase(ctx context.Context, tool, name string) error {
+	if !dbNameRe.MatchString(name) {
+		return fmt.Errorf("the database name %q has characters OWN DevKit won't use; rename it in .env", name)
+	}
+	t, err := catalog.Get(tool)
+	if err != nil {
+		return err
+	}
+	v := s.Active(tool)
+	if v == "" {
+		return errors.New(t.Title + " isn't installed")
+	}
+	bin := filepath.Join(s.ToolDir(tool, v), "bin")
+	port := strconv.Itoa(s.portOf(t))
+	switch tool {
+	case "mariadb":
+		client := filepath.Join(bin, "mariadb"+exeSuffix)
+		if !fileExists(client) {
+			client = filepath.Join(bin, "mysql"+exeSuffix)
+		}
+		return s.run(ctx, "mariadb", client, "-u", "root", "-h", "127.0.0.1", "-P", port, "-e",
+			"CREATE DATABASE IF NOT EXISTS `"+name+"` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci")
+	case "postgresql":
+		out, _ := exec.CommandContext(ctx, filepath.Join(bin, "psql"+exeSuffix), "-U", "postgres", "-h", "127.0.0.1", "-p", port, "-d", "postgres", "-tAc",
+			"SELECT 1 FROM pg_database WHERE datname='"+name+"'").Output()
+		if strings.TrimSpace(string(out)) == "1" {
+			return nil
+		}
+		return s.run(ctx, "postgresql", filepath.Join(bin, "createdb"+exeSuffix), "-U", "postgres", "-h", "127.0.0.1", "-p", port, name)
+	}
+	return nil
+}
+
+// procPrefix is how a project's processes are named in run\ and logs\.
+func procPrefix(name string) string { return "proj-" + siteName(name) + "--" }
+
+// RunProject starts a project's dev servers (after Prepare), then has the
+// web server pick up its address.
+func (s *Stack) RunProject(ctx context.Context, in project.Info) error {
+	s.StopProject(in.Name)
+	for _, c := range in.Dev {
+		cmd, err := s.command(nil, in, c.Args)
+		if err != nil {
+			return err
+		}
+		if err := s.spawnCmd(procPrefix(in.Name)+c.Name, s.projectLog(in.Name, c.Name), cmd, c.Show); err != nil {
+			return fmt.Errorf("%s didn't start: %w", c.Show, err)
+		}
+	}
+	if in.Serve != "" {
+		return s.RefreshWeb(ctx)
+	}
+	return nil
+}
+
+// StopProject stops a project's dev servers.
+func (s *Stack) StopProject(name string) { s.stopPIDs(procPrefix(name)) }
+
+// ProcState is one of a project's running commands.
+type ProcState struct {
+	Name    string `json:"name"`
+	Show    string `json:"show"`
+	Running bool   `json:"running"`
+	Serves  bool   `json:"serves,omitempty"`
+}
+
+// ProjectState is how a project is.
+type ProjectState struct {
+	Running bool        `json:"running"`
+	Procs   []ProcState `json:"procs"`
+	Port    int         `json:"port,omitempty"`
+	// Pending are its setup steps still to do.
+	Pending []string `json:"pending,omitempty"`
+}
+
+// ProjectStatus says what of a project runs.
+func (s *Stack) ProjectStatus(in project.Info) ProjectState {
+	st := ProjectState{Procs: []ProcState{}}
+	for _, c := range in.Dev {
+		p := ProcState{Name: c.Name, Show: c.Show, Serves: c.Serves, Running: s.pidAlive(procPrefix(in.Name) + c.Name)}
+		st.Running = st.Running || p.Running
+		st.Procs = append(st.Procs, p)
+	}
+	if len(in.Dev) > 0 {
+		st.Port = s.ProjectPort(in.Name)
+	} else if in.Serve != "" || in.Kind == "folder" {
+		// PHP and static projects (and plain folders) run whenever the web server does.
+		if t, err := catalog.Get("caddy"); err == nil {
+			st.Running = s.ours(t)
+		}
+	}
+	for _, c := range in.Setup {
+		if !s.stepDone(in, c) {
+			st.Pending = append(st.Pending, c.Show)
+		}
+	}
+	return st
+}
+
+func (s *Stack) pidAlive(name string) bool {
+	b, err := os.ReadFile(filepath.Join(s.Root, "run", name+".pid"))
+	if err != nil {
+		return false
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(b)))
+	return err == nil && pid > 0 && alive(pid)
+}
+
+// spawnCmd starts a prepared command in the background, its output in a
+// log, and keeps its process ID.
+func (s *Stack) spawnCmd(name, logPath string, cmd *exec.Cmd, show string) error {
+	log, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	defer log.Close()
+	fmt.Fprintf(log, "\n$ %s\n", show)
+	cmd.Stdout, cmd.Stderr = log, log
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	pid := cmd.Process.Pid
+	cmd.Process.Release()
+	return os.WriteFile(filepath.Join(s.Root, "run", name+".pid"), []byte(strconv.Itoa(pid)), 0o644)
+}
+
+// ProjectLog is the end of a project's logs: its setup, then each command.
+func (s *Stack) ProjectLog(in project.Info) map[string]string {
+	out := map[string]string{"setup": stripANSI(tail(s.projectLog(in.Name, ""), 6000))}
+	for _, c := range in.Dev {
+		out[c.Name] = stripANSI(tail(s.projectLog(in.Name, c.Name), 6000))
+	}
+	return out
+}
+
+var ansiRe = regexp.MustCompile(`\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07`)
+
+func stripANSI(s string) string { return ansiRe.ReplaceAllString(s, "") }

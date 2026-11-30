@@ -64,6 +64,13 @@ type Settings struct {
 	Editor string `json:"editor,omitempty"`
 	// NoUpdateCheck: don't ask GitHub once a day for a newer OWN DevKit.
 	NoUpdateCheck bool `json:"noUpdateCheck,omitempty"`
+	// ProjectPorts: each project's own port for its dev servers.
+	ProjectPorts map[string]int `json:"projectPorts,omitempty"`
+	// Pins: the version of a tool a project uses when it isn't the one in
+	// use (a project that needs PHP 8.2 while 8.4 is in use).
+	Pins map[string]map[string]string `json:"pins,omitempty"`
+	// Shares: how each project is shared.
+	Shares map[string]Share `json:"shares,omitempty"`
 }
 
 // Open finds the root (portable if portable.txt is next to the program)
@@ -122,6 +129,12 @@ func (s *Stack) Settings() Settings {
 	defer s.mu.Unlock()
 	c := s.settings
 	c.Active, c.Path, c.Autostart, c.Ports = copyMap(c.Active), copyMap(c.Path), copyMap(c.Autostart), copyMap(c.Ports)
+	c.ProjectPorts, c.Shares = copyMap(c.ProjectPorts), copyMap(c.Shares)
+	pins := map[string]map[string]string{}
+	for k, v := range c.Pins {
+		pins[k] = copyMap(v)
+	}
+	c.Pins = pins
 	if c.Projects == "" {
 		c.Projects = filepath.Join(s.Root, "www")
 	}
@@ -442,8 +455,18 @@ func (s *Stack) Env(dir string) ([]string, []string, error) {
 		return nil, nil, err
 	}
 	var paths, notes []string
+	// the versions OWN DevKit picked for a project in the projects folder
+	var pins map[string]string
+	if set := s.Settings(); strings.EqualFold(filepath.Clean(filepath.Dir(dir)), filepath.Clean(set.Projects)) {
+		pins = set.Pins[filepath.Base(dir)]
+	}
 	for _, t := range catalog.All().Tools {
 		v := s.Active(t.Name)
+		if p := pins[t.Name]; p != "" {
+			if b := s.Match(t.Name, p); b != "" {
+				v = b
+			}
+		}
 		if w, ok := want[t.Name]; ok {
 			b := s.Match(t.Name, w)
 			if b == "" {

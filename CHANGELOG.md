@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.4.0 (2026-12-01)
+
+**Projects first.** OWN DevKit is no longer a list of tools to start and stop: it's your projects, and the tools follow.
+
+- **Every folder in the projects folder is a project**, read from its own files: Laravel, Symfony, WordPress or plain PHP; Next.js, Nuxt, Astro, SvelteKit, Vite (React, Vue, Svelte…), Express or Fastify; Django, Flask or FastAPI; a Go module; or a static site. Each card shows what it is, the versions it runs on, whether it's running, and its Git branch and changes.
+- **Run** gets a project going: the PHP, Node.js, Python or Go version it asks for (`composer.json`, `engines`, `requires-python`, `go.mod`), installed if missing and kept for that project; its database server started and its database made; its setup steps (composer install, npm/pnpm/yarn/bun install, a Python `.venv`, a Laravel `.env` pointing at OWN DevKit's MariaDB or PostgreSQL and Mailpit, key generation, migrations); then its dev servers in the background, each on a port of its own, with `NAME.localhost` forwarding to them. PHP projects each get the PHP version they use, side by side.
+- **Clone and run**: paste a Git address, and it's cloned (with the kit's Git), set up and running. **New project** starts from Laravel, Next.js, Django or Go, the way each framework's own docs do it.
+- **Pulse**: what your projects do, live: each visit with its status and time, emails Mailpit caught, PHP warnings and errors with their file and line, and your dev servers' output.
+- **Share a project**: on your networks (a phone on the same Wi-Fi, with a QR code to scan; your Tailscale devices too), or with anyone through a public link: a Cloudflare quick tunnel, no account and no router settings, gone when you turn it off. cloudflared is fetched the first time, pinned to its SHA-256.
+- **Ctrl+K** runs anything: run or stop a project, open it in the browser, your editor or a terminal, share it, switch a version, start a service, add a tool.
+- **A new window**: dark first (light too), with Windows 11's Mica behind it and a title bar that follows the theme. **My kit** holds your editors, tools, stacks and your Git name and email.
+- Projects with no packages to install no longer look set up halfway.
+
 ## v0.3.0 (2026-12-01)
 
 Your editor in the kit, a kit that works from any USB stick, and OWN DevKit keeping itself up to date.

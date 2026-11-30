@@ -70,6 +70,8 @@ func main() {
 		}
 	}
 	width, height := windowSize(1180, 820)
+	mica := micaReady() && os.Getenv("OWN_DEVKIT_NO_MICA") == ""
+	beforeWindow(mica)
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
 		AutoFocus:     true,
 		DataPath:      filepath.Join(st.Root, "data", "window"),
@@ -82,6 +84,10 @@ func main() {
 		return
 	}
 	defer w.Destroy()
+	hwnd := uintptr(w.Window())
+	styleWindow(hwnd, mica, true)
+	ui.Mica = mica
+	ui.SetDark = func(dark bool) { w.Dispatch(func() { setDarkTitle(hwnd, dark) }) }
 	// After an update: the new program starts, and this one closes.
 	ui.Restart = func() {
 		windows.CloseHandle(mutex)

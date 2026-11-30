@@ -20,7 +20,7 @@
   "description": "A free, portable web development stack for Windows: official builds of PHP, Node.js, Python, Go, Java, MariaDB, PostgreSQL and more, several versions side by side, with portable editors such as VS Code, kept in one folder or on a USB stick.",
   "url": "https://zaimzamzuri.github.io/own-devkit/",
   "downloadUrl": "https://github.com/zaimzamzuri/own-devkit/releases/latest",
-  "softwareVersion": "0.3.0",
+  "softwareVersion": "0.4.0",
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "Windows 10, Windows 11",
   "isAccessibleForFree": true,
@@ -403,9 +403,9 @@ footer a { color: var(--ink-2); }
 <section class="hero" id="install">
   <div class="wrap">
     <div>
-      <div class="kicker"><span><span class="dot"></span><b>v0.2.4</b></span><span>Windows 10 · 11</span><span>Free and open source</span></div>
-      <h1><span class="line">Every runtime.</span><span class="line">Every version.</span><span class="line accent">One command.</span></h1>
-      <p class="lead"><strong>OWN DevKit</strong> installs official Windows builds of PHP, Node.js, Python, Go, Java, MariaDB, PostgreSQL and more, keeps as many versions as you want <strong>side by side</strong>, and switches between them with <code>own use php 8.3</code> or a click. Per-project versions in <code>own.toml</code>. Your editor comes along too (VS Code, VSCodium, Sublime Text, Neovim or a JetBrains IDE) with its extensions and settings, so a kit on a USB stick is the same on every PC. No admin rights, nothing you didn't pick, nothing sent home.</p>
+      <div class="kicker"><span><span class="dot"></span><b>v0.4.0</b></span><span>Windows 10 · 11</span><span>Free and open source</span></div>
+      <h1><span class="line">Clone it.</span><span class="line">Run it.</span><span class="line accent">Share it.</span></h1>
+      <p class="lead">Paste a Git address or drop a folder in: <strong>OWN DevKit</strong> reads what the project is (Laravel, Next.js, Django, Go, WordPress…), installs the PHP, Node.js, Python or database it needs from their makers' official builds, sets it up and runs it at <code>NAME.localhost</code>. Then share it to your phone with a QR code, or with anyone through a public link. Versions live <strong>side by side</strong>, switched with <code>own use php 8.3</code> or a click. Per-project versions in <code>own.toml</code>. Your editor comes along too (VS Code, VSCodium, Sublime Text, Neovim or a JetBrains IDE) with its extensions and settings, so a kit on a USB stick is the same on every PC. No admin rights, nothing you didn't pick, nothing sent home.</p>
       <div class="cmd">
         <code><span class="p">PS&gt;</span><span class="k">irm</span> https://github.com/zaimzamzuri/own-devkit/releases/latest/download/install.ps1 | <span class="k">iex</span></code>
         <button class="copy" type="button" data-copy="irm https://github.com/zaimzamzuri/own-devkit/releases/latest/download/install.ps1 | iex">Copy</button>
@@ -424,7 +424,7 @@ footer a { color: var(--ink-2); }
 
 <div class="facts">
   <div class="wrap">
-    <div class="fact"><b>12</b><span>tools: languages, databases, mail and a web server</span></div>
+    <div class="fact"><b>24</b><span>tools: languages, databases, editors, mail, a web server</span></div>
     <div class="fact"><b>6</b><span>PHP versions you can keep side by side, 8.1 to 8.6</span></div>
     <div class="fact"><b>0</b><span>admin prompts, ever: it lives in your own AppData</span></div>
     <div class="fact"><b>0</b><span>PATH edits to switch: a folder link moves instead</span></div>
@@ -435,22 +435,30 @@ footer a { color: var(--ink-2); }
 <section class="s" id="app">
   <div class="wrap">
     <div class="head rv">
-      <div class="label"><b>01</b>The window</div>
-      <div><h2>Click if you like, <span class="accent">type if you don't.</span></h2>
-      <p class="intro">The window and the <code>own</code> command share one stack: install PHP 8.4 in one, it's there in the other. One quiet row per tool, with only what you touch every day: the version in use, its PATH switch and, for a service, whether it's running. Everything else opens under the row.</p></div>
+      <div class="label"><b>01</b>Projects</div>
+      <div><h2>Projects first. <span class="accent">Tools follow.</span></h2>
+      <p class="intro">Every folder in your projects folder is a card: what it is, the versions it runs on, whether it's running, its Git branch and changes. Run sets it up the first time (composer install, npm install, a <code>.env</code> pointing at your local database and mail catcher, migrations) and starts its dev servers in the background, each on its own port, behind its <code>.localhost</code> address.</p></div>
     </div>
     <div class="shots">
       <figure class="shot rv" style="margin:0">
-        <div class="frame"><div class="top"><i></i><i></i><i></i><span>OWN DevKit · Installed</span></div>
-          <img class="img-dark" src="img/app-dark.webp" width="2360" height="1640" alt="The OWN DevKit window, Installed page: PHP 8.3.37 (also 8.4.28), Node.js 24.22.3, MariaDB 11.8.10 running on port 3317, Mailpit running on port 1035 and Composer, each with its version and a PATH switch.">
-          <img class="img-light" src="img/app-light.webp" width="2360" height="1640" alt="The OWN DevKit window in light mode: the Installed page.">
+        <div class="frame"><div class="top"><i></i><i></i><i></i><span>OWN DevKit · Projects</span></div>
+          <img class="img-dark" src="img/app-projects-dark.webp" width="2560" height="1600" alt="The OWN DevKit window, Projects: clinic (Django on Python 3.15, running), landing (a static site, ready), shop (PHP 8.4, ready) and storefront (Node.js 24.22, running), each at its .localhost address, with live visits in the Pulse strip below.">
+          <img class="img-light" src="img/app-projects-light.webp" width="2560" height="1600" alt="The Projects page in light mode.">
         </div>
-        <figcaption><b>Real</b>A portable copy in C:\OWNDemo, with PHP 8.3 and 8.4, Node.js 24, Composer, MariaDB and Mailpit.</figcaption>
+        <figcaption><b>Real</b>A portable kit in C:\OWNDemo: four projects in four stacks, each found from its own files.</figcaption>
       </figure>
       <div class="side rv">
-        <h3>What a row does</h3>
+        <h3>What a project gets</h3>
         <ul class="ticks">
-          <li><b>Switch the version in use</b> from the row: the folder link moves, PATH stays put.</li>
+          <li><b>Clone and run:</b> paste a Git address; it's cloned, set up and running in one go.</li>
+          <li><b>Templates:</b> Laravel, Next.js, Django, Go, or a plain page.</li>
+          <li><b>Share:</b> to your phone on the same Wi-Fi with a QR code, to your Tailscale devices, or to anyone with a public link (a Cloudflare tunnel: no account, no router settings).</li>
+          <li><b>Ctrl+K:</b> run, stop, share, switch a version or open anything by typing.</li>
+          <li><b>Your editor</b>, with the project's tools on its PATH.</li>
+        </ul>
+        <h3>And every tool</h3>
+        <ul class="ticks">
+          <li><b>Switch the version in use</b> from its row: the folder link moves, PATH stays put.</li>
           <li><b>PATH</b>, per tool, for every new terminal. Off puts your PATH back exactly as it was.</li>
           <li><b>Start and stop services</b> from the row; open it for how to connect, the port, Restart, and starting with OWN DevKit.</li>
           <li><b>Add or remove versions</b>, or add your own build: a PHP with extra extensions, a nightly Node.js.</li>
@@ -508,11 +516,11 @@ footer a { color: var(--ink-2); }
   <div class="wrap">
     <div class="head rv">
       <div class="label"><b>03</b>Tools</div>
-      <div><h2>Twelve tools. <span class="accent">Official builds only.</span></h2>
-      <p class="intro">Each comes from its makers' own downloads, and is checked against a SHA-256 pinned in the OWN DevKit release before anything is unpacked. A file that doesn't match is deleted, never run. Install one, or all twelve.</p></div>
+      <div><h2>Two dozen tools. <span class="accent">Official builds only.</span></h2>
+      <p class="intro">Each comes from its makers' own downloads, and is checked against a SHA-256 pinned in the OWN DevKit release before anything is unpacked. A file that doesn't match is deleted, never run. Install one, or all of them; a project installs what it needs by itself.</p></div>
     </div>
     <div class="tools-grid" id="toolgrid"></div>
-    <p class="note rv">Versions as of OWN DevKit 0.2.4; each release pins what was current when it was made. PHP is the non-thread-safe x64 build, set up for development: <code>php.ini</code> with curl, fileinfo, gd, intl, mbstring, exif, mysqli, openssl, PDO (MySQL, PostgreSQL, SQLite), sodium and zip on, 512 MB memory, 64 MB uploads, Mozilla's CA list so HTTPS from PHP works, and <code>mail()</code> going to Mailpit.</p>
+    <p class="note rv">Versions as of OWN DevKit 0.4.0; each release pins what was current when it was made. PHP is the non-thread-safe x64 build, set up for development: <code>php.ini</code> with curl, fileinfo, gd, intl, mbstring, exif, mysqli, openssl, PDO (MySQL, PostgreSQL, SQLite), sodium and zip on, 512 MB memory, 64 MB uploads, Mozilla's CA list so HTTPS from PHP works, and <code>mail()</code> going to Mailpit.</p>
   </div>
 </section>
 
@@ -615,17 +623,16 @@ OWN DevKit 0.2.4 · C:\OWNDemo (portable)
 <section class="s tint" id="services">
   <div class="wrap">
     <div class="head rv">
-      <div class="label"><b>06</b>Services</div>
-      <div><h2>Databases and mail <span class="accent">that stay out of the way.</span></h2>
-      <p class="intro">Services run in the background with no window, listen only on 127.0.0.1 (so Windows Firewall never asks, and nothing is reachable from the network), and each keeps its own data folder per version line. Already running MySQL, XAMPP or Herd? OWN DevKit sees the port is taken and says so, instead of fighting over it.</p></div>
+      <div class="label"><b>06</b>Services and Pulse</div>
+      <div><h2>Services in the background. <span class="accent">Pulse in front.</span></h2>
+      <p class="intro"><b>Pulse</b> shows what your projects do as it happens: each visit with its status and time, the emails Mailpit caught, PHP warnings with their file and line, and your dev servers' output. Services run in the background with no window, listen only on 127.0.0.1 (so Windows Firewall never asks, and nothing is reachable from the network), and each keeps its own data folder per version line. Already running MySQL, XAMPP or Herd? OWN DevKit sees the port is taken and says so, instead of fighting over it.</p></div>
     </div>
     <div class="shots">
       <figure class="shot rv" style="margin:0">
-        <div class="frame"><div class="top"><i></i><i></i><i></i><span>OWN DevKit · MariaDB, opened</span></div>
-          <img class="img-dark" src="img/app-services-dark.webp" width="2360" height="1640" alt="MariaDB 11.8.10 opened under its row: running, how to connect (host 127.0.0.1, port 3317, user root, no password), Restart, Start with OWN DevKit, and its versions; Mailpit running on port 1035 below.">
-          <img class="img-light" src="img/app-services-light.webp" width="2360" height="1640" alt="MariaDB opened under its row, in light mode.">
+        <div class="frame"><div class="top"><i></i><i></i><i></i><span>OWN DevKit · Pulse</span></div>
+          <img src="img/app-pulse-dark.webp" width="2560" height="1600" loading="lazy" alt="Pulse: 22 visits in the last minute, the slowest page at 54 ms, no emails or warnings, and a live feed of visits to shop and the storefront's own output.">
         </div>
-        <figcaption><b>Real</b>This PC already runs MySQL on 3306 and another Mailpit, so the demo's moved to 3317 and 1035.</figcaption>
+        <figcaption><b>Real</b>The demo kit's four projects, visited. This PC already runs MySQL on 3306, so the demo's MariaDB is on 3317.</figcaption>
       </figure>
       <div class="code rv">
         <div class="bar2"><span class="f">PowerShell</span><span>real output, on a PC that runs MySQL</span></div>
@@ -702,7 +709,9 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
       <p class="intro">Every release is built by GitHub Actions on Windows, with a SHA-256 list, and written up in the <a href="https://github.com/zaimzamzuri/own-devkit/blob/main/CHANGELOG.md">changelog</a>.</p></div>
     </div>
     <ol class="river rv" reversed>
-      <li class="latest"><span class="v">v0.2.4</span><span class="d">Dec 1</span><p>A redesigned window: a sidebar, one quiet row per tool, details on demand. Mailpit's inbox moves with its port.</p></li>
+      <li class="latest"><span class="v">v0.4.0</span><span class="d">Dec 1</span><p>Projects first: clone and run, templates, Pulse, sharing with a QR code or a public link, Ctrl+K, and a new window.</p></li>
+      <li><span class="v">v0.3.0</span><span class="d">Dec 1</span><p>Portable editors (VS Code, JetBrains IDEs and more), Git, exFAT USB sticks, and updates by itself.</p></li>
+      <li><span class="v">v0.2.4</span><span class="d">Dec 1</span><p>A redesigned window: a sidebar, one quiet row per tool, details on demand. Mailpit's inbox moves with its port.</p></li>
       <li><span class="v">v0.2.3</span><span class="d">Dec 1</span><p>A smaller, thinner <code>&lt;/&gt;</code> in the icon.</p></li>
       <li><span class="v">v0.2.2</span><span class="d">Dec 1</span><p>Project OWN's new mark, with OWN DevKit's own <code>&lt;/&gt;</code>.</p></li>
       <li><span class="v">v0.2.1</span><span class="d">Nov 30</span><p>Its own icon, and sharp at any display scaling.</p></li>
@@ -740,7 +749,7 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
   document.querySelectorAll('[data-copy]').forEach(function (b) { b.addEventListener('click', function () { copy(b.getAttribute('data-copy')); }); });
   document.querySelectorAll('[data-copy-pre]').forEach(function (b) { b.addEventListener('click', function () { copy(b.closest('.code').querySelector('pre').textContent.replace(/^PS> /gm, '')); }); });
 
-  // Tools, from OWN DevKit's catalogue (0.2.4).
+  // Tools, from OWN DevKit's catalogue (0.4.0).
   var tools = [
     ['PHP', 'Language', ['8.6', '8.5', '8.4', '8.3', '8.2', '8.1'], 'For Laravel, WordPress and any PHP app, with php.ini set up for development.', 'windows.php.net'],
     ['Node.js', 'Language', ['26', '24', '22'], 'JavaScript on the server, with npm and npx: the long-term-support lines and the current one.', 'nodejs.org'],
@@ -753,7 +762,15 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
     ['MariaDB', 'Database', ['12.3', '11.8'], 'The MySQL-compatible database: the two newest long-term-support lines.', 'mariadb.org'],
     ['PostgreSQL', 'Database', ['19', '18'], 'The advanced open-source database: the two newest major versions.', 'EnterpriseDB (postgresql.org\'s Windows builds)'],
     ['Mailpit', 'Server', ['1'], 'Catches every email your apps send, in an inbox in your browser.', 'github.com/axllent/mailpit'],
-    ['Caddy', 'Server', ['2'], 'Optional: each project folder at http://NAME.localhost, with PHP.', 'github.com/caddyserver/caddy']
+    ['Caddy', 'Server', ['2'], 'Each project at http://NAME.localhost: PHP, static files, or forwarded to its dev server.', 'github.com/caddyserver/caddy'],
+    ['Git', 'Tool', ['2'], 'Git for Windows. In a portable kit, your name and email live in the kit.', 'gitforwindows.org'],
+    ['cloudflared', 'Tool', ['2026'], 'For a project\'s public link: a Cloudflare tunnel, no account needed.', 'github.com/cloudflare/cloudflared'],
+    ['VS Code', 'Editor', ['1'], 'In portable mode: your extensions and settings stay in the kit.', 'code.visualstudio.com'],
+    ['VSCodium', 'Editor', ['1'], 'VS Code without the telemetry, portable the same way.', 'github.com/VSCodium'],
+    ['Sublime Text', 'Editor', ['4'], 'The portable build, packages and settings in the kit.', 'sublimetext.com'],
+    ['Notepad++', 'Editor', ['8'], 'The portable build, plugins included.', 'notepad-plus-plus.org'],
+    ['Neovim', 'Editor', ['0.12'], 'Your init.lua and plugins, in the kit.', 'github.com/neovim'],
+    ['JetBrains IDEs', 'Editor', ['2026.3'], 'PhpStorm, WebStorm, PyCharm, IntelliJ IDEA, GoLand, their settings in the kit.', 'jetbrains.com']
   ];
   var grid = document.getElementById('toolgrid');
   tools.forEach(function (t, i) {

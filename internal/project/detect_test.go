@@ -1,0 +1,142 @@
+package project
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func write(t *testing.T, dir string, files map[string]string) string {
+	t.Helper()
+	for name, body := range files {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+func needs(in Info) string {
+	var out []string
+	for _, n := range in.Needs {
+		s := n.Tool
+		if n.Min != "" {
+			s += ">=" + n.Min
+		}
+		out = append(out, s)
+	}
+	return strings.Join(out, " ")
+}
+
+func shows(cs []Command) string {
+	var out []string
+	for _, c := range cs {
+		out = append(out, c.Show)
+	}
+	return strings.Join(out, "; ")
+}
+
+func TestDetect(t *testing.T) {
+	root := t.TempDir()
+	laravel := write(t, filepath.Join(root, "shop"), map[string]string{
+		"composer.json":    `{"require":{"php":"^8.2","laravel/framework":"^12.0"}}`,
+		"package.json":     `{"scripts":{"dev":"vite","build":"vite build"},"devDependencies":{"vite":"^7.0","laravel-vite-plugin":"^2.0"}}`,
+		".env.example":     "APP_KEY=\nDB_CONNECTION=mysql\nDB_DATABASE=shop_db\n",
+		"public/index.php": "<?php",
+	})
+	in := Detect(laravel)
+	if in.Kind != "laravel" || in.Title != "Laravel 12" || in.Serve != "php" || in.Root != filepath.Join(laravel, "public") {
+		t.Errorf("laravel: %+v", in)
+	}
+	if needs(in) != "php>=8.2 composer mariadb node" || in.Database != "shop_db" || in.DBTool != "mariadb" {
+		t.Errorf("laravel needs %q, db %q %q", needs(in), in.Database, in.DBTool)
+	}
+	if got := shows(in.Setup); got != "composer install; copy .env.example .env; php artisan key:generate; php artisan migrate; npm install" {
+		t.Errorf("laravel setup: %s", got)
+	}
+	if len(in.Dev) != 1 || strings.Join(in.Dev[0].Args, " ") != "npm run dev -- --port {port2}" {
+		t.Errorf("laravel dev: %+v", in.Dev)
+	}
+
+	next := write(t, filepath.Join(root, "site"), map[string]string{
+		"package.json":   `{"scripts":{"dev":"next dev"},"dependencies":{"next":"16.0.3","react":"19"},"engines":{"node":">=20.9"}}`,
+		"pnpm-lock.yaml": "",
+	})
+	in = Detect(next)
+	if in.Kind != "next" || in.Title != "Next.js 16" || in.Serve != "proxy" || needs(in) != "node>=20.9" {
+		t.Errorf("next: %+v", in)
+	}
+	if strings.Join(in.Dev[0].Args, " ") != "pnpm run dev -- --port {port} --hostname 127.0.0.1" || !in.Dev[0].Serves {
+		t.Errorf("next dev: %+v", in.Dev[0])
+	}
+	if shows(in.Setup) != "pnpm install" {
+		t.Errorf("next setup: %s", shows(in.Setup))
+	}
+
+	vite := write(t, filepath.Join(root, "app"), map[string]string{
+		"package.json": `{"packageManager":"yarn@4.5.0","scripts":{"dev":"vite"},"dependencies":{"vue":"^3"},"devDependencies":{"vite":"^7"}}`,
+	})
+	in = Detect(vite)
+	if in.Title != "Vite + Vue" || strings.Join(in.Dev[0].Args, " ") != "yarn run dev --port {port} --host 127.0.0.1 --strictPort" {
+		t.Errorf("vite: %s %v", in.Title, in.Dev)
+	}
+
+	django := write(t, filepath.Join(root, "api"), map[string]string{
+		"manage.py":        "",
+		"requirements.txt": "Django==6.0.1\npsycopg[binary]\n",
+		".python-version":  "3.14\n",
+	})
+	in = Detect(django)
+	if in.Kind != "django" || in.Title != "Django 6" || needs(in) != "python>=3.14" {
+		t.Errorf("django: %+v", in)
+	}
+	if strings.Join(in.Dev[0].Args, " ") != "{python} manage.py runserver 127.0.0.1:{port}" || shows(in.Setup) != "python -m venv .venv; pip install -r requirements.txt; python manage.py migrate" {
+		t.Errorf("django: dev %v, setup %s", in.Dev, shows(in.Setup))
+	}
+
+	fast := write(t, filepath.Join(root, "svc"), map[string]string{"requirements.txt": "fastapi\nuvicorn[standard]\n", "app/main.py": ""})
+	if in = Detect(fast); in.Kind != "fastapi" || !strings.Contains(strings.Join(in.Dev[0].Args, " "), "uvicorn app.main:app") {
+		t.Errorf("fastapi: %+v", in)
+	}
+
+	gomod := write(t, filepath.Join(root, "pinger"), map[string]string{"go.mod": "module example.com/pinger\n\ngo 1.26.0\n"})
+	if in = Detect(gomod); in.Title != "Go 1.26" || needs(in) != "go>=1.26" || in.Dev[0].Show != "go run ." {
+		t.Errorf("go: %+v", in)
+	}
+
+	wp := write(t, filepath.Join(root, "My Blog"), map[string]string{"wp-includes/version.php": "<?php\n$wp_version = '6.9.1';\n"})
+	if in = Detect(wp); in.Title != "WordPress 6.9" || in.Database != "my_blog" || needs(in) != "php mariadb" || len(in.Notes) == 0 {
+		t.Errorf("wordpress: %+v", in)
+	}
+
+	static := write(t, filepath.Join(root, "landing"), map[string]string{"index.html": "<h1>hi</h1>"})
+	if in = Detect(static); in.Serve != "static" || in.Root != static {
+		t.Errorf("static: %+v", in)
+	}
+	pub := write(t, filepath.Join(root, "plain"), map[string]string{"public/index.php": "<?php"})
+	if in = Detect(pub); in.Kind != "php" || in.Root != filepath.Join(pub, "public") {
+		t.Errorf("public/index.php: %+v", in)
+	}
+	bare := write(t, filepath.Join(root, "bare"), map[string]string{"package.json": `{"scripts":{"dev":"node server.js"}}`})
+	if in = Detect(bare); len(in.Setup) != 0 || in.Dev[0].Show != "npm run dev" {
+		t.Errorf("no dependencies, nothing to install: %+v", in.Setup)
+	}
+	os.MkdirAll(filepath.Join(root, "new"), 0o755)
+	if in = Detect(filepath.Join(root, "new")); in.Kind != "empty" || in.Needs == nil {
+		t.Errorf("empty: %+v", in)
+	}
+	if all := Scan(root); len(all) != 11 || all[0].Name != "api" {
+		t.Errorf("scan: %d, first %s", len(all), all[0].Name)
+	}
+}
+
+func TestMinLine(t *testing.T) {
+	for in, want := range map[string]string{"^8.2": "8.2", ">=8.1 <8.5": "8.1", "^7.4|^8.0": "7.4", ">=20": "20", "~3.12.1": "3.12", "": "", "*": ""} {
+		if got := minLine(in); got != want {
+			t.Errorf("minLine(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

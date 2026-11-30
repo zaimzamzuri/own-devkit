@@ -191,13 +191,24 @@ func TestPHPIni(t *testing.T) {
 }
 
 func TestCaddyfile(t *testing.T) {
-	c := caddyfile("/dk/data/caddy", "/dk/www", []string{"My Shop", "blog"}, 80, []string{"127.0.0.1:9100", "127.0.0.1:9101"})
-	for _, want := range []string{"admin off", "default_bind 127.0.0.1", "http://my-shop.localhost {", `root * "/dk/www/My Shop"`, "php_fastcgi 127.0.0.1:9100 127.0.0.1:9101", "http://localhost {"} {
+	sites := []webSite{
+		{Name: "My Shop", Host: "my-shop.localhost", Serve: "php", Root: "/dk/www/My Shop/public", PHP: "8.4.28", Share: 8101, Open: true},
+		{Name: "old", Host: "old.localhost", Serve: "php", Root: "/dk/www/old", PHP: "8.2.36"},
+		{Name: "site", Host: "site.localhost", Serve: "proxy", Proxy: 3102, Share: 8102},
+		{Name: "landing", Host: "landing.localhost", Serve: "static", Root: "/dk/www/landing"},
+	}
+	php := phpWorkerPorts([]string{"8.2.36", "8.4.28"})
+	c := caddyfile("/dk/data/caddy", 80, sites, php)
+	for _, want := range []string{"admin off", "default_bind 127.0.0.1", "http://localhost {",
+		"http://my-shop.localhost {", `root * "/dk/www/My Shop/public"`, "php_fastcgi 127.0.0.1:9110 127.0.0.1:9111 127.0.0.1:9112 127.0.0.1:9113",
+		"http://old.localhost {", "php_fastcgi 127.0.0.1:9100 127.0.0.1:9101",
+		"http://:8101 {\n\tbind 0.0.0.0", "reverse_proxy 127.0.0.1:3102 {\n\t\theader_up Host {upstream_hostport}",
+		"http://:8102 {\n\tbind 127.0.0.1", "format json"} {
 		if !strings.Contains(c, want) {
 			t.Errorf("Caddyfile lacks %q:\n%s", want, c)
 		}
 	}
-	if c := caddyfile("/d", "/w", []string{"x"}, 8080, nil); !strings.Contains(c, "http://x.localhost:8080 {") || strings.Contains(c, "php_fastcgi") {
+	if c := caddyfile("/d", 8080, []webSite{{Name: "x", Host: "x.localhost", Serve: "static", Root: "/w/x"}}, nil); !strings.Contains(c, "http://x.localhost:8080 {") || strings.Contains(c, "php_fastcgi") {
 		t.Errorf("no PHP, port 8080:\n%s", c)
 	}
 	if siteName("My_App 2!") != "my-app-2" {

@@ -395,6 +395,19 @@ func caddy() []catalog.Build {
 	return []catalog.Build{{Version: v, Line: line(v, 1), Format: "zip", URL: url, Size: size, SHA256: sum}}
 }
 
+// cloudflared makes public links (Cloudflare quick tunnels).
+func cloudflared() []catalog.Build {
+	r := github("cloudflare/cloudflared")
+	url, size := r.asset("cloudflared-windows-amd64.exe")
+	sum := ""
+	if h := regexp.MustCompile(`cloudflared-windows-amd64.exe:s*([0-9a-fA-F]{64})`).FindStringSubmatch(r.Body); h != nil {
+		sum = strings.ToLower(h[1])
+	} else {
+		sum, _ = hashOf(url)
+	}
+	return []catalog.Build{{Version: r.TagName, Line: line(r.TagName, 1), Format: "file", File: "cloudflared.exe", URL: url, Size: size, SHA256: sum}}
+}
+
 // ---- editors
 
 func vscode() []catalog.Build {
@@ -519,6 +532,9 @@ func main() {
 		{Name: "git", Title: "Git", Kind: "tool", License: "GPL-2.0", Homepage: "https://gitforwindows.org",
 			Description: "Git for Windows (MinGit, the part apps bundle). In a portable kit, your name, email and settings stay in the kit.",
 			Bin:         []string{"cmd"}, Versions: git()},
+		{Name: "cloudflared", Title: "cloudflared", Kind: "tool", License: "Apache-2.0", Homepage: "https://github.com/cloudflare/cloudflared",
+			Description: "Cloudflare's tunnel, for a project's public link: no account, no router settings. Installed when you first share a project publicly.",
+			Bin:         []string{""}, Versions: cloudflared()},
 		{Name: "caddy", Title: "Caddy", Kind: "server", License: "Apache-2.0", Homepage: "https://caddyserver.com",
 			Description: "Optional web server: serves each folder in your projects folder at http://NAME.localhost, with PHP. Skip it if you use each framework's own dev server.",
 			Bin:         []string{""}, Service: &catalog.Service{Port: 80, UI: "http://localhost", Note: "Each project at http://NAME.localhost (port {port})"}, Versions: caddy()},

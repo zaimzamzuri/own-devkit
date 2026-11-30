@@ -110,18 +110,18 @@
       ],
       "versions": [
         {
-          "version": "26.13.1",
+          "version": "26.14.0",
           "line": "26",
-          "url": "https://nodejs.org/dist/v26.13.1/node-v26.13.1-win-x64.zip",
-          "sha256": "e2edda75bfb089654705cf65a13b58933bfd5f57148e8ebda916f58a2474f1f7",
+          "url": "https://nodejs.org/dist/v26.14.0/node-v26.14.0-win-x64.zip",
+          "sha256": "3a86e25cddbf8d669289f91130c59ba6b0d4a0f4726a5a1d85f26ea50806920c",
           "format": "zip",
           "strip": 1
         },
         {
-          "version": "24.22.3",
+          "version": "24.23.0",
           "line": "24",
-          "url": "https://nodejs.org/dist/v24.22.3/node-v24.22.3-win-x64.zip",
-          "sha256": "e612af99f626ab415ea225af6bce5c971feb448cb5cae250bb1c3fa50c5f7d9f",
+          "url": "https://nodejs.org/dist/v24.23.0/node-v24.23.0-win-x64.zip",
+          "sha256": "7f8cb5585b380e593928948c25f94dedea987f5f5a8d51fbbf3b2a1511cc8772",
           "format": "zip",
           "strip": 1
         },
@@ -402,6 +402,28 @@
           "sha256": "e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28",
           "format": "zip",
           "size": 52686313
+        }
+      ]
+    },
+    {
+      "name": "cloudflared",
+      "title": "cloudflared",
+      "kind": "tool",
+      "description": "Cloudflare's tunnel, for a project's public link: no account, no router settings. Installed when you first share a project publicly.",
+      "homepage": "https://github.com/cloudflare/cloudflared",
+      "license": "Apache-2.0",
+      "bin": [
+        ""
+      ],
+      "versions": [
+        {
+          "version": "2026.11.2",
+          "line": "2026",
+          "url": "https://github.com/cloudflare/cloudflared/releases/download/2026.11.2/cloudflared-windows-amd64.exe",
+          "sha256": "555b46c85582461d189cac30d14ad05480d612613801be9f110b8ce08c5b2113",
+          "format": "file",
+          "file": "cloudflared.exe",
+          "size": 55470800
         }
       ]
     },

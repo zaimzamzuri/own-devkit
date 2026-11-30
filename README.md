@@ -4,10 +4,10 @@
 
 # OWN DevKit
 
-**Every runtime. Every version. One command.**
+**Clone it. Run it. Share it.**
 
-PHP, Node.js, Python, Go, Java, MariaDB, PostgreSQL and more on Windows:<br>
-official builds, side by side, switched with `own use php 8.3`. No admin rights.
+Paste a Git address or drop a folder in: OWN DevKit reads what the project is, installs the PHP, Node.js, Python<br>
+or database it needs from official builds, and runs it at `NAME.localhost`. Portable, side by side, no admin rights.
 
 [![CI](https://github.com/zaimzamzuri/own-devkit/actions/workflows/ci.yml/badge.svg)](https://github.com/zaimzamzuri/own-devkit/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/zaimzamzuri/own-devkit?label=release&color=e4572e)](https://github.com/zaimzamzuri/own-devkit/releases/latest)
@@ -22,10 +22,14 @@ official builds, side by side, switched with `own use php 8.3`. No admin rights.
 <br>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/app-dark.webp">
-  <source media="(prefers-color-scheme: light)" srcset="docs/img/app-light.webp">
-  <img src="docs/img/app-dark.webp" alt="The OWN DevKit window, Installed page: PHP 8.3.37 (also 8.4.28), Node.js 24.22.3, MariaDB 11.8.10 running on port 3317, Mailpit running on port 1035 and Composer, each with its version in use and a PATH switch.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/app-projects-dark.webp">
+  <source media="(prefers-color-scheme: light)" srcset="docs/img/app-projects-light.webp">
+  <img src="docs/img/app-projects-dark.webp" alt="The OWN DevKit window, Projects: clinic (Django on Python 3.15), landing (a static site), shop (PHP 8.4) and storefront (Node.js 24.22), each at its .localhost address, with live visits in the Pulse strip.">
 </picture>
+
+| A project, running | Pulse | Ctrl+K |
+|---|---|---|
+| <img src="docs/img/app-run-dark.webp" alt="The storefront project's sheet: npm run dev running on port 3100 behind storefront.localhost, its setup log and its output."> | <img src="docs/img/app-pulse-dark.webp" alt="Pulse: visits per minute, the slowest page, emails caught, warnings, and a live feed."> | <img src="docs/img/app-palette-dark.webp" alt="Ctrl+K with 'store' typed: stop storefront, open it in the browser or VS Code, a terminal in it, share it to a phone or with a public link."> |
 
 ## Install
 
@@ -81,6 +85,11 @@ node = "24"
 
 | | |
 |---|---|
+| **Projects first** | Every folder is a project: Laravel, Symfony, WordPress, Next.js, Nuxt, Vite, Astro, SvelteKit, Express, Django, Flask, FastAPI, Go or a static site, read from its own files. Run installs what it needs, sets it up (composer install, npm install, `.env`, migrations) and starts its dev servers behind `NAME.localhost`. |
+| **Clone and run** | Paste a Git address: cloned, set up and running in one go. Or start from a template (Laravel, Next.js, Django, Go). |
+| **Pulse** | Visits with status and time, emails caught, PHP warnings with file and line, dev servers' output, live. |
+| **Share it** | To your phone on the same Wi-Fi (with a QR code), to your Tailscale devices, or to anyone with a public link through a Cloudflare tunnel: no account, no router settings. |
+| **Ctrl+K** | Run, stop, share, switch, open, anything, by typing. |
 | **Only what you pick** | Install PHP alone, Node alone, or a whole stack. No bundled web server you'll never use. |
 | **Official builds, checked** | Every tool comes from its makers' own downloads and must match a SHA-256 pinned in the release before anything is unpacked. |
 | **Versions side by side** | Each version lives in its own folder. "In use" is a folder link; switching re-points it, so PATH never changes. |

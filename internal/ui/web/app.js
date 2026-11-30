@@ -1,10 +1,11 @@
 'use strict';
-// OWN DevKit's window. Everything goes through the app's own API on 127.0.0.1.
-//
-// Layout: a sidebar (Installed, Add tools, Stacks, Projects, Settings) and one
-// page at a time. "Installed" is a calm list, one row per tool with only what
-// you use every day (version, PATH, a service's state); the rest of a tool
-// (other versions, port, extensions, your own build) opens under its row.
+// OWN DevKit's window. Projects first: each project is a card (what it is,
+// whether it runs, its Git state), and its sheet runs it, shares it and
+// shows its output. Pulse is what every project does, live. My kit is your
+// editors, tools and identity. Ctrl+K runs anything. Everything goes
+// through the app's own API on 127.0.0.1.
+
+// ------------------------------------------------------------ helpers
 
 function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
@@ -12,10 +13,35 @@ function h(tag, attrs, ...kids) {
     if (v === null || v === undefined || v === false) continue;
     if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
     else if (k === 'class') el.className = v;
+    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
     else el.setAttribute(k, v === true ? '' : v);
   }
   for (const k of kids.flat(Infinity)) if (k !== null && k !== undefined && k !== false) el.append(k.nodeType ? k : String(k));
   return el;
+}
+
+// Icons: our own constant markup only.
+const ICONS = {
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  pulse: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+  kit: '<rect x="7" y="2" width="10" height="6" rx="1"/><path d="M5 8h14v10a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+  play: '<path d="M7 4l13 8-13 8z"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+  code: '<path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/>',
+  terminal: '<path d="M4 17l6-5-6-5M12 19h8"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>',
+  branch: '<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10M18 9a6 6 0 0 1-6 6H6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+};
+function ico(name, size = 16) {
+  const t = document.createElement('template');
+  t.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
+  return t.content.firstChild;
 }
 
 async function api(method, path, body) {
@@ -29,448 +55,649 @@ function toast(msg) {
   document.querySelectorAll('.toast').forEach((t) => t.remove());
   const t = h('div', { class: 'toast', role: 'status' }, msg);
   document.body.append(t);
-  setTimeout(() => t.remove(), 3500);
+  setTimeout(() => t.remove(), 4000);
 }
 
 function modal(kids) {
   const bg = h('div', { class: 'modal-bg' }, h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true' }, kids));
+  bg.addEventListener('click', (e) => { if (e.target === bg) bg.remove(); });
   document.body.append(bg);
   return () => bg.remove();
 }
 
 const fmtMB = (b) => b >= 1 << 20 ? `${(b / (1 << 20)).toFixed(1)} MB` : `${Math.round(b / 1024)} KB`;
 
-// runJob follows a background job in a window with a progress bar.
-function runJob(id, title) {
+// follow shows a background job's progress in a small window (which can
+// be hidden: the job carries on).
+function follow(promise, title) {
   return new Promise((resolve, reject) => {
-    const bar = h('div'), step = h('p', { class: 'small muted' }, 'Starting…');
-    const close = modal([h('h3', {}, title), h('div', { class: 'bar' }, bar), step]);
-    const poll = async () => {
-      let j;
-      try { j = await api('GET', `/api/jobs/${id}`); } catch (e) { close(); reject(e); return; }
-      if (j.total > 0) { bar.style.width = `${Math.min(100, (100 * j.done) / j.total)}%`; step.textContent = `${j.step || 'Working'}: ${fmtMB(j.done)} of ${fmtMB(j.total)}`; }
-      else if (j.done > 0) step.textContent = `${j.step || 'Working'}: ${fmtMB(j.done)}`;
-      else if (j.step) step.textContent = j.step;
-      if (j.status === 'running') { setTimeout(poll, 400); return; }
-      close();
-      if (j.status === 'done') resolve(j); else reject(new Error(j.error || 'It failed'));
-    };
-    poll();
+    const bar = h('div'), barBox = h('div', { class: 'bar indet' }, bar), step = h('p', { class: 'small muted' }, 'Starting…');
+    let close = () => {};
+    promise.then((r) => {
+      close = modal([h('h3', {}, title), barBox, step, h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: () => close() }, 'Hide'))]);
+      const poll = async () => {
+        let j;
+        try { j = await api('GET', `/api/jobs/${r.job}`); } catch (e) { close(); reject(e); return; }
+        if (j.total > 0) { barBox.className = 'bar'; bar.style.width = `${Math.min(100, (100 * j.done) / j.total)}%`; step.textContent = `${j.step || 'Working'}: ${fmtMB(j.done)} of ${fmtMB(j.total)}`; }
+        else { barBox.className = 'bar indet'; step.textContent = j.step || 'Working…'; }
+        if (j.status === 'running') { setTimeout(poll, 500); return; }
+        close();
+        if (j.status === 'done') resolve(j); else reject(new Error(j.error || 'It failed'));
+      };
+      poll();
+    }).catch(reject);
   });
 }
 
-const state = { view: 'installed', open: null, filter: 'all', data: null, presets: [], ext: {}, extAll: false };
-const KINDS = [['editor', 'Editors'], ['language', 'Languages'], ['database', 'Databases'], ['server', 'Servers'], ['tool', 'Tools']];
-// A short mark for each tool, in place of a logo.
-const MARK = { php: 'php', node: 'js', python: 'py', go: 'go', java: 'jdk', bun: 'bun', deno: 'dno', composer: 'cmp', mariadb: 'mdb', postgresql: 'pg', mailpit: '@', caddy: 'web',
-  git: 'git', vscode: 'VS', vscodium: 'Vo', sublime: 'ST', notepadpp: 'N++', neovim: 'nv', phpstorm: 'PS', webstorm: 'WS', pycharm: 'PC', intellij: 'IJ', goland: 'GO' };
-
-async function load() {
-  [state.data, state.presets] = await Promise.all([api('GET', '/api/state'), api('GET', '/api/presets')]);
-  render();
-}
-
-// runAndReload follows a job, then says how it went.
-async function runAndReload(promise, title, done) {
-  try { const r = await promise; await runJob(r.job, title); toast(done); } catch (e) { toast(e.message); }
-  load();
+async function task(promise, title, done) {
+  try { await follow(promise, title); if (done) toast(done); } catch (e) { toast(e.message); }
+  refresh();
 }
 
 function act(promise, done) {
-  promise.then((r) => { if (done) toast(done); load(); return r; }).catch((e) => { toast(e.message); load(); });
+  return promise.then((r) => { if (done) toast(done); refresh(); return r; }).catch((e) => { toast(e.message); refresh(); });
 }
 
-const installedOf = (t) => t.versions.filter((v) => v.installed);
-const lineLabel = (t, v) => v.line ? `${v.version} (${t.name === 'php' || t.name === 'python' || t.name === 'go' ? v.line : v.line + '.x'})` : v.version;
+function toggle(checked, label, onchange, title) {
+  const box = h('input', { type: 'checkbox', checked, 'aria-label': label || title || '' });
+  box.addEventListener('change', () => onchange(box.checked));
+  return h('label', { class: 'toggle', title: title || null }, box, h('span', { class: 'track' }), label ? h('span', {}, label) : null);
+}
 
-function go(view) { state.view = view; state.open = null; render(); document.querySelector('.content')?.scrollTo(0, 0); }
+// ------------------------------------------------------------ state
+
+const S = { view: 'projects', sel: null, tab: 'run', d: null, projects: [], presets: [], pulse: [], seq: 0, log: null, share: null, kit: 'editors', open: null, ext: {}, extAll: false };
+const MARK = { php: 'php', node: 'js', python: 'py', go: 'go', java: 'jdk', bun: 'bun', deno: 'dno', composer: 'cmp', mariadb: 'mdb', postgresql: 'pg', mailpit: '@', caddy: 'web',
+  git: 'git', cloudflared: 'cf', vscode: 'VS', vscodium: 'Vo', sublime: 'ST', notepadpp: 'N++', neovim: 'nv', phpstorm: 'PS', webstorm: 'WS', pycharm: 'PC', intellij: 'IJ', goland: 'GO' };
+const tool = (name) => S.d && S.d.tools.find((t) => t.name === name);
+const installedOf = (t) => t.versions.filter((v) => v.installed);
+const editorTitle = () => (tool(S.d.editor) || { title: 'VS Code' }).title;
+
+async function refresh() {
+  try {
+    const [d, projects, presets] = await Promise.all([api('GET', '/api/state'), api('GET', '/api/projects'), api('GET', '/api/presets')]);
+    S.d = d; S.projects = projects; S.presets = presets;
+    document.documentElement.classList.toggle('mica', !!d.mica);
+    render();
+  } catch (e) {
+    document.getElementById('app').replaceChildren(h('p', { class: 'loading' }, e.message));
+  }
+}
+
+async function pollPulse() {
+  try {
+    const ev = await api('GET', `/api/pulse?since=${S.seq}`);
+    if (ev.length) {
+      S.pulse = S.pulse.concat(ev).slice(-500);
+      S.seq = ev[ev.length - 1].seq;
+      drawFeeds();
+    }
+  } catch (_) { /* the app is closing */ }
+}
+
+// ------------------------------------------------------------ frame
+
+function go(view) { S.view = view; S.sel = null; render(); document.querySelector('.page')?.scrollTo(0, 0); }
 
 function render() {
-  const d = state.data;
-  const installed = d.tools.filter((t) => installedOf(t).length);
-  const running = d.tools.filter((t) => t.service && t.state.running).length;
-  const nav = [
-    ['installed', 'Installed', installed.length],
-    ['add', 'Add tools', null],
-    ['stacks', 'Stacks', null],
-    ['projects', 'Projects', (d.projects || []).length || null],
-    ['settings', 'Settings', null],
-  ];
-  const view = { installed: installedView, add: addView, stacks: stacksView, projects: projectsView, settings: settingsView }[state.view];
-  document.getElementById('app').replaceChildren(
-    h('aside', {},
+  const d = S.d;
+  if (!d) return;
+  const running = S.projects.filter((p) => p.state.running).length;
+  const page = { projects: projectsPage, pulse: pulsePage, kit: kitPage, settings: settingsPage }[S.view]();
+  const app = document.getElementById('app');
+  const scroll = document.querySelector('.page')?.scrollTop || 0;
+  app.replaceChildren(
+    h('header', { class: 'top' },
       h('div', { class: 'brand' }, h('img', { src: 'icon.svg', alt: '' }), h('div', {}, h('b', {}, 'OWN DevKit'), h('small', {}, d.version))),
-      h('nav', { 'aria-label': 'Pages' }, nav.map(([k, t, n]) => h('button', { class: state.view === k ? 'on' : '', 'aria-current': state.view === k ? 'page' : null, onclick: () => go(k) },
-        h('span', {}, t), n ? h('span', { class: 'count' }, n) : null))),
-      h('div', { class: 'grow' }),
-      running ? h('div', { class: 'svcsum' }, h('span', { class: 'dot ok' }), `${running} running`) : null,
-      h('div', { class: 'where', title: d.root }, h('span', {}, d.portable ? 'Portable' : 'Installed for you'), h('code', {}, d.root)),
-      h('div', { class: 'side-actions' },
-        h('button', { class: 'primary', onclick: () => act(api('POST', '/api/terminal', {}), 'Terminal opened') }, 'Terminal'),
-        h('button', { class: 'icon', title: 'Light or dark', 'aria-label': 'Light or dark', onclick: toggleTheme }, '◐'))),
-    h('div', { class: 'content' }, updateBanner(d), view(d)));
+      h('button', { class: 'cmdbar', onclick: openPalette, 'aria-label': 'Run anything (Ctrl K)' }, h('span', {}, ico('search'), 'Run, switch, share, open anything…'), h('kbd', {}, 'Ctrl K')),
+      h('div', { class: 'right' },
+        h('button', { class: 'btn', onclick: () => go('pulse'), title: 'Pulse' }, h('span', { class: running ? 'dot ok' : 'dot' }), h('span', { class: 'mono small' }, running ? `live · ${running} running` : 'nothing running')),
+        h('button', { class: 'btn', onclick: () => go('kit') }, ico('kit'), h('span', { class: 'mono small' }, d.portable ? kitDrive(d.root) : 'Installed')),
+        h('button', { class: 'btn icon', onclick: toggleTheme, title: 'Light or dark', 'aria-label': 'Light or dark' }, ico('sun')))),
+    h('div', { class: 'body' },
+      h('nav', { class: 'side', 'aria-label': 'Pages' },
+        navBtn('projects', 'Projects', 'folder', S.projects.length || null),
+        navBtn('pulse', 'Pulse', 'pulse', null, running ? h('span', { class: 'dot ok' }) : null),
+        navBtn('kit', 'My kit', 'kit'),
+        navBtn('settings', 'Settings', 'gear'),
+        h('div', { class: 'kitbox' }, h('span', {}, d.portable ? 'This kit runs from' : 'Installed for you in'), h('b', { title: d.root }, shortPath(d.root)),
+          h('span', {}, d.portable ? 'Plug it in anywhere: tools, editor, projects and you come along.' : 'Your own AppData, no admin rights.'))),
+      h('main', {}, h('div', { class: 'page' }, banner(d), page), S.view !== 'pulse' ? dock() : null)));
+  const p = document.querySelector('.page');
+  if (p) p.scrollTop = scroll;
+  drawSheet();
 }
 
-// updateBanner says a newer OWN DevKit is out, and updates in one click.
-function updateBanner(d) {
+// shortPath keeps a long folder readable: its drive and last two parts.
+function shortPath(p) { const sep = '\\'; const parts = p.split(sep); return parts.length > 4 ? parts[0] + sep + '…' + sep + parts.slice(-2).join(sep) : p; }
+
+function kitDrive(root) { return (root.match(/^[A-Za-z]:\\/) || [root])[0] + ' kit'; }
+
+function navBtn(view, label, icon, n, extra) {
+  return h('button', { class: S.view === view ? 'nav on' : 'nav', 'aria-current': S.view === view ? 'page' : null, onclick: () => go(view) },
+    ico(icon, 18), h('span', { class: 'grow' }, label), n ? h('span', { class: 'n' }, n) : null, extra || null);
+}
+
+function toggleTheme() {
+  const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem('theme', next); } catch (_) { /* fine */ }
+  api('POST', '/api/window', { dark: next === 'dark' }).catch(() => {});
+}
+
+function banner(d) {
   const a = d.update && d.update.available;
   if (!a) return null;
-  return h('div', { class: 'notice soft', role: 'status', style: 'display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px' },
-    h('span', { style: 'flex:1' }, `OWN DevKit ${a.version} is out (you have ${d.version}).`),
+  return h('div', { class: 'banner', role: 'status' }, h('span', {}, `OWN DevKit ${a.version} is out (you have ${d.version}).`),
     h('button', { class: 'link', onclick: () => act(api('POST', '/api/open', { what: 'release' })) }, "What's new"),
-    h('button', { class: 'sm primary', onclick: updateNow }, 'Update and restart'));
+    h('button', { class: 'btn sm primary', onclick: updateNow }, 'Update and restart'));
 }
 
 async function updateNow() {
   try {
-    const r = await api('POST', '/api/update', {});
-    await runJob(r.job, 'Updating OWN DevKit');
-    modal([h('h3', {}, 'Restarting'), h('p', { class: 'small muted' }, 'The new OWN DevKit opens in a moment. Your services keep running.')]);
+    await follow(api('POST', '/api/update', {}), 'Updating OWN DevKit');
+    modal([h('h3', {}, 'Restarting'), h('p', { class: 'small muted' }, 'The new OWN DevKit opens in a moment. Your services and projects keep running.')]);
   } catch (e) { toast(e.message); }
 }
 
-function toggleTheme() {
-  const cur = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-  document.documentElement.dataset.theme = cur === 'dark' ? 'light' : 'dark';
-  try { localStorage.setItem('theme', document.documentElement.dataset.theme); } catch (_) { /* fine */ }
+// ------------------------------------------------------------ projects
+
+const LOOKS = {
+  laravel: ['#1b1410', '#f2e6da', '#ff6a45'], symfony: ['#141414', '#e8e8e8', '#9ca3af'], wordpress: ['#f1ece2', '#2a2722', '#2f7d5b'], php: ['#16131f', '#ddd6f5', '#a78bfa'],
+  next: ['#0e1626', '#dde7f7', '#60a5fa'], nuxt: ['#0f1a14', '#d7ebdd', '#4ade80'], vite: ['#140f22', '#e4dcf7', '#c084fc'], astro: ['#1a0f1f', '#f3dcf2', '#f472b6'],
+  sveltekit: ['#1f120e', '#f7dfd6', '#fb923c'], node: ['#0f1a12', '#d4ecd9', '#4ade80'], express: ['#121418', '#c7cdd5', '#a3abb6'], fastify: ['#121418', '#c7cdd5', '#a3abb6'],
+  django: ['#0f1d17', '#d1ebe0', '#34d399'], flask: ['#121418', '#d1d5db', '#9ca3af'], fastapi: ['#0d1c1b', '#ccf0ea', '#2dd4bf'], python: ['#10181f', '#d4e4f0', '#38bdf8'],
+  go: ['#0e1a24', '#d2e9f5', '#22d3ee'], static: ['#16161a', '#d4d4d8', '#f59e0b'], folder: ['#121418', '#a3abb6', '#4b5563'], empty: ['#111317', '#4b5563', '#2a3038'],
+};
+
+function hash(s) { let x = 0; for (const c of s) x = (x * 31 + c.charCodeAt(0)) >>> 0; return x; }
+
+// preview is a sketch of a page in the project's colours (not a screenshot).
+function preview(p) {
+  const [bg, ink, hi] = LOOKS[p.kind] || LOOKS.folder;
+  const x = hash(p.name);
+  const w1 = 46 + (x % 22), w2 = 28 + ((x >> 5) % 20), side = (x >> 9) % 2;
+  const bar = (left, top, width, height, color, opacity, right) => h('i', { style: { left, top, width, height, background: color, opacity, right: right || 'auto' } });
+  return h('div', { class: 'preview', style: { background: bg }, 'aria-hidden': 'true' },
+    bar('14px', '14px', '34px', '8px', ink, '.9'), bar('auto', '15px', '64px', '6px', ink, '.3', '14px'),
+    bar('14px', '40px', `${w1}%`, '13px', ink, '1'), bar('14px', '61px', `${w2}%`, '8px', ink, '.45'),
+    bar('14px', '80px', '70px', '20px', hi, '1'),
+    bar(side ? '62%' : '70%', '38px', side ? '30%' : '22%', '74px', hi, '.5'),
+    p.url ? h('span', { class: 'url' }, p.url.replace(/^https?:\/\//, '')) : null);
 }
 
-function pageHead(title, sub, ...actions) {
-  return h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, title), sub ? h('p', {}, sub) : null), actions.length ? h('div', { class: 'row' }, actions) : null);
+function stateOf(p) {
+  if (p.busy) return ['dot warn', 'Working…'];
+  if (p.state.running) return ['dot ok', p.state.procs.length ? 'Running' : 'Ready'];
+  return ['dot', p.kind === 'empty' ? 'Empty' : 'Stopped'];
 }
 
-function mark(t) { return h('span', { class: `mark k-${t.kind}`, 'aria-hidden': 'true' }, MARK[t.name] || t.name.slice(0, 3)); }
-
-function toggle(checked, label, onchange, title) {
-  const box = h('input', { type: 'checkbox', checked, 'aria-label': label });
-  box.addEventListener('change', () => onchange(box.checked));
-  return h('label', { class: 'toggle', title: title || null }, box, h('span', { class: 'track' }), h('span', { class: 'tl' }, label));
-}
-
-// ---------------------------------------------------------------- installed
-
-function installedView(d) {
-  const tools = d.tools.filter((t) => installedOf(t).length);
-  const head = pageHead('Installed', 'What you have, the version in use, and whether it\'s on PATH. Open a row for the rest.',
-    h('button', { onclick: () => go('add') }, 'Add tools'));
-  if (!tools.length) {
-    return [head, h('div', { class: 'empty-state' },
-      h('h2', {}, 'Nothing installed yet'),
-      h('p', {}, 'Pick the tools you need, or set up a whole stack in one go.'),
-      h('div', { class: 'row center' }, h('button', { class: 'primary', onclick: () => go('stacks') }, 'Ready-made stacks'), h('button', { onclick: () => go('add') }, 'Add tools')))];
+function projectsPage() {
+  const clone = h('input', { type: 'text', placeholder: 'https://github.com/you/app.git', 'aria-label': 'Git address to clone' });
+  const doClone = () => {
+    const url = clone.value.trim();
+    if (!url) { clone.focus(); return; }
+    task(api('POST', '/api/projects/clone', { url }), 'Cloning and setting up', 'Cloned, set up and running');
+  };
+  clone.addEventListener('keydown', (e) => { if (e.key === 'Enter') doClone(); });
+  const head = h('div', { class: 'page-head' },
+    h('div', {}, h('h1', {}, 'Projects'), h('p', {}, 'Paste a Git address or drop a folder into the projects folder: OWN DevKit reads it, installs what it needs, and runs it.')),
+    h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => act(api('POST', '/api/open', { what: 'projects' })) }, ico('folder'), 'Folder'),
+      h('button', { class: 'btn primary', onclick: newProject }, ico('plus'), 'New project')));
+  const bar = h('div', { class: 'clone' }, ico('branch'), clone, h('button', { class: 'btn primary', onclick: doClone }, 'Clone and run'));
+  if (!S.projects.length) {
+    return [head, bar, h('div', { class: 'empty' }, h('h2', {}, 'No projects yet'),
+      h('p', {}, 'Start one from a template, clone one, or put a folder in ', h('code', {}, S.d.projectsDir), '.'),
+      h('button', { class: 'btn primary', onclick: newProject }, ico('plus'), 'New project'))];
   }
-  return [head, KINDS.map(([kind, title]) => {
-    const list = tools.filter((t) => t.kind === kind);
-    return list.length ? h('section', { class: 'group' }, h('h2', {}, title), h('div', { class: 'list' }, list.map(toolRow))) : null;
-  })];
+  return [head, bar, h('div', { class: 'grid' }, S.projects.map(card))];
+}
+
+function card(p) {
+  const [dot, label] = stateOf(p);
+  // the project's own language and its version in one chip: PHP 8.4, Node.js 24.22
+  const own = (p.versions || {})[p.kind === 'php' ? 'php' : p.kind === 'node' ? 'node' : ''];
+  const chips = [h('span', { class: 'chip accent' }, own && !/[0-9]/.test(p.title) ? `${p.title} ${own.split('.').slice(0, 2).join('.')}` : p.title)];
+  for (const [t, v] of Object.entries(p.versions || {})) if (v && t !== 'composer' && !(t === p.kind)) chips.push(h('span', { class: 'chip' }, `${(tool(t) || { title: t }).title} ${v.split('.').slice(0, 2).join('.')}`));
+  if (p.dbTool) chips.push(h('span', { class: 'chip' }, (tool(p.dbTool) || { title: p.dbTool }).title));
+  const g = p.git || {};
+  const gitLine = g.repo ? [g.branch || 'detached', g.ahead ? `${g.ahead} ahead` : null, g.behind ? `${g.behind} behind` : null, g.changed ? `${g.changed} changed` : 'clean'].filter(Boolean).join(' · ') : 'not in Git';
+  return h('button', { class: 'card', onclick: () => openSheet(p.name), 'aria-label': `${p.name}: ${p.title}, ${label}` },
+    preview(p),
+    h('div', { class: 'body2' },
+      h('div', { class: 'title' }, h('b', {}, p.name), h('span', { class: 'pill' }, h('span', { class: dot }), label)),
+      h('div', { class: 'chips' }, chips),
+      h('div', { class: 'git' }, ico('branch', 14), gitLine),
+      p.network || p.public ? h('div', { class: 'git' }, ico('share', 14), [p.network ? 'on your network' : null, p.public ? 'public link' : null].filter(Boolean).join(' · ')) : null));
+}
+
+const TEMPLATES = [
+  ['laravel', 'Laravel', 'PHP, Composer, Vite'], ['next', 'Next.js', 'React, Node.js'], ['django', 'Django', 'Python, its own .venv'],
+  ['go', 'Go', 'A small web server'], ['php', 'PHP page', 'index.php'], ['html', 'HTML page', 'index.html'], ['', 'Empty folder', 'Bring your own'],
+];
+
+function newProject(pick) {
+  let chosen = typeof pick === 'string' ? pick : 'laravel';
+  const name = h('input', { type: 'text', placeholder: 'my-shop', 'aria-label': 'Project name' });
+  const err = h('div', { class: 'notice bad', hidden: true });
+  const tiles = h('div', { class: 'tpls' });
+  const draw = () => tiles.replaceChildren(...TEMPLATES.map(([id, t, s]) => h('button', { class: chosen === id ? 'tpl on' : 'tpl', 'aria-pressed': chosen === id ? 'true' : 'false', onclick: () => { chosen = id; draw(); } }, h('b', {}, t), h('span', {}, s))));
+  draw();
+  const close = modal([h('h3', {}, 'New project'),
+    h('div', { class: 'field' }, h('label', {}, 'Name'), name), h('div', { class: 'field' }, h('label', {}, 'Start from'), tiles),
+    h('p', { class: 'small muted' }, 'Laravel, Next.js and Django come from their makers\' own starters (composer, npx, pip); what they need is installed first.'),
+    err,
+    h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: () => close() }, 'Cancel'), h('button', { class: 'btn primary', onclick: async () => {
+      const n = name.value.trim();
+      try {
+        if (['php', 'html', ''].includes(chosen)) {
+          await api('POST', '/api/projects', { name: n, starter: chosen });
+          close(); toast('Project made'); refresh();
+        } else {
+          const started = api('POST', '/api/projects/template', { name: n, template: chosen });
+          await started;
+          close();
+          task(started, `Making ${n}`, `${n} is made and running`);
+        }
+      } catch (e) { err.textContent = e.message; err.hidden = false; }
+    } }, 'Make it'))]);
+  name.focus();
+}
+
+// ------------------------------------------------------------ the sheet
+
+function openSheet(name, tab) {
+  S.sel = name; S.tab = tab || 'run'; S.log = null; S.share = null;
+  drawSheet(); loadSheet();
+}
+function closeSheet() { S.sel = null; drawSheet(); }
+
+async function loadSheet() {
+  const name = S.sel;
+  if (!name) return;
+  try {
+    if (S.tab === 'run') S.log = await api('GET', `/api/projects/${encodeURIComponent(name)}/log`);
+    if (S.tab === 'share') S.share = await api('GET', `/api/projects/${encodeURIComponent(name)}/share`);
+  } catch (_) { /* gone */ }
+  if (S.sel === name) drawSheet();
+}
+
+function drawSheet() {
+  document.querySelectorAll('.scrim.sheet-scrim, .sheet').forEach((e) => e.remove());
+  const p = S.projects.find((x) => x.name === S.sel);
+  if (!p) return;
+  const [dot, label] = stateOf(p);
+  // A PHP or static project is ready whenever Caddy runs (it serves them
+  // all), so once it is there's nothing to start or stop: Open is its
+  // action. A project with dev servers runs, and stops, with them.
+  const running = p.state.running && p.state.procs.length;
+  const ready = p.state.running && !p.state.procs.length;
+  const runBtn = ready ? null : p.state.procs.length || p.serve || (p.dev && p.dev.length)
+    ? (running ? h('button',{ class: 'btn', onclick: () => act(api('POST', '/api/projects/stop', { name: p.name }), `${p.name} stopped`) }, ico('stop', 15), 'Stop')
+      : h('button', { class: 'btn primary', disabled: p.busy, onclick: () => task(api('POST', '/api/projects/run', { name: p.name }), `Running ${p.name}`, `${p.name} is running`) }, ico('play', 15), p.state.pending && p.state.pending.length ? 'Set up and run' : 'Run'))
+    : null;
+  const sheet = h('aside', { class: 'sheet', 'aria-label': p.name },
+    h('div', { class: 'sheet-head' },
+      h('div', { class: 'name' }, h('b', {}, p.name), h('span', { class: 'pill' }, h('span', { class: dot }), label),
+        h('button', { class: 'btn icon', 'aria-label': 'Close', onclick: closeSheet }, ico('x'))),
+      h('div', { class: 'row' }, runBtn,
+        p.url ? h('button', { class: 'btn', onclick: () => act(api('POST', '/api/open', { what: 'browser', name: p.name })) }, ico('globe', 15), 'Open') : null,
+        h('button', { class: 'btn', onclick: () => act(api('POST', '/api/open', { what: 'code', name: p.name })) }, ico('code', 15), editorTitle()),
+        h('button', { class: 'btn', onclick: () => act(api('POST', '/api/terminal', { name: p.name })) }, ico('terminal', 15), 'Terminal'),
+        h('button', { class: 'btn icon', title: 'Folder', 'aria-label': 'Open its folder', onclick: () => act(api('POST', '/api/open', { what: 'project', name: p.name })) }, ico('folder', 15))),
+      h('div', { class: 'tabs', role: 'tablist' }, [['run', 'Run'], ['share', 'Share']].map(([id, t]) =>
+        h('button', { class: S.tab === id ? 'tab on' : 'tab', role: 'tab', 'aria-selected': S.tab === id ? 'true' : 'false', onclick: () => { S.tab = id; drawSheet(); loadSheet(); } }, t)))),
+    h('div', { class: 'sheet-body' }, S.tab === 'run' ? runTab(p) : shareTab(p)));
+  document.body.append(h('div', { class: 'scrim sheet-scrim', onclick: closeSheet }), sheet);
+}
+
+function runTab(p) {
+  const out = [];
+  const needs = (p.needs || []).map((n) => {
+    const t = tool(n.tool) || { title: n.tool };
+    const v = (p.versions || {})[n.tool];
+    return h('span', { class: 'chip' }, v ? `${t.title} ${v}` : t.service ? t.title : `${t.title}${n.min ? ' ' + n.min + '+' : ''} (to install)`);
+  });
+  out.push(h('p', { class: 'small muted', style: { margin: 0 } }, describe(p)));
+  if (needs.length || p.database) out.push(h('div', { class: 'chips' }, needs, p.database ? h('span', { class: 'chip' }, `database ${p.database}`) : null));
+  if (p.state.pending && p.state.pending.length) out.push(h('div', { class: 'notice soft' }, 'The first run sets it up: ', h('code', {}, p.state.pending.join(' · '))));
+  for (const pr of p.state.procs) {
+    out.push(h('div', { class: 'box proc' }, h('span', { class: pr.running ? 'dot ok' : 'dot' }),
+      h('div', { class: 'what' }, h('code', {}, pr.show), h('span', { class: 'small muted' }, pr.running ? (pr.serves ? `${p.url} forwards to it (port ${p.state.port})` : 'running') : 'stopped'))));
+  }
+  if (!p.state.procs.length && p.serve) out.push(h('div', { class: 'box proc' }, h('span', { class: p.state.running ? 'dot ok' : 'dot' }),
+    h('div', { class: 'what' }, h('code', {}, p.url), h('span', { class: 'small muted' }, p.serve === 'php' ? `Caddy with PHP ${(p.versions || {}).php || ''}` : 'Caddy, its files as they are'))));
+  for (const n of p.notes || []) out.push(h('p', { class: 'small muted', style: { margin: 0 } }, n));
+  const logs = S.log ? Object.entries(S.log).filter(([, v]) => v && v.trim()) : [];
+  for (const [k, v] of logs) {
+    const box = h('div', { class: 'log' }, v.trim().split('\n').slice(-60).join('\n'));
+    out.push(h('div', { class: 'small dim' }, k === 'setup' ? 'Setup' : k), box);
+    requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
+  }
+  return out;
+}
+
+function describe(p) {
+  if (p.kind === 'empty') return 'An empty folder: put a project in it, or start one from a template.';
+  if (p.kind === 'folder') return 'A folder OWN DevKit doesn\'t recognise: Caddy serves its files as they are.';
+  const how = p.serve === 'proxy' ? `Its dev server runs in the background, and ${p.url} forwards to it.` : p.serve ? `Caddy serves it at ${p.url}.` : 'There\'s nothing to open: it has no dev server.';
+  return `${p.title}, read from its own files. ${how}`;
+}
+
+function shareTab(p) {
+  const sh = S.share;
+  if (!sh) return [h('p', { class: 'muted small' }, 'Loading…')];
+  const set = (k, v) => task(api('POST', '/api/projects/share', { name: p.name, [k]: v }), v ? (k === 'public' ? 'Getting a public link' : 'Sharing on your networks') : 'Turning it off', null).then(loadSheet);
+  const out = [h('p', { class: 'small muted', style: { margin: 0 } }, 'Show it to someone. Each way stays on until you turn it off.')];
+  out.push(h('div', { class: 'box share' },
+    h('div', { class: 'head' }, h('div', {}, h('b', {}, 'Your networks'), h('span', { class: 'small muted' }, 'Phones and laptops on the same Wi-Fi, and your Tailscale devices')),
+      toggle(sh.network, '', (on) => set('network', on), 'Share on your networks')),
+    sh.network ? [(sh.lan || []).map((u) => h('span', { class: 'addr' }, u)), sh.tailnet ? h('span', { class: 'addr' }, sh.tailnet) : null,
+      !(sh.lan || []).length ? h('span', { class: 'small muted' }, 'This PC isn\'t on a network right now.') : null,
+      h('span', { class: 'small dim' }, 'Windows may ask once whether Caddy may accept connections: allow it on private networks.')] : null,
+    !sh.tailscale ? h('span', { class: 'small dim' }, 'With Tailscale on this PC, your own devices reach it from anywhere too.') : null));
+  out.push(h('div', { class: 'box share' },
+    h('div', { class: 'head' }, h('div', {}, h('b', {}, 'A public link'), h('span', { class: 'small muted' }, 'Anyone with the link, anywhere, through a Cloudflare tunnel: no account, no router settings.')),
+      toggle(sh.public, '', (on) => set('public', on), 'A public link')),
+    sh.public ? (sh.publicUrl ? h('span', { class: 'addr' }, sh.publicUrl) : h('span', { class: 'small muted' }, sh.publicDown ? 'Not running: turn it off and on for a new link.' : 'Starting…')) : null));
+  if (sh.qr) {
+    const code = h('div', { class: 'code', role: 'img', 'aria-label': `QR code for ${sh.qrFor}` });
+    code.innerHTML = sh.qr; // our own SVG, drawn from the address
+    out.push(h('div', { class: 'box qr' }, code, h('div', { style: { display: 'grid', gap: '6px' } }, h('b', {}, 'Open it on your phone'),
+      h('span', { class: 'small muted' }, sh.publicUrl ? 'The public link works on any network.' : 'The phone must be on the same Wi-Fi.'), h('span', { class: 'addr' }, sh.qrFor))));
+  }
+  return out;
+}
+
+// ------------------------------------------------------------ pulse
+
+function evRow(e) {
+  const cls = e.kind === 'mail' ? 'ev mail' : `ev ${e.level}`;
+  return h('div', { class: cls }, h('span', { class: 't' }, e.t), h('span', { class: 'k' }, e.kind), h('span', { class: 'a' }, e.app), h('span', { class: 'x', title: e.text }, e.text), h('span', { class: 'r' }, e.tail || ''));
+}
+
+function pulsePage() {
+  const visits = S.pulse.filter((e) => /^[A-Z]+$/.test(e.kind));
+  const d = new Date(), nowS = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+  const secs = (t) => { const [a, b, c] = t.split(':').map(Number); return a * 3600 + b * 60 + c; };
+  const lastMin = visits.filter((e) => nowS - secs(e.t) >= 0 && nowS - secs(e.t) < 60).length;
+  let slow = null;
+  for (const e of visits) { const m = /(\d+) ms/.exec(e.tail || ''); if (m && (!slow || +m[1] > slow.ms)) slow = { ms: +m[1], e }; }
+  const mails = S.pulse.filter((e) => e.kind === 'mail').length;
+  const warns = S.pulse.filter((e) => e.level === 'warn' || e.level === 'error').length;
+  return [h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Pulse'), h('p', {}, 'What your projects do, as it happens: visits, emails caught, PHP warnings, dev servers\' output.'))),
+    h('div', { class: 'stats' },
+      h('div', { class: 'stat' }, h('span', {}, 'Visits, last minute'), h('b', {}, lastMin)),
+      h('div', { class: 'stat' }, h('span', {}, 'Slowest page'), h('b', {}, slow ? `${slow.ms} ms` : '–'), slow ? h('small', {}, `${slow.e.app} ${slow.e.text}`) : null),
+      h('div', { class: 'stat' }, h('span', {}, 'Emails caught'), h('b', {}, mails)),
+      h('div', { class: warns ? 'stat warn' : 'stat' }, h('span', {}, 'Warnings and errors'), h('b', {}, warns))),
+    h('div', { class: 'feed', id: 'feed', role: 'log' }, feedRows(100))];
+}
+
+function feedRows(n) {
+  const list = S.pulse.slice(-n).reverse();
+  return list.length ? list.map(evRow) : [h('p', { class: 'small muted', style: { margin: '10px 16px' } }, 'Quiet so far. Open a project in the browser: visits, emails and errors show up here as they happen.')];
+}
+
+function dock() {
+  return h('div', { class: 'dock' }, h('div', { class: 'dockbar' }, h('span', { class: S.pulse.length ? 'dot ok' : 'dot' }), 'Pulse', h('span', { style: { flex: 1 } }),
+    h('button', { class: 'link', onclick: () => go('pulse') }, 'Open')), h('div', { id: 'dock-feed' }, dockRows()));
+}
+function dockRows() { const l = S.pulse.slice(-3).reverse(); return l.length ? l.map(evRow) : [h('div', { class: 'ev' }, h('span', { class: 't' }, ''), h('span', { class: 'k' }, ''), h('span', { class: 'a' }, ''), h('span', { class: 'x dim' }, 'Nothing yet.'))]; }
+
+function drawFeeds() {
+  if (S.view === 'pulse') {
+    const a = document.activeElement;
+    if (!(a && a.tagName === 'INPUT') && !pal) render();
+    return;
+  }
+  const d = document.getElementById('dock-feed');
+  if (d) d.replaceChildren(...dockRows());
+}
+
+// ------------------------------------------------------------ my kit
+
+function kitPage() {
+  const tabs = [['editors', 'Editors'], ['tools', 'Tools'], ['stacks', 'Stacks'], ['you', 'You']];
+  return [h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'My kit'),
+    h('p', {}, S.d.portable ? 'Your editors with their extensions, your tools, your Git identity and your projects, all in this folder. Plug it into any Windows PC and open OWN DevKit: nothing to install, nothing left behind.'
+      : 'Your editors, tools and identity. Official builds, each checked against a SHA-256 pinned in this release.'))),
+  h('div', { class: 'tabs', role: 'tablist', style: { marginBottom: '16px' } }, tabs.map(([id, t]) => h('button', { class: S.kit === id ? 'tab on' : 'tab', role: 'tab', 'aria-selected': S.kit === id ? 'true' : 'false', onclick: () => { S.kit = id; render(); } }, t))),
+  { editors: editorsTab, tools: toolsTab, stacks: stacksTab, you: youTab }[S.kit]()];
+}
+
+function editorsTab() {
+  const eds = S.d.tools.filter((t) => t.kind === 'editor');
+  const have = eds.filter((t) => t.active), rest = eds.filter((t) => !t.active);
+  return [
+    have.length ? h('div', { class: 'list' }, have.map((t) => h('div', { class: 'trow' }, h('span', { class: 'mark k-editor' }, MARK[t.name] || t.name.slice(0, 2)),
+      h('div', { class: 'nm' }, h('b', {}, t.title), h('span', {}, `${t.active} · ${t.name === S.d.editor ? 'projects open in it' : 'kept portable'}`)),
+      h('span', { class: 'small muted' }, t.license),
+      h('div', { class: 'ctl' }, t.name === S.d.editor ? h('span', { class: 'chip accent' }, 'Opens projects')
+        : h('button', { class: 'btn sm', onclick: () => act(api('POST', '/api/settings', { editor: t.name }), `Projects open in ${t.title}`) }, 'Open projects in it')))))
+      : h('div', { class: 'notice soft' }, 'No editor in the kit yet. Add one: its extensions and settings stay in the kit, the same on every PC.'),
+    h('h2', { class: 'sec' }, 'Add an editor'),
+    h('div', { class: 'addgrid' }, rest.map(addCard)),
+    h('p', { class: 'small muted' }, 'Cursor, Zed or anything else: install it, then add its folder as your own build under Tools.')];
+}
+
+function addCard(t) {
+  const avail = t.versions.filter((v) => !v.installed && v.line);
+  const sel = avail.length > 1 ? h('select', { 'aria-label': `${t.title} version` }, avail.map((v) => h('option', { value: v.version }, v.version))) : null;
+  return h('div', { class: 'acard' }, h('div', { class: 'h' }, h('span', { class: `mark k-${t.kind}` }, MARK[t.name] || t.name.slice(0, 3)), h('b', {}, t.title),
+    t.busy ? h('span', { class: 'pill' }, h('span', { class: 'dot warn' }), 'busy') : null),
+    h('p', {}, t.description), h('div', { class: 'row' }, sel, h('button', { class: 'btn sm primary', disabled: t.busy, onclick: () => install(t, sel ? sel.value : (avail[0] || t.versions[0]).version) }, 'Add')));
+}
+
+function install(t, version) { task(api('POST', '/api/install', { tool: t.name, version }), `Getting ${t.title} ${version}`, `${t.title} ${version} is in your kit`); }
+
+function toolsTab() {
+  const tools = S.d.tools.filter((t) => t.kind !== 'editor');
+  const have = tools.filter((t) => installedOf(t).length), rest = tools.filter((t) => !installedOf(t).length);
+  return [have.length ? h('div', { class: 'list' }, have.map(toolRow)) : h('div', { class: 'notice soft' }, 'Nothing yet: running a project installs what it needs, or add tools below.'),
+    h('h2', { class: 'sec' }, 'Add tools'), h('div', { class: 'addgrid' }, rest.map(addCard))];
 }
 
 function toolRow(t) {
-  const installed = installedOf(t);
-  const open = state.open === t.name;
-  const sel = h('select', { 'aria-label': `${t.title} version in use`, disabled: t.busy || installed.length < 2 },
-    installed.map((v) => h('option', { value: v.version, selected: v.active }, v.version)));
-  sel.addEventListener('click', (e) => e.stopPropagation());
+  const inst = installedOf(t);
+  const open = S.open === t.name;
+  const sel = h('select', { 'aria-label': `${t.title} version in use`, disabled: t.busy || inst.length < 2 }, inst.map((v) => h('option', { value: v.version, selected: v.active }, v.version)));
   sel.addEventListener('change', () => act(api('POST', '/api/use', { tool: t.name, version: sel.value }), `Now using ${t.title} ${sel.value}`));
-  const others = installed.filter((v) => !v.active).map((v) => v.version);
-  const sub = [t.active ? `in use ${t.active}` : 'none in use', others.length ? ` · also ${others.join(', ')}` : ''].join('');
-  const status = t.service ? serviceStatus(t) : null;
-  const path = toggle(t.path, 'PATH', (on) => act(api('POST', '/api/path', { tool: t.name, on }), on ? `${t.title} is on PATH for new terminals` : `${t.title} is off PATH`), (t.pathDirs || []).join('\n'));
-  path.addEventListener('click', (e) => e.stopPropagation());
-  const row = h('div', { class: `trow${open ? ' open' : ''}` },
-    h('div', { class: 'tmain', role: 'button', tabindex: '0', 'aria-expanded': open ? 'true' : 'false',
-      onclick: () => { state.open = open ? null : t.name; render(); },
-      onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); state.open = open ? null : t.name; render(); } } },
-      mark(t),
-      h('div', { class: 'tname' }, h('b', {}, t.title), h('span', {}, sub)),
-      status || h('span'),
-      t.service ? serviceButton(t) : h('span'),
-      sel, path,
-      h('span', { class: 'chev', 'aria-hidden': 'true' }, '›')));
-  if (open) row.append(toolDetails(t));
-  return row;
-}
-
-function serviceStatus(t) {
-  if (t.state.running) return h('span', { class: 'pill ok', title: t.state.note || '' }, h('span', { class: 'dot ok' }), `Running :${t.state.port}`);
-  if (t.state.taken) return h('span', { class: 'pill warn' }, h('span', { class: 'dot warn' }), `Port ${t.state.port} in use`);
-  return h('span', { class: 'pill' }, h('span', { class: 'dot' }), 'Stopped');
-}
-
-function serviceButton(t) {
-  const run = (action, label) => async (e) => {
-    e.stopPropagation();
-    try { const r = await api('POST', '/api/service', { tool: t.name, action }); await runJob(r.job, `${label} ${t.title}`); } catch (err) { toast(err.message); }
-    load();
-  };
-  return t.state.running ? h('button', { class: 'sm', disabled: t.busy, onclick: run('stop', 'Stopping') }, 'Stop')
-    : h('button', { class: 'sm primary', disabled: t.busy, onclick: run('start', 'Starting') }, 'Start');
+  const svc = t.service ? [h('span', { class: 'pill' }, h('span', { class: t.state.running ? 'dot ok' : t.state.taken ? 'dot warn' : 'dot' }), t.state.running ? `running :${t.state.port}` : t.state.taken ? `port ${t.state.port} taken` : 'stopped'),
+    h('button', { class: t.state.running ? 'btn sm' : 'btn sm primary', disabled: t.busy, onclick: () => task(api('POST', '/api/service', { tool: t.name, action: t.state.running ? 'stop' : 'start' }), `${t.state.running ? 'Stopping' : 'Starting'} ${t.title}`) }, t.state.running ? 'Stop' : 'Start')] : [];
+  const row = h('div', { class: 'trow' }, h('span', { class: `mark k-${t.kind}` }, MARK[t.name] || t.name.slice(0, 3)),
+    h('div', { class: 'nm' }, h('b', {}, t.title), h('span', {}, inst.length > 1 ? `${inst.length} versions` : t.license || '')),
+    h('div', { class: 'row' }, svc),
+    h('div', { class: 'ctl' }, sel, toggle(t.path, 'PATH', (on) => act(api('POST', '/api/path', { tool: t.name, on }), on ? `${t.title} is on PATH for new terminals` : `${t.title} is off PATH`), (t.pathDirs || []).join('\n')),
+      h('button', { class: 'btn sm icon', 'aria-expanded': open ? 'true' : 'false', 'aria-label': `More about ${t.title}`, onclick: () => { S.open = open ? null : t.name; render(); } }, open ? '−' : '+')));
+  return open ? [row, h('div', { style: { padding: '4px 14px 14px 62px', borderTop: '1px solid var(--line)' } }, toolDetails(t))] : row;
 }
 
 function toolDetails(t) {
-  const installed = installedOf(t);
-  const available = t.versions.filter((v) => !v.installed && v.line);
-  const parts = [h('p', { class: 'desc' }, t.description),
-    t.license || t.homepage ? h('p', { class: 'meta' }, t.license ? `Licence: ${t.license}` : null, t.license && t.homepage ? ' · ' : null,
-      t.homepage ? h('a', { href: '#', onclick: (e) => { e.preventDefault(); act(api('POST', '/api/open', { what: 'homepage', name: t.name })); } }, t.homepage.replace(/^https?:\/\//, '')) : null) : null];
-
-  if (t.needs && t.needs.length) {
-    const missing = t.needs.filter((n) => !state.data.tools.find((x) => x.name === n && x.active));
-    if (missing.length) parts.push(h('div', { class: 'notice' }, `Needs ${missing.join(', ')} to run.`));
-  }
+  const inst = installedOf(t), avail = t.versions.filter((v) => !v.installed && v.line);
+  const out = [h('p', { class: 'small muted' }, t.description)];
   if (t.service) {
-    parts.push(h('div', { class: 'block' }, h('h3', {}, 'Connect'),
-      h('div', { class: 'connect' }, h('code', {}, t.state.note || ''),
-        t.service.ui && t.state.running ? h('button', { class: 'sm', onclick: () => act(api('POST', '/api/open', { what: 'url', name: serviceURL(t) })) }, 'Open') : null),
-      t.state.taken ? h('div', { class: 'notice' }, t.name === 'mailpit'
-        ? `Another program on this PC already uses port ${t.state.port} or ${t.state.port + 7000} (another Mailpit, say). Give Mailpit another port (its inbox moves with it), or stop that program.`
-        : `Another program on this PC already uses port ${t.state.port} (MySQL, XAMPP or Herd, say). Give ${t.title} another port, or stop that program.`) : null,
-      h('div', { class: 'row' },
-        t.state.running ? h('button', { class: 'sm', disabled: t.busy, onclick: async () => {
-          try { const r = await api('POST', '/api/service', { tool: t.name, action: 'restart' }); await runJob(r.job, `Restarting ${t.title}`); } catch (e) { toast(e.message); }
-          load();
-        } }, 'Restart') : portEditor(t),
-        toggle(t.autostart, 'Start with OWN DevKit', (on) => act(api('POST', '/api/service', { tool: t.name, action: 'autostart', on }))))));
+    out.push(h('div', { class: 'row', style: { margin: '6px 0' } }, h('code', { class: 'small' }, t.state.note || ''),
+      t.service.ui && t.state.running ? h('button', { class: 'btn sm', onclick: () => act(api('POST', '/api/open', { what: 'url', name: t.name === 'caddy' ? 'http://localhost' + (t.state.port === 80 ? '' : ':' + t.state.port) : t.state.ui })) }, 'Open') : null,
+      !t.state.running ? portEditor(t) : null,
+      toggle(t.autostart, 'Start with OWN DevKit', (on) => act(api('POST', '/api/service', { tool: t.name, action: 'autostart', on })))));
   }
-
-  const versions = h('div', { class: 'block' }, h('h3', {}, 'Versions'),
-    h('div', { class: 'chips' }, installed.map((v) => h('span', { class: `chip${v.active ? ' on' : ''}` },
-      h('span', {}, v.version), v.sizeMb ? h('small', {}, `${v.sizeMb} MB`) : null,
-      v.active ? h('small', { class: 'inuse' }, 'in use') : h('button', { 'aria-label': `Remove ${t.title} ${v.version}`, title: 'Remove', onclick: () => {
-        if (confirm(`Remove ${t.title} ${v.version}? Its files are deleted (a database's data folder stays).`)) act(api('POST', '/api/remove', { tool: t.name, version: v.version }), `${t.title} ${v.version} removed`);
-      } }, '×')))));
-  if (available.length) {
-    const add = h('select', { 'aria-label': `${t.title} version to add` }, available.map((v) => h('option', { value: v.version }, lineLabel(t, v))));
-    versions.append(h('div', { class: 'row' }, add, h('button', { class: 'sm', disabled: t.busy, onclick: () => install(t, add.value) }, 'Add this version'),
-      h('button', { class: 'link', onclick: () => ownBuild(t) }, 'or add your own build')));
-  } else versions.append(h('div', { class: 'row' }, h('button', { class: 'link', onclick: () => ownBuild(t) }, 'Add your own build')));
-  parts.push(versions);
-
-  if (t.name === 'php' && t.active) parts.push(extensionsBlock(t));
-  return h('div', { class: 'tdetails' }, parts);
+  out.push(h('div', { class: 'chips', style: { margin: '6px 0' } }, inst.map((v) => h('span', { class: 'chip' }, v.version, v.sizeMb ? ` · ${v.sizeMb} MB` : '', v.active ? ' · in use' : '',
+    !v.active ? h('button', { class: 'link', style: { marginLeft: '6px' }, 'aria-label': `Remove ${t.title} ${v.version}`, onclick: () => { if (confirm(`Remove ${t.title} ${v.version}?`)) act(api('POST', '/api/remove', { tool: t.name, version: v.version }), 'Removed'); } }, 'remove') : null))));
+  if (avail.length) {
+    const add = h('select', { 'aria-label': `${t.title} version to add` }, avail.map((v) => h('option', { value: v.version }, v.version)));
+    out.push(h('div', { class: 'row' }, add, h('button', { class: 'btn sm', disabled: t.busy, onclick: () => install(t, add.value) }, 'Add this version'), h('button', { class: 'link', onclick: () => ownBuild(t) }, 'or your own build')));
+  } else out.push(h('button', { class: 'link', onclick: () => ownBuild(t) }, 'Add your own build'));
+  if (t.name === 'php' && t.active) out.push(extensionsBlock(t));
+  return out;
 }
 
-async function install(t, version) {
-  try {
-    const r = await api('POST', '/api/install', { tool: t.name, version });
-    await runJob(r.job, `Installing ${t.title} ${version}`);
-    toast(`${t.title} ${version} is installed`);
-  } catch (e) { toast(e.message); }
-  load();
+function portEditor(t) {
+  const port = h('input', { type: 'number', min: t.name === 'caddy' ? 80 : 1024, max: 65535, value: t.state.port, style: { width: '96px' }, 'aria-label': `${t.title} port` });
+  return h('span', { class: 'row' }, port, h('button', { class: 'btn sm', onclick: () => act(api('POST', '/api/service', { tool: t.name, action: 'port', port: +port.value }), `${t.title} will use port ${port.value}`) }, 'Change port'));
 }
 
-// extensionsBlock: the PHP in use's extensions, with a filter and switches.
 function extensionsBlock(t) {
-  const v = t.active;
-  const grid = h('div', { class: 'exts' });
+  const v = t.active, grid = h('div', { class: 'row', style: { margin: '6px 0' } });
   const filter = h('input', { type: 'search', placeholder: 'Find an extension', 'aria-label': 'Find an extension' });
-  const more = h('button', { class: 'link', onclick: () => { state.extAll = !state.extAll; draw(); } });
   const draw = () => {
-    const list = state.ext[v];
+    const list = S.ext[v];
     if (!list) { grid.replaceChildren(h('span', { class: 'small muted' }, 'Loading…')); return; }
     const q = filter.value.trim().toLowerCase();
-    // the ones that are on, unless you ask for all (or filter)
-    const shown = list.filter((x) => q ? x.name.includes(q) : state.extAll || x.on);
-    more.textContent = state.extAll ? 'Show only the ones on' : `Show all ${list.length}`;
-    more.hidden = !!q;
-    grid.replaceChildren(...shown.map((x) => toggle(x.on, x.name, (on) => {
-      x.on = on;
-      act(api('POST', '/api/php/extension', { version: v, name: x.name, on }), `${x.name} ${on ? 'on' : 'off'} (restart Caddy to use it in sites)`);
-    })));
+    grid.replaceChildren(...list.filter((x) => q ? x.name.includes(q) : S.extAll || x.on).map((x) => toggle(x.on, x.name, (on) => { x.on = on; act(api('POST', '/api/php/extension', { version: v, name: x.name, on }), `${x.name} ${on ? 'on' : 'off'} (restart Caddy to use it in sites)`); })));
   };
   filter.addEventListener('input', draw);
-  if (!state.ext[v]) api('GET', '/api/php/' + encodeURIComponent(v) + '/extensions').then((list) => { state.ext[v] = list; draw(); }).catch((e) => grid.replaceChildren(h('span', { class: 'small muted' }, e.message)));
+  if (!S.ext[v]) api('GET', `/api/php/${encodeURIComponent(v)}/extensions`).then((l) => { S.ext[v] = l; draw(); }).catch(() => {});
   draw();
-  const on = state.ext[v] ? state.ext[v].filter((x) => x.on).length : null;
-  return h('div', { class: 'block' }, h('div', { class: 'spread' }, h('h3', {}, `Extensions · PHP ${v}`, on !== null ? h('small', {}, ` ${on} on`) : null), h('div', { class: 'row' }, more, filter)), grid);
+  return h('div', {}, h('div', { class: 'row' }, h('b', { class: 'small' }, `PHP ${v} extensions`), filter, h('button', { class: 'link', onclick: () => { S.extAll = !S.extAll; draw(); } }, S.extAll ? 'only the ones on' : 'all of them')), grid);
 }
 
-// ownBuild asks for a folder or a zip of your own build of a tool.
 function ownBuild(t) {
-  const version = h('input', { type: 'text', placeholder: t.name === 'php' ? '8.4.14-mine' : '1.0.0-mine', 'aria-label': 'Version' });
+  const version = h('input', { type: 'text', placeholder: '1.0.0-mine', 'aria-label': 'Version' });
   const path = h('input', { type: 'text', placeholder: 'D:\\Builds\\' + t.name, 'aria-label': 'Folder or zip' });
   const err = h('div', { class: 'notice bad', hidden: true });
-  const close = modal([h('h3', {}, 'Add your own ' + t.title + ' build'),
-    h('p', { class: 'small muted' }, 'A folder or a .zip with ' + t.title + ' in it: a build with extra extensions, a nightly. It becomes a version of its own, to switch to like any other.'),
-    h('div', { class: 'field' }, h('label', {}, 'Folder or zip (full path)'), path),
-    h('div', { class: 'field' }, h('label', {}, 'Call this version'), version),
-    err,
-    h('div', { class: 'actions' }, h('button', { onclick: () => close() }, 'Cancel'), h('button', { class: 'primary', onclick: async () => {
-      try {
-        const r = await api('POST', '/api/local', { tool: t.name, version: version.value.trim(), path: path.value.trim() });
-        close();
-        await runJob(r.job, 'Adding your ' + t.title);
-        toast('Your ' + t.title + ' ' + version.value.trim() + ' is added');
-        load();
-      } catch (e) { err.textContent = e.message; err.hidden = false; }
+  const close = modal([h('h3', {}, `Your own ${t.title}`), h('p', { class: 'small muted' }, 'A folder or a .zip with it inside. It becomes a version of its own.'),
+    h('div', { class: 'field' }, h('label', {}, 'Folder or zip (full path)'), path), h('div', { class: 'field' }, h('label', {}, 'Call this version'), version), err,
+    h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: () => close() }, 'Cancel'), h('button', { class: 'btn primary', onclick: async () => {
+      try { const p = api('POST', '/api/local', { tool: t.name, version: version.value.trim(), path: path.value.trim() }); await p; close(); task(p, `Adding your ${t.title}`, 'Added'); }
+      catch (e) { err.textContent = e.message; err.hidden = false; }
     } }, 'Add it'))]);
   path.focus();
 }
 
-// serviceURL is a service's own page, on the port it really has.
-function serviceURL(t) {
-  if (t.name === 'caddy') return t.state.port === 80 ? 'http://localhost' : `http://localhost:${t.state.port}`;
-  return t.state.ui || t.service.ui;
-}
-
-function portEditor(t) {
-  const port = h('input', { type: 'number', min: t.name === 'caddy' ? 80 : 1024, max: 65535, value: t.state.port, class: 'port', 'aria-label': `${t.title} port` });
-  return h('div', { class: 'row' }, h('span', { class: 'small muted' }, 'Port'), port,
-    h('button', { class: 'sm', onclick: () => act(api('POST', '/api/service', { tool: t.name, action: 'port', port: +port.value }), `${t.title} will use port ${port.value}`) }, 'Change'));
-}
-
-// ---------------------------------------------------------------- add tools
-
-function addView(d) {
-  const kinds = [['all', 'All'], ...KINDS];
-  const tools = d.tools.filter((t) => state.filter === 'all' || t.kind === state.filter);
-  return [pageHead('Add tools', 'Official builds, each checked against a SHA-256 pinned in this release before it\'s unpacked. Install one, or several versions side by side.'),
-    h('div', { class: 'filters', role: 'group', 'aria-label': 'Kind' }, kinds.map(([k, t]) => h('button', { class: state.filter === k ? 'on' : '', 'aria-pressed': state.filter === k ? 'true' : 'false', onclick: () => { state.filter = k; render(); } }, t))),
-    h('div', { class: 'cards' }, tools.map(addCard))];
-}
-
-function addCard(t) {
-  const installed = installedOf(t);
-  const available = t.versions.filter((v) => !v.installed && v.line);
-  const sel = available.length ? h('select', { 'aria-label': `${t.title} version` }, available.map((v) => h('option', { value: v.version }, lineLabel(t, v)))) : null;
-  return h('div', { class: 'acard' },
-    h('div', { class: 'ahead' }, mark(t), h('div', {}, h('b', {}, t.title), h('small', {}, KINDS.find(([k]) => k === t.kind)?.[1].replace(/s$/, '') || t.kind)),
-      installed.length ? h('span', { class: 'pill ok' }, `${installed.length} installed`) : null),
-    h('p', {}, t.description),
-    h('div', { class: 'row' }, sel ? [sel, h('button', { class: installed.length ? 'sm' : 'sm primary', disabled: t.busy, onclick: () => install(t, sel.value) }, installed.length ? 'Add' : 'Install')]
-      : h('span', { class: 'small muted' }, 'Every version is installed.')));
-}
-
-// ---------------------------------------------------------------- stacks
-
-function stacksView() {
+function stacksTab() {
   const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => {
     const f = file.files[0];
-    if (!f) return;
-    runAndReload(api('POST', '/api/stackfile', { content: await f.text() }), 'Setting up the stack from ' + f.name, 'The stack from ' + f.name + ' is set up');
+    if (f) task(api('POST', '/api/stackfile', { content: await f.text() }), `Setting up ${f.name}`, 'Stack set up');
   } });
   const save = async () => {
     try {
       const st = await api('GET', '/api/stackfile');
       const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(st, null, 2)], { type: 'application/json' })), download: 'own-stack.json' });
       document.body.append(a); a.click(); a.remove();
-      toast('Saved own-stack.json: send it to a teammate, who loads it here');
+      toast('Saved own-stack.json: a teammate loads it here');
     } catch (e) { toast(e.message); }
   };
-  return [pageHead('Stacks', 'Everything a kind of project needs, in one go: what\'s missing is installed and the services start. Save yours as own-stack.json for your team.',
-      h('button', { onclick: save }, 'Save my stack'), h('button', { onclick: () => file.click() }, 'Load a stack file'), file),
-    h('div', { class: 'list' }, (state.presets || []).map((p) => h('div', { class: 'srow' },
-      h('div', { class: 'sinfo' }, h('div', { class: 'row' }, h('b', {}, p.title), p.ready ? h('span', { class: 'pill ok' }, 'Ready') : null),
-        h('p', {}, p.description),
-        h('div', { class: 'chips' }, p.tools.map((x) => h('span', { class: 'chip mini' }, x.line ? `${x.name} ${x.line}` : x.name)))),
-      h('button', { class: p.ready ? '' : 'primary', onclick: () => runAndReload(api('POST', '/api/presets', { id: p.id }), 'Setting up ' + p.title, p.title + ' is ready') },
-        p.ready ? 'Start its services' : 'Set it up'))))];
+  return [h('div', { class: 'row', style: { marginBottom: '12px' } }, h('button', { class: 'btn', onclick: save }, 'Save my stack'), h('button', { class: 'btn', onclick: () => file.click() }, 'Load a stack file'), file),
+    h('div', { class: 'list' }, (S.presets || []).map((p) => h('div', { class: 'trow', style: { gridTemplateColumns: 'minmax(0,1fr) auto' } },
+      h('div', { class: 'nm' }, h('b', {}, p.title), h('span', {}, p.description)),
+      h('button', { class: p.ready ? 'btn sm' : 'btn sm primary', onclick: () => task(api('POST', '/api/presets', { id: p.id }), `Setting up ${p.title}`, `${p.title} is ready`) }, p.ready ? 'Start its services' : 'Set it up'))))];
 }
 
-// ---------------------------------------------------------------- projects
-
-function projectsView(d) {
-  const caddy = d.tools.find((t) => t.name === 'caddy');
-  const web = caddy && caddy.state.running;
-  const head = pageHead('Projects', null, h('button', { onclick: () => act(api('POST', '/api/open', { what: 'projects' })) }, 'Open folder'), h('button', { class: 'primary', onclick: newProject }, 'New project'));
-  const where = h('p', { class: 'lead-path' }, 'Each folder in ', h('code', {}, d.projectsDir), ' is a project.');
-  const tip = !caddy || !caddy.active ? h('div', { class: 'notice soft' }, 'Projects can open at http://NAME.localhost: add Caddy (a server, under Add tools) and start it. Or run each framework\'s own dev server from a terminal.')
-    : !web ? h('div', { class: 'notice soft' }, 'Start Caddy (under Installed) to open projects at their .localhost addresses.') : null;
-  if (!d.projects || !d.projects.length) return [head, where, tip, h('div', { class: 'empty-state' }, h('h2', {}, 'No projects yet'), h('p', {}, 'Make one, or put a folder in the projects folder.'))];
-  return [head, where, tip, h('div', { class: 'list' }, d.projects.map((p) => h('div', { class: 'prow' },
-    h('div', { class: 'pinfo' }, h('b', {}, p.name),
-      web ? h('a', { href: '#', onclick: (e) => { e.preventDefault(); act(api('POST', '/api/open', { what: 'browser', name: p.name })); } }, p.url) : h('span', { class: 'muted small' }, p.url)),
-    h('div', { class: 'chips' }, Object.keys(p.versions || {}).length ? Object.entries(p.versions).map(([k, v]) => h('span', { class: 'chip mini' }, `${k} ${v}`)) : h('span', { class: 'muted small' }, 'the versions in use')),
-    h('div', { class: 'row' },
-      h('button', { class: 'sm', onclick: () => act(api('POST', '/api/terminal', { name: p.name })) }, 'Terminal'),
-      h('button', { class: 'sm', onclick: () => act(api('POST', '/api/open', { what: 'project', name: p.name })) }, 'Folder'),
-      h('button', { class: 'sm', onclick: () => act(api('POST', '/api/open', { what: 'code', name: p.name })) }, editorTitle(d))))))];
+function youTab() {
+  const name = h('input', { type: 'text', placeholder: 'Your name', 'aria-label': 'Name for Git' });
+  const email = h('input', { type: 'text', placeholder: 'you@example.com', 'aria-label': 'Email for Git' });
+  api('GET', '/api/git/identity').then((r) => { name.value = r.name || ''; email.value = r.email || ''; }).catch(() => {});
+  return [h('div', { class: 'split' },
+    h('section', { class: 'panel' }, h('h2', {}, 'Who you are, to Git'),
+      h('p', { class: 'small muted' }, S.d.portable ? 'Kept in the kit (data\\git\\gitconfig), so your commits are yours on any PC; the PC\'s own Git settings are left alone.' : 'Your Git name and email on this PC.'),
+      h('div', { class: 'field' }, h('label', {}, 'Name'), name), h('div', { class: 'field' }, h('label', {}, 'Email'), email),
+      h('button', { class: 'btn primary', onclick: () => act(api('POST', '/api/git/identity', { name: name.value, email: email.value }), 'Saved') }, 'Save')),
+    h('section', { class: 'panel' }, h('h2', {}, 'Where it lives'), h('p', {}, h('code', {}, S.d.root)),
+      h('p', { class: 'small muted' }, S.d.portable ? 'Portable: everything is in this folder. Terminals and editors opened from here get your tools, your Git identity and your editor\'s settings.' + (S.d.noLinks ? ' This drive can\'t hold folder links (exFAT or FAT32), so PATH names each version itself; that\'s fine.' : '')
+        : 'Installed for you, with no admin rights. For a portable kit, put OWN DevKit in a folder with an empty portable.txt beside it.'),
+      h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: () => act(api('POST', '/api/open', { what: 'root' })) }, 'Open folder'), h('button', { class: 'btn sm', onclick: () => act(api('POST', '/api/open', { what: 'logs' })) }, 'Open logs'))))];
 }
 
-// editorTitle is the editor projects open in.
-function editorTitle(d) {
-  const t = d.tools.find((x) => x.name === d.editor);
-  return t ? t.title : 'VS Code';
-}
+// ------------------------------------------------------------ settings
 
-function newProject() {
-  const d = state.data;
-  const name = h('input', { type: 'text', placeholder: 'my-shop', 'aria-label': 'Project name' });
-  const starter = h('select', { 'aria-label': 'Starts with' }, h('option', { value: '' }, 'An empty folder'), h('option', { value: 'php' }, 'A PHP hello page'), h('option', { value: 'html' }, 'An HTML hello page'));
-  const langs = d.tools.filter((t) => t.kind === 'language' && t.active);
-  const pins = langs.map((t) => ({ t, box: h('input', { type: 'checkbox' }) }));
-  const err = h('div', { class: 'notice bad', hidden: true });
-  const close = modal([h('h3', {}, 'New project'),
-    h('div', { class: 'field' }, h('label', {}, 'Name'), name),
-    h('div', { class: 'field' }, h('label', {}, 'Starts with'), starter),
-    langs.length ? h('div', { class: 'field' }, h('label', {}, 'Keep these versions for it (own.toml)'),
-      h('div', { class: 'row' }, pins.map(({ t, box }) => h('label', { class: 'check' }, box, `${t.title} ${t.active.split('.').slice(0, t.name === 'node' ? 1 : 2).join('.')}`)))) : null,
-    err,
-    h('div', { class: 'actions' }, h('button', { onclick: () => close() }, 'Cancel'), h('button', { class: 'primary', onclick: async () => {
-      const pin = {};
-      for (const { t, box } of pins) if (box.checked) pin[t.name] = t.active.split('.').slice(0, t.name === 'node' ? 1 : 2).join('.');
-      try { await api('POST', '/api/projects', { name: name.value.trim(), starter: starter.value, pin }); close(); toast('Project made'); state.view = 'projects'; load(); }
-      catch (e) { err.textContent = e.message; err.hidden = false; }
-    } }, 'Make it'))]);
-  name.focus();
-}
-
-// ---------------------------------------------------------------- settings
-
-function editorPanel(d) {
-  const eds = d.tools.filter((t) => t.kind === 'editor' && t.active);
-  if (!eds.length) {
-    return h('section', { class: 'panel' }, h('h2', {}, 'Editor'),
-      h('p', { class: 'small muted' }, 'Add an editor (Add tools, Editors) and projects open in it, with your tools on its PATH. Its extensions and settings stay in this folder, so a portable kit brings them along.'));
-  }
-  const sel = h('select', { 'aria-label': 'Editor projects open in' }, eds.map((t) => h('option', { value: t.name, selected: t.name === d.editor }, t.title)));
-  sel.addEventListener('change', () => act(api('POST', '/api/settings', { editor: sel.value }), 'Projects open in ' + sel.selectedOptions[0].textContent));
-  return h('section', { class: 'panel' }, h('h2', {}, 'Editor'),
-    h('div', { class: 'field' }, h('label', {}, 'Projects open in'), sel),
-    h('p', { class: 'small muted' }, 'Its extensions, settings and shortcuts stay in this folder (own code . opens a folder in it from a terminal).'));
-}
-
-function updatePanel(d) {
-  const u = d.update || {};
-  if (u.dev) return h('section', { class: 'panel' }, h('h2', {}, 'Updates'), h('p', { class: 'small muted' }, 'This is a development build, which doesn\'t update itself.'));
-  const when = u.checked ? new Date(u.checked).toLocaleString() : null;
-  const line = u.available ? `OWN DevKit ${u.available.version} is out.` : u.error ? `Couldn't check: ${u.error}` : when ? `Up to date (checked ${when}).` : 'Not checked yet.';
-  return h('section', { class: 'panel' }, h('h2', {}, 'Updates'),
-    h('p', {}, line),
-    h('div', { class: 'row' },
-      h('button', { class: 'sm', onclick: () => act(api('POST', '/api/update/check', {}), null) }, 'Check now'),
-      u.available ? h('button', { class: 'sm primary', onclick: updateNow }, 'Update and restart') : null,
-      toggle(u.auto, 'Check once a day', (on) => act(api('POST', '/api/settings', { updateCheck: on }), on ? 'OWN DevKit checks GitHub once a day' : 'Automatic checks are off'))),
-    h('p', { class: 'small muted' }, 'A check asks GitHub which release is the latest; nothing about you or this PC is sent. An update is checked against the release\'s SHA-256 list, and your tools, projects and settings stay as they are.'));
-}
-
-function settingsView(d) {
+function settingsPage() {
+  const d = S.d, u = d.update || {};
   const projects = h('input', { type: 'text', value: d.projectsDir, 'aria-label': 'Projects folder' });
-  const port = h('input', { type: 'number', min: 80, max: 65535, value: d.webPort, class: 'port', 'aria-label': 'Web server port' });
-  return [pageHead('Settings'),
+  const port = h('input', { type: 'number', min: 80, max: 65535, value: d.webPort, style: { width: '110px' }, 'aria-label': 'Web port' });
+  const when = u.checked ? new Date(u.checked).toLocaleString() : null;
+  return [h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Settings'))),
     h('section', { class: 'panel' }, h('h2', {}, 'Projects'),
       h('div', { class: 'field' }, h('label', {}, 'Projects folder: each folder in it is a project'), projects),
-      h('div', { class: 'field' }, h('label', {}, 'Web server port: 80 gives plain http://NAME.localhost; pick 8080 if something else uses 80'), port),
-      h('div', { class: 'actions' }, h('button', { class: 'primary', onclick: () => act(api('POST', '/api/settings', { projects: projects.value.trim(), webPort: +port.value }), 'Saved. Restart Caddy for a new port.') }, 'Save'))),
-    editorPanel(d),
-    updatePanel(d),
-    h('section', { class: 'panel' }, h('h2', {}, 'Where everything lives'),
-      h('p', {}, h('code', {}, d.root)),
-      h('p', { class: 'small muted' }, d.portable ? 'Portable: everything is in this folder, next to the program: tools, projects, your editor\'s extensions and settings, and your Git name and email. Copy the folder to a USB stick and it works the same on any PC (tools on PATH are only on PATH on the PC that turned them on; terminals and editors opened from here always have them).' + (d.noLinks ? ' This drive has no junctions (exFAT or FAT32), so PATH names each version itself; that\'s fine.' : '')
-        : 'Installed for you: in your own AppData, with no admin rights. For a portable copy, put the program in a folder of its own with an empty file called portable.txt next to it.'),
-      h('div', { class: 'row' }, h('button', { class: 'sm', onclick: () => act(api('POST', '/api/open', { what: 'root' })) }, 'Open folder'), h('button', { class: 'sm', onclick: () => act(api('POST', '/api/open', { what: 'logs' })) }, 'Open logs'))),
+      h('div', { class: 'field' }, h('label', {}, 'Web port: 80 gives plain http://NAME.localhost; 8080 if something else has 80'), port),
+      h('button', { class: 'btn primary', onclick: () => act(api('POST', '/api/settings', { projects: projects.value.trim(), webPort: +port.value }), 'Saved') }, 'Save')),
+    h('section', { class: 'panel' }, h('h2', {}, 'Updates'),
+      u.dev ? h('p', { class: 'small muted' }, 'A development build, which doesn\'t update itself.') : [
+        h('p', {}, u.available ? `OWN DevKit ${u.available.version} is out.` : u.error ? `Couldn't check: ${u.error}` : when ? `Up to date (checked ${when}).` : 'Not checked yet.'),
+        h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: () => act(api('POST', '/api/update/check', {})) }, 'Check now'),
+          u.available ? h('button', { class: 'btn sm primary', onclick: updateNow }, 'Update and restart') : null,
+          toggle(u.auto, 'Check once a day', (on) => act(api('POST', '/api/settings', { updateCheck: on })))),
+        h('p', { class: 'small muted' }, 'A check asks GitHub which release is the latest; nothing about you or this PC is sent. An update is checked against its SHA-256 list.')]),
     h('section', { class: 'panel' }, h('h2', {}, 'About'),
-      h('p', {}, `OWN DevKit ${d.version}: part of Project OWN (Open Web Node). Free and open source under the AGPL-3.0.`),
-      h('p', { class: 'small muted' }, `Every tool is downloaded from its makers' own site and checked against a SHA-256 pinned in this release (list of ${d.catalog}). Apart from those downloads and the update check, nothing is sent anywhere, and nothing runs as administrator.`),
-      h('p', { class: 'small' }, h('a', { href: '#', onclick: (e) => { e.preventDefault(); act(api('POST', '/api/open', { what: 'url', name: 'http://localhost' })); } }, 'Your projects page'), ' · ', h('code', {}, 'own help'), ' in a terminal, for the command line')),
-  ];
+      h('p', {}, `OWN DevKit ${d.version}, part of Project OWN (Open Web Node). Free and open source under the AGPL-3.0.`),
+      h('p', { class: 'small muted' }, `Tools come from their makers' own downloads, checked against a SHA-256 pinned in this release (list of ${d.catalog}). Apart from those, the update check and the links you turn on, nothing is sent anywhere, and nothing runs as administrator.`))];
 }
 
+// ------------------------------------------------------------ Ctrl+K
+
+let pal = null;
+
+function commands() {
+  const out = [];
+  const add = (group, label, hint, run) => out.push({ group, label, hint, run });
+  for (const p of S.projects) {
+    if (p.state.running && p.state.procs.length) add('Stop', `Stop ${p.name}`, p.title, () => act(api('POST', '/api/projects/stop', { name: p.name }), `${p.name} stopped`));
+    else if (p.serve || p.state.procs.length) add('Run', `Run ${p.name}`, p.title, () => task(api('POST', '/api/projects/run', { name: p.name }), `Running ${p.name}`, `${p.name} is running`));
+    if (p.url) add('Open', `Open ${p.name} in the browser`, p.url.replace('http://', ''), () => act(api('POST', '/api/open', { what: 'browser', name: p.name })));
+    add('Open', `Open ${p.name} in ${editorTitle()}`, '', () => act(api('POST', '/api/open', { what: 'code', name: p.name })));
+    add('Open', `Terminal in ${p.name}`, '', () => act(api('POST', '/api/terminal', { name: p.name })));
+    if (p.url) add('Share', `Share ${p.name} to my phone`, 'QR', () => { openSheet(p.name, 'share'); if (!p.network) task(api('POST', '/api/projects/share', { name: p.name, network: true }), 'Sharing on your networks').then(loadSheet); });
+    if (p.url) add('Share', `Public link for ${p.name}`, 'Cloudflare', () => { openSheet(p.name, 'share'); if (!p.public) task(api('POST', '/api/projects/share', { name: p.name, public: true }), 'Getting a public link').then(loadSheet); });
+    add('Project', `Show ${p.name}`, p.title, () => openSheet(p.name));
+  }
+  for (const [id, t] of TEMPLATES) if (id) add('New', `New ${t} project`, '', () => newProject(id));
+  add('New', 'Clone from Git…', '', () => { go('projects'); setTimeout(() => document.querySelector('.clone input')?.focus(), 30); });
+  for (const t of S.d.tools) {
+    if (t.service && t.active) add(t.state.running ? 'Stop' : 'Start', `${t.state.running ? 'Stop' : 'Start'} ${t.title}`, t.state.running ? `:${t.state.port}` : '', () => task(api('POST', '/api/service', { tool: t.name, action: t.state.running ? 'stop' : 'start' }), t.title));
+    for (const v of installedOf(t)) if (!v.active) add('Switch', `Use ${t.title} ${v.version}`, '', () => act(api('POST', '/api/use', { tool: t.name, version: v.version }), `Now using ${t.title} ${v.version}`));
+    if (!installedOf(t).length) add('Add', `Add ${t.title}`, t.kind, () => install(t, (t.versions.find((v) => v.line) || t.versions[0]).version));
+    if (t.kind === 'editor' && t.active && t.name !== S.d.editor) add('Kit', `Open projects in ${t.title}`, '', () => act(api('POST', '/api/settings', { editor: t.name }), `Projects open in ${t.title}`));
+  }
+  for (const [v, t] of [['projects', 'Projects'], ['pulse', 'Pulse'], ['kit', 'My kit'], ['settings', 'Settings']]) add('Go', t, '', () => go(v));
+  add('Go', 'Light or dark', '', toggleTheme);
+  if (!(S.d.update || {}).dev) add('Go', 'Check for updates', '', () => act(api('POST', '/api/update/check', {}), 'Checked'));
+  return out;
+}
+
+function openPalette() {
+  if (pal || !S.d) return;
+  const input = h('input', { type: 'text', placeholder: 'A project, a tool, or what to do', 'aria-label': 'Command', autocomplete: 'off' });
+  const list = h('div', { class: 'list2', role: 'listbox' });
+  let items = [], idx = 0;
+  const all = commands();
+  const runCmd = (c) => { closePalette(); c.run(); };
+  const draw = () => {
+    const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+    items = all.filter((c) => { const t = `${c.group} ${c.label} ${c.hint}`.toLowerCase(); return words.every((w) => t.includes(w)); }).slice(0, 60);
+    idx = Math.min(idx, Math.max(0, items.length - 1));
+    list.replaceChildren(...(items.length ? items.map((c, i) => h('button', { class: i === idx ? 'cmd on' : 'cmd', role: 'option', 'aria-selected': i === idx ? 'true' : 'false', onclick: () => runCmd(c), onmousemove: () => { if (idx !== i) { idx = i; draw(); } } },
+      h('span', { class: 'g' }, c.group), h('span', { class: 'l' }, c.label), h('span', { class: 'h' }, c.hint))) : [h('p', { class: 'small muted', style: { margin: '12px' } }, 'Nothing matches. Try “run”, “php”, “share” or a project\'s name.')]));
+    list.querySelector('.cmd.on')?.scrollIntoView({ block: 'nearest' });
+  };
+  input.addEventListener('input', () => { idx = 0; draw(); });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); idx = Math.min(items.length - 1, idx + 1); draw(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); idx = Math.max(0, idx - 1); draw(); }
+    else if (e.key === 'Enter' && items[idx]) { e.preventDefault(); runCmd(items[idx]); }
+    else if (e.key === 'Escape') { e.preventDefault(); closePalette(); }
+  });
+  const scrim = h('div', { class: 'scrim', style: { zIndex: 30 }, onclick: closePalette });
+  const box = h('div', { class: 'pal', role: 'dialog', 'aria-label': 'Run anything' }, h('div', { class: 'in' }, ico('search', 18), input, h('kbd', {}, 'Esc')), list);
+  document.body.append(scrim, box);
+  pal = [scrim, box];
+  draw();
+  input.focus();
+}
+function closePalette() { if (pal) { pal.forEach((e) => e.remove()); pal = null; } }
+
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (pal) closePalette(); else openPalette(); }
+  else if (e.key === 'Escape' && !pal && S.sel && !document.querySelector('.modal-bg')) closeSheet();
+});
+
+// ------------------------------------------------------------ start
+
 try { const th = localStorage.getItem('theme'); if (th) document.documentElement.dataset.theme = th; } catch (_) { /* fine */ }
-load().catch((e) => { document.getElementById('app').replaceChildren(h('p', { class: 'loading' }, e.message)); });
+refresh().then(() => api('POST', '/api/window', { dark: document.documentElement.dataset.theme !== 'light' }).catch(() => {}));
+setInterval(pollPulse, 1500);
 // Refresh every few seconds, but never under someone's fingers.
 setInterval(() => {
   const a = document.activeElement;
   const typing = a && (a.tagName === 'INPUT' || a.tagName === 'SELECT' || a.tagName === 'TEXTAREA');
-  if (!document.hidden && !typing && !document.querySelector('.modal-bg')) load().catch(() => {});
+  if (!document.hidden && !typing && !pal && !document.querySelector('.modal-bg')) { refresh(); if (S.sel) loadSheet(); }
 }, 4000);
