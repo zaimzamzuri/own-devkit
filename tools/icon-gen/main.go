@@ -1,5 +1,5 @@
 // icon-gen draws OWN DevKit's icon (internal/ui/web/icon.svg, the Project OWN
-// mark) as PNGs at the sizes Windows shows, for go-winres:
+// mark) as PNGs at the sizes Windows shows, for go-winres, or into any folder:
 //
 //	go run ./tools/icon-gen winres
 package main
@@ -14,12 +14,27 @@ import (
 	"path/filepath"
 )
 
-// The mark on the SVG's 32-unit grid.
+// The mark on the SVG's 32-unit grid: an open ring centred on the tile, and
+// a wireframe globe leaving it towards the top-right corner.
 var (
-	tile   = rgba(0x16, 0x15, 0x0f)
-	edge   = rgba(0x3a, 0x38, 0x2f)
-	ring   = rgba(0xe2, 0x49, 0x2f)
-	needle = rgba(0xf2, 0xef, 0xe7)
+	tile  = rgba(0x16, 0x15, 0x0f)
+	edge  = rgba(0x3a, 0x38, 0x2f)
+	ring  = rgba(0xe2, 0x49, 0x2f)
+	globe = rgba(0xf2, 0xef, 0xe7)
+)
+
+// The ring: radius 8 around the centre, 3.8 wide with round ends, open
+// between these angles (degrees, y downwards: the top-right quarter).
+const (
+	ringR, ringHalf = 8.0, 1.9
+	gapFrom, gapTo  = -87.0, -3.0
+	// The globe: a circle (0.8 wide), its meridian (an ellipse) and three
+	// parallels (0.5 wide).
+	gx, gy, gr = 23.07, 8.93, 3.3
+	globeHalf  = 0.4
+	meshHalf   = 0.25
+	meridianRX = 1.4
+	parallelY  = 1.7
 )
 
 func rgba(r, g, b uint8) [4]float64 {
@@ -38,20 +53,48 @@ func at(x, y float64) [4]float64 {
 	case d < 0:
 		c = tile
 	}
-	// The ring: radius 8, 3.6 wide.
-	if math.Abs(math.Hypot(x-16, y-16)-8) <= 1.8 {
+	if inRing(x, y) {
 		c = ring
 	}
-	// The needle, above and below: 3.4 wide with round ends.
-	if segment(x, y, 3.6, 9.2) <= 1.7 || segment(x, y, 22.8, 28.4) <= 1.7 {
-		c = needle
+	if inGlobe(x-gx, y-gy) {
+		c = globe
 	}
 	return c
 }
 
-// segment is the distance from a point to the vertical line x=16, y0..y1.
-func segment(x, y, y0, y1 float64) float64 {
-	return math.Hypot(x-16, y-math.Max(y0, math.Min(y, y1)))
+func inRing(x, y float64) bool {
+	a := math.Atan2(y-16, x-16) * 180 / math.Pi
+	if a <= gapFrom || a >= gapTo {
+		return math.Abs(math.Hypot(x-16, y-16)-ringR) <= ringHalf
+	}
+	for _, e := range []float64{gapFrom, gapTo} { // the round ends
+		ex, ey := 16+ringR*math.Cos(e*math.Pi/180), 16+ringR*math.Sin(e*math.Pi/180)
+		if math.Hypot(x-ex, y-ey) <= ringHalf {
+			return true
+		}
+	}
+	return false
+}
+
+// inGlobe takes a point relative to the globe's centre.
+func inGlobe(x, y float64) bool {
+	if math.Abs(math.Hypot(x, y)-gr) <= globeHalf {
+		return true
+	}
+	// the meridian: distance to the ellipse, near enough for a thin line
+	f := x*x/(meridianRX*meridianRX) + y*y/(gr*gr) - 1
+	gxx, gyy := 2*x/(meridianRX*meridianRX), 2*y/(gr*gr)
+	if g := math.Hypot(gxx, gyy); g > 0 && math.Abs(f/g) <= meshHalf {
+		return true
+	}
+	// the equator and two parallels, each reaching the circle
+	for _, py := range []float64{0, -parallelY, parallelY} {
+		w := math.Sqrt(gr*gr - py*py)
+		if math.Hypot(x-math.Max(-w, math.Min(x, w)), y-py) <= meshHalf {
+			return true
+		}
+	}
+	return false
 }
 
 func draw(size int) *image.NRGBA {
