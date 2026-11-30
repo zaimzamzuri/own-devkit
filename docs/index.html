@@ -3,12 +3,118 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OWN DevKit · PHP, Node.js, Python, Go and databases on Windows, side by side</title>
+<title>OWN DevKit: free portable dev stack for Windows (PHP, Node.js, Python, Go)</title>
 <meta name="description" content="OWN DevKit installs official Windows builds of PHP, Node.js, Python, Go, Java, Bun, Deno, MariaDB, PostgreSQL, Composer, Mailpit, Caddy, Git and portable editors (VS Code, Sublime Text, Neovim, JetBrains IDEs). Several versions side by side, switched with one command, per-project versions in own.toml. No admin rights, no telemetry. Free and open source.">
+<link rel="canonical" href="https://zaimzamzuri.github.io/own-devkit/">
+<meta property="og:url" content="https://zaimzamzuri.github.io/own-devkit/">
+<meta property="og:site_name" content="OWN DevKit">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="OWN DevKit: your whole dev kit, on any Windows PC">
+<meta name="twitter:description" content="PHP, Node.js, Python, Go, databases and your editor, portable and side by side. No admin rights. Free and open source.">
+<meta name="twitter:image" content="https://zaimzamzuri.github.io/own-devkit/img/social.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "OWN DevKit",
+  "description": "A free, portable web development stack for Windows: official builds of PHP, Node.js, Python, Go, Java, MariaDB, PostgreSQL and more, several versions side by side, with portable editors such as VS Code, kept in one folder or on a USB stick.",
+  "url": "https://zaimzamzuri.github.io/own-devkit/",
+  "downloadUrl": "https://github.com/zaimzamzuri/own-devkit/releases/latest",
+  "softwareVersion": "0.3.0",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Windows 10, Windows 11",
+  "isAccessibleForFree": true,
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  },
+  "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+  "codeRepository": "https://github.com/zaimzamzuri/own-devkit",
+  "image": "https://zaimzamzuri.github.io/own-devkit/img/social.png",
+  "author": {
+    "@type": "Person",
+    "name": "zaimzamzuri",
+    "url": "https://github.com/zaimzamzuri"
+  }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "How is it different from Laragon or XAMPP?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "It installs only what you pick, each tool straight from its makers' official Windows build, and keeps several versions of each side by side, switched by a folder link rather than by editing PATH. Projects can pin their own versions in own.toml. There's no bundled web server you have to run: use each framework's own dev server, or turn Caddy on for NAME.localhost sites."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Will it touch my existing PHP, Node.js or MySQL?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. It installs into its own folder, puts a tool on PATH only when you switch that on (and puts PATH back exactly when you switch it off), and checks a service's port before starting it, so a MySQL, XAMPP or Herd already on 3306 or 80 is left alone. Give OWN DevKit's copy another port instead."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does it need admin rights, WSL or Docker?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "None of them. It's two Windows programs (OWN DevKit.exe and own.exe) in your user's AppData, or in any folder when portable. The window needs WebView2, which Windows 11 has and Windows 10 gets with Microsoft Edge; without it, the window opens in your browser."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I use my own PHP build, or a nightly Node.js?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes: add your own build under a tool's row, or own add-local php 8.4.14-mine D:\\Builds\\php. It's checked to really be that tool, becomes a version of its own, and switches like any other."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I make it portable?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Use the portable zip, which has an empty portable.txt next to the program. Everything then lives in that folder: copy it to a USB stick and carry your stack around."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I uninstall it?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Stop its services, turn its tools off PATH, and delete its folder (%LOCALAPPDATA%\\OWN DevKit, or the portable folder). Nothing else is left behind."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Is it really free? What's Project OWN?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes: AGPL-3.0, no paid tier, no account. Each tool it installs keeps its own licence. OWN DevKit comes from Project OWN (Open Web Node), a free control panel for your own Linux server: develop with OWN DevKit on your PC, then host with Project OWN."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Mac or Linux?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Windows only, for now. On a Linux server, Project OWN installs and runs the same kinds of runtimes for your sites and apps."
+      }
+    }
+  ]
+}
+</script>
 <meta property="og:title" content="OWN DevKit: every runtime, every version, on Windows">
 <meta property="og:description" content="Official builds of PHP, Node.js, Python, Go, databases and more, side by side, switched with one command. No admin rights. Free and open source.">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://zaimzamzuri.github.io/own-devkit/img/app-dark.webp">
+<meta property="og:image" content="https://zaimzamzuri.github.io/own-devkit/img/social.png">
 <meta name="theme-color" content="#0e0e0b">
 <link rel="icon" href="devkit-mark.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
@@ -609,6 +715,8 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
 
 <footer>
   <div class="wrap">
+    <nav class="own-more" aria-label="More free tools by zaimzamzuri"><b>More free tools by zaimzamzuri</b><div><a href="https://zaimzamzuri.github.io/project-own/">Project OWN<span>A free server control panel (Open Web Node)</span></a><a href="https://zaimzamzuri.github.io/riftline/">Riftline<span>Lower your game ping, free</span></a><a href="https://zaimzamzuri.github.io/oled-saver/">OLED Saver<span>Burn-in protection for just your OLED</span></a><a href="https://zaimzamzuri.github.io/dns-picker/">DNS Picker<span>The fastest DNS for your Windows PC</span></a><a href="https://zaimzamzuri.github.io/">All projects<span>Everything, in one place</span></a></div></nav>
+<style>:has(> .own-more){flex-wrap:wrap}.own-more{flex:1 0 100%;width:100%;margin:6px 0 18px;font-size:14px}.own-more b{display:block;margin-bottom:10px}.own-more div{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.own-more a{display:block;text-decoration:none;color:inherit;border:1px solid color-mix(in srgb,currentColor 18%,transparent);border-radius:12px;padding:10px 12px}.own-more a:hover{border-color:color-mix(in srgb,currentColor 40%,transparent)}.own-more span{display:block;opacity:.7;font-size:12.5px;margin-top:2px}</style>
     <div class="fam"><img src="devkit-mark.svg" alt=""><span>OWN DevKit is part of <a href="https://zaimzamzuri.github.io/project-own/">Project OWN (Open Web Node)</a>.</span></div>
     <div><a href="https://github.com/zaimzamzuri/own-devkit">GitHub</a> · <a href="https://github.com/zaimzamzuri/own-devkit/blob/main/LICENSE">AGPL-3.0</a> · <a href="https://github.com/zaimzamzuri/own-devkit/blob/main/THIRD_PARTY_NOTICES.md">Notices</a></div>
   </div>
