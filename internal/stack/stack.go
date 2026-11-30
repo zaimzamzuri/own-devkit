@@ -1,0 +1,607 @@
+// Package stack is the tools installed on this PC: where they live, which
+// version of each is in use, which are on PATH, and installing, switching
+// and removing them.
+//
+// Everything lives in one folder (Root):
+//
+//	tools\NAME\VERSION\    each version, unpacked from its official build
+//	current\NAME           a junction to the version in use, so PATH never changes
+//	data\NAME\             databases and other services' files
+//	logs\, downloads\, run\
+//	settings.json
+//
+// Portable: next to the program, when a file called portable.txt is there
+// (copy the folder to a USB stick and it comes along). Installed: in
+// %LOCALAPPDATA%\OWN DevKit, for this Windows user only, with no admin rights.
+package stack
+
+import (
+	"archive/zip"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/zaimzamzuri/own-devkit/internal/catalog"
+)
+
+// Stack is the tools in one root folder.
+type Stack struct {
+	Root     string
+	Portable bool
+
+	mu       sync.Mutex
+	settings Settings
+}
+
+// Settings are what the owner chose; they're saved in settings.json.
+type Settings struct {
+	Active    map[string]string `json:"active"`              // tool → version in use
+	Path      map[string]bool   `json:"path"`                // tool → on this user's PATH
+	Autostart map[string]bool   `json:"autostart"`           // services started with the app
+	Projects  string            `json:"projects,omitempty"`  // the projects folder
+	WebPort   int               `json:"webPort,omitempty"`   // Caddy's port (80)
+	Ports     map[string]int    `json:"ports,omitempty"`     // other services' ports, if not their usual one
+	Installed time.Time         `json:"installed,omitempty"` // first run
+	// CLIOffered: the own command was put on PATH once, at the first start;
+	// after that, whatever the owner chose stays.
+	CLIOffered bool `json:"cliOffered,omitempty"`
+}
+
+// Open finds the root (portable if portable.txt is next to the program)
+// and reads its settings.
+func Open() (*Stack, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return nil, err
+	}
+	dir := filepath.Dir(exe)
+	if _, err := os.Stat(filepath.Join(dir, "portable.txt")); err == nil {
+		return OpenAt(dir, true)
+	}
+	base := os.Getenv("LOCALAPPDATA")
+	if base == "" {
+		base, _ = os.UserConfigDir()
+	}
+	return OpenAt(filepath.Join(base, "OWN DevKit"), false)
+}
+
+// OpenAt opens a stack in a given folder.
+func OpenAt(root string, portable bool) (*Stack, error) {
+	s := &Stack{Root: root, Portable: portable}
+	for _, d := range []string{"tools", "current", "data", "logs", "downloads", "run"} {
+		if err := os.MkdirAll(filepath.Join(root, d), 0o755); err != nil {
+			return nil, fmt.Errorf("can't use %s: %w", root, err)
+		}
+	}
+	b, err := os.ReadFile(filepath.Join(root, "settings.json"))
+	if err == nil {
+		json.Unmarshal(b, &s.settings)
+	}
+	if s.settings.Active == nil {
+		s.settings.Active = map[string]string{}
+	}
+	if s.settings.Path == nil {
+		s.settings.Path = map[string]bool{}
+	}
+	if s.settings.Autostart == nil {
+		s.settings.Autostart = map[string]bool{}
+	}
+	if s.settings.Ports == nil {
+		s.settings.Ports = map[string]int{}
+	}
+	if s.settings.Installed.IsZero() {
+		s.settings.Installed = time.Now().UTC()
+		s.save()
+	}
+	return s, nil
+}
+
+// Settings is a copy of the settings.
+func (s *Stack) Settings() Settings {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c := s.settings
+	c.Active, c.Path, c.Autostart, c.Ports = copyMap(c.Active), copyMap(c.Path), copyMap(c.Autostart), copyMap(c.Ports)
+	if c.Projects == "" {
+		c.Projects = filepath.Join(s.Root, "www")
+	}
+	if c.WebPort == 0 {
+		c.WebPort = 80
+	}
+	return c
+}
+
+// Update changes the settings and saves them.
+func (s *Stack) Update(f func(*Settings)) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	f(&s.settings)
+	return s.save()
+}
+
+func (s *Stack) save() error {
+	b, _ := json.MarshalIndent(s.settings, "", "  ")
+	tmp := filepath.Join(s.Root, "settings.json.new")
+	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, filepath.Join(s.Root, "settings.json"))
+}
+
+func copyMap[V any](m map[string]V) map[string]V {
+	c := make(map[string]V, len(m))
+	for k, v := range m {
+		c[k] = v
+	}
+	return c
+}
+
+// ToolDir is where a version of a tool is unpacked.
+func (s *Stack) ToolDir(name, version string) string {
+	return filepath.Join(s.Root, "tools", name, version)
+}
+
+// Current is the junction to the version of a tool in use.
+func (s *Stack) Current(name string) string { return filepath.Join(s.Root, "current", name) }
+
+// DataDir is a service's own files.
+func (s *Stack) DataDir(name string) string { return filepath.Join(s.Root, "data", name) }
+
+// Installed lists the versions of a tool that are installed, newest first.
+func (s *Stack) Installed(name string) []string {
+	entries, _ := os.ReadDir(filepath.Join(s.Root, "tools", name))
+	var out []string
+	for _, e := range entries {
+		if e.IsDir() && fileExists(filepath.Join(s.Root, "tools", name, e.Name(), ".own-build")) {
+			out = append(out, e.Name())
+		}
+	}
+	catalog.SortVersions(out)
+	return out
+}
+
+// Active is the version of a tool in use, if it's installed.
+func (s *Stack) Active(name string) string {
+	v := s.Settings().Active[name]
+	if v != "" && fileExists(filepath.Join(s.ToolDir(name, v), ".own-build")) {
+		return v
+	}
+	return ""
+}
+
+// BinDirs are the folders of a tool's version that go on PATH.
+func (s *Stack) BinDirs(t catalog.Tool, dir string) []string {
+	var out []string
+	for _, b := range t.Bin {
+		out = append(out, filepath.Join(dir, filepath.FromSlash(b)))
+	}
+	return out
+}
+
+// Progress reports a download: bytes so far, and the total (0 if unknown).
+type Progress func(done, total int64)
+
+// Install downloads, checks and unpacks a version, then makes it the one in
+// use if the tool had none.
+func (s *Stack) Install(ctx context.Context, t catalog.Tool, b catalog.Build, progress Progress) error {
+	dest := s.ToolDir(t.Name, b.Version)
+	if fileExists(filepath.Join(dest, ".own-build")) {
+		return s.useIfNone(t, b.Version)
+	}
+	archive, err := s.download(ctx, b, progress)
+	if err != nil {
+		return err
+	}
+	tmp := dest + ".new"
+	os.RemoveAll(tmp)
+	defer os.RemoveAll(tmp)
+	if err := os.MkdirAll(tmp, 0o755); err != nil {
+		return err
+	}
+	switch b.Format {
+	case "zip":
+		err = unzip(archive, tmp, b.Strip, b.Prefix)
+	case "file":
+		err = copyFile(archive, filepath.Join(tmp, b.File))
+	default:
+		err = fmt.Errorf("unknown format %q", b.Format)
+	}
+	if err != nil {
+		return fmt.Errorf("couldn't unpack %s %s: %w", t.Title, b.Version, err)
+	}
+	if err := afterInstall(ctx, t, tmp); err != nil {
+		return fmt.Errorf("%s %s is unpacked, but setting it up failed: %w", t.Title, b.Version, err)
+	}
+	if err := os.WriteFile(filepath.Join(tmp, ".own-build"), []byte(b.Version+" "+b.SHA256+"\n"), 0o644); err != nil {
+		return err
+	}
+	os.RemoveAll(dest)
+	if err := os.Rename(tmp, dest); err != nil {
+		return err
+	}
+	if err := s.afterPlace(ctx, t, dest); err != nil {
+		os.Remove(filepath.Join(dest, ".own-build"))
+		return fmt.Errorf("%s %s is unpacked, but setting it up failed: %w", t.Title, b.Version, err)
+	}
+	os.Remove(archive) // keep the disk tidy; it can be fetched again
+	return s.useIfNone(t, b.Version)
+}
+
+func (s *Stack) useIfNone(t catalog.Tool, version string) error {
+	if s.Active(t.Name) == "" {
+		return s.Use(t, version)
+	}
+	return nil
+}
+
+// download fetches a build (from its URL or a mirror) and checks its SHA-256.
+func (s *Stack) download(ctx context.Context, b catalog.Build, progress Progress) (string, error) {
+	path := filepath.Join(s.Root, "downloads", b.SHA256[:12]+"-"+filepath.Base(strings.Split(b.URL, "?")[0]))
+	if sum, _ := fileSHA256(path); sum == b.SHA256 {
+		return path, nil
+	}
+	var last error
+	for _, url := range append([]string{b.URL}, b.Mirrors...) {
+		if err := fetch(ctx, url, path, b.SHA256, b.Size, progress); err != nil {
+			last = err
+			continue
+		}
+		return path, nil
+	}
+	return "", last
+}
+
+func fetch(ctx context.Context, url, path, want string, size int64, progress Progress) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("User-Agent", "OWN-DevKit (+https://github.com/zaimzamzuri/own-devkit)")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("couldn't download it: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("%s answered %s", url, resp.Status)
+	}
+	total := resp.ContentLength
+	if total <= 0 {
+		total = size
+	}
+	f, err := os.Create(path + ".part")
+	if err != nil {
+		return err
+	}
+	h := sha256.New()
+	var done int64
+	buf := make([]byte, 256<<10)
+	last := time.Time{}
+	for {
+		n, rerr := resp.Body.Read(buf)
+		if n > 0 {
+			f.Write(buf[:n])
+			h.Write(buf[:n])
+			done += int64(n)
+			if progress != nil && time.Since(last) > 200*time.Millisecond {
+				progress(done, total)
+				last = time.Now()
+			}
+		}
+		if rerr == io.EOF {
+			break
+		}
+		if rerr != nil {
+			f.Close()
+			os.Remove(path + ".part")
+			return fmt.Errorf("the download stopped: %w", rerr)
+		}
+	}
+	f.Close()
+	if progress != nil {
+		progress(done, total)
+	}
+	if got := hex.EncodeToString(h.Sum(nil)); got != want {
+		os.Remove(path + ".part")
+		return fmt.Errorf("the download doesn't match its pinned SHA-256 (got %s), so it wasn't used", got[:16])
+	}
+	os.Remove(path)
+	return os.Rename(path+".part", path)
+}
+
+// Use makes a version the one in use: current\NAME points at it.
+func (s *Stack) Use(t catalog.Tool, version string) error {
+	dir := s.ToolDir(t.Name, version)
+	if !fileExists(filepath.Join(dir, ".own-build")) {
+		return fmt.Errorf("%s %s isn't installed", t.Title, version)
+	}
+	if t.Service != nil && s.Active(t.Name) != version && s.ours(t) {
+		return fmt.Errorf("stop %s first, then switch", t.Title)
+	}
+	if err := relink(s.Current(t.Name), dir); err != nil {
+		return fmt.Errorf("couldn't switch %s to %s: %w", t.Title, version, err)
+	}
+	return s.Update(func(st *Settings) { st.Active[t.Name] = version })
+}
+
+// Remove deletes a version. If it was in use, the newest other version
+// takes its place; with none left, the tool comes off PATH.
+func (s *Stack) Remove(t catalog.Tool, version string) error {
+	dir := s.ToolDir(t.Name, version)
+	if !fileExists(filepath.Join(dir, ".own-build")) {
+		return fmt.Errorf("%s %s isn't installed", t.Title, version)
+	}
+	if t.Service != nil && s.Active(t.Name) == version && s.ours(t) {
+		return fmt.Errorf("stop %s first", t.Title)
+	}
+	if s.Active(t.Name) == version {
+		var next string
+		for _, v := range s.Installed(t.Name) {
+			if v != version {
+				next = v
+				break
+			}
+		}
+		if next != "" {
+			if err := s.Use(t, next); err != nil {
+				return err
+			}
+		} else {
+			unlink(s.Current(t.Name))
+			if s.Settings().Path[t.Name] {
+				s.SetPath(t, false)
+			}
+			s.Update(func(st *Settings) { delete(st.Active, t.Name) })
+		}
+	}
+	// Only ever inside tools\NAME.
+	if filepath.Dir(dir) != filepath.Join(s.Root, "tools", t.Name) {
+		return errors.New("refusing to delete outside the tools folder")
+	}
+	return os.RemoveAll(dir)
+}
+
+// PathEntries are the folders a tool adds to PATH (through current\NAME).
+func (s *Stack) PathEntries(t catalog.Tool) []string {
+	return s.BinDirs(t, s.Current(t.Name))
+}
+
+// SetPath puts a tool on this Windows user's PATH, or takes it off.
+func (s *Stack) SetPath(t catalog.Tool, on bool) error {
+	if on && s.Active(t.Name) == "" {
+		return fmt.Errorf("install %s first", t.Title)
+	}
+	if err := setUserPath(s.PathEntries(t), on); err != nil {
+		return err
+	}
+	return s.Update(func(st *Settings) { st.Path[t.Name] = on })
+}
+
+// Env is the environment for a shell in dir: the versions its own.toml
+// asks for first, then every tool in use, then the PATH it already had.
+func (s *Stack) Env(dir string) ([]string, []string, error) {
+	want, err := ProjectVersions(dir)
+	if err != nil {
+		return nil, nil, err
+	}
+	var paths, notes []string
+	for _, t := range catalog.All().Tools {
+		v := s.Active(t.Name)
+		if w, ok := want[t.Name]; ok {
+			b := s.Match(t.Name, w)
+			if b == "" {
+				notes = append(notes, fmt.Sprintf("own.toml asks for %s %s, which isn't installed (own add %s %s)", t.Title, w, t.Name, w))
+			} else {
+				v = b
+				notes = append(notes, fmt.Sprintf("%s %s (own.toml)", t.Title, v))
+			}
+		}
+		if v != "" {
+			paths = append(paths, s.BinDirs(t, s.ToolDir(t.Name, v))...)
+		}
+	}
+	env := os.Environ()
+	for i, e := range env {
+		if k, v, ok := strings.Cut(e, "="); ok && strings.EqualFold(k, "PATH") {
+			env[i] = k + "=" + strings.Join(append(paths, v), string(os.PathListSeparator))
+		}
+	}
+	return env, notes, nil
+}
+
+// Match is the newest installed version of a tool that a request such as
+// 8.4 or 22 or 8.4.14 means.
+func (s *Stack) Match(name, want string) string {
+	for _, v := range s.Installed(name) { // newest first
+		if v == want || strings.HasPrefix(v, want+".") {
+			return v
+		}
+	}
+	return ""
+}
+
+// ProjectVersions reads own.toml in dir or the nearest folder above it:
+//
+//	php = "8.3"
+//	node = "22"
+func ProjectVersions(dir string) (map[string]string, error) {
+	for d := dir; d != ""; {
+		b, err := os.ReadFile(filepath.Join(d, "own.toml"))
+		if err == nil {
+			return parseOwnTOML(string(b))
+		}
+		parent := filepath.Dir(d)
+		if parent == d {
+			break
+		}
+		d = parent
+	}
+	return map[string]string{}, nil
+}
+
+func parseOwnTOML(text string) (map[string]string, error) {
+	out := map[string]string{}
+	for i, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") || line == "[tools]" {
+			continue
+		}
+		k, v, ok := strings.Cut(line, "=")
+		if !ok {
+			return nil, fmt.Errorf("own.toml line %d: expected name = \"version\"", i+1)
+		}
+		k = strings.TrimSpace(k)
+		v = strings.Trim(strings.TrimSpace(strings.SplitN(v, "#", 2)[0]), `"'`)
+		if _, err := catalog.Get(k); err != nil {
+			return nil, fmt.Errorf("own.toml line %d: %v", i+1, err)
+		}
+		out[k] = v
+	}
+	return out, nil
+}
+
+// ---- files
+
+// unzip unpacks a zip, dropping strip leading folders, keeping only names
+// under prefix (if set), and refusing any name that would land outside dir.
+func unzip(archive, dir string, strip int, prefix string) error {
+	z, err := zip.OpenReader(archive)
+	if err != nil {
+		return err
+	}
+	defer z.Close()
+	clean := filepath.Clean(dir) + string(os.PathSeparator)
+	for _, f := range z.File {
+		name := strings.ReplaceAll(f.Name, "\\", "/")
+		if prefix != "" {
+			if !strings.HasPrefix(name, prefix) {
+				continue
+			}
+			name = strings.TrimPrefix(name, prefix)
+		}
+		parts := strings.Split(strings.Trim(name, "/"), "/")
+		if len(parts) <= strip || name == "" {
+			continue
+		}
+		rel := filepath.Join(parts[strip:]...)
+		dest := filepath.Join(dir, rel)
+		if !strings.HasPrefix(dest, clean) {
+			return errors.New("a file in it would land outside its folder")
+		}
+		if f.FileInfo().IsDir() {
+			if err := os.MkdirAll(dest, 0o755); err != nil {
+				return err
+			}
+			continue
+		}
+		if f.Mode()&os.ModeSymlink != 0 {
+			continue
+		}
+		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+			return err
+		}
+		rc, err := f.Open()
+		if err != nil {
+			return err
+		}
+		out, err := os.OpenFile(dest, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o755)
+		if err == nil {
+			_, err = io.Copy(out, rc)
+			out.Close()
+		}
+		rc.Close()
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func copyFile(from, to string) error {
+	in, err := os.Open(from)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.Create(to)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		return err
+	}
+	return out.Close()
+}
+
+func fileSHA256(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+func fileExists(p string) bool {
+	_, err := os.Stat(p)
+	return err == nil
+}
+
+// VersionSize is how much disk an installed version uses, measured once
+// and kept next to it.
+func (s *Stack) VersionSize(name, version string) int64 {
+	dir := s.ToolDir(name, version)
+	cache := filepath.Join(dir, ".own-size")
+	if b, err := os.ReadFile(cache); err == nil {
+		var n int64
+		if _, err := fmt.Sscan(string(b), &n); err == nil {
+			return n
+		}
+	}
+	n := Size(dir)
+	os.WriteFile(cache, []byte(fmt.Sprint(n)), 0o644)
+	return n
+}
+
+// Size is how much disk a folder uses, in bytes.
+func Size(dir string) int64 {
+	var n int64
+	filepath.WalkDir(dir, func(_ string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			if i, err := d.Info(); err == nil {
+				n += i.Size()
+			}
+		}
+		return nil
+	})
+	return n
+}
+
+// Projects lists the folders in the projects folder.
+func (s *Stack) Projects() []string {
+	entries, _ := os.ReadDir(s.Settings().Projects)
+	var out []string
+	for _, e := range entries {
+		if e.IsDir() && !strings.HasPrefix(e.Name(), ".") {
+			out = append(out, e.Name())
+		}
+	}
+	sort.Strings(out)
+	return out
+}

@@ -1,0 +1,172 @@
+package stack
+
+// Setting tools up after they're unpacked, so they work at once.
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"strings"
+
+	"github.com/zaimzamzuri/own-devkit/internal/catalog"
+)
+
+// afterInstall runs in the unpacked folder before it's moved into place.
+func afterInstall(ctx context.Context, t catalog.Tool, dir string) error {
+	switch t.Name {
+	case "python":
+		// pip ships as a module; pip and pip3 commands that find python.exe
+		// next to them, so they still work if a portable folder moves.
+		os.MkdirAll(filepath.Join(dir, "Scripts"), 0o755)
+		for _, n := range []string{"pip", "pip3"} {
+			if err := os.WriteFile(filepath.Join(dir, "Scripts", n+".cmd"), []byte("@\"%~dp0..\\python.exe\" -m pip %*\r\n"), 0o755); err != nil {
+				return err
+			}
+		}
+		return nil
+	case "composer":
+		// composer and composer.bat, so "composer install" works anywhere
+		// PHP is on PATH (cmd, PowerShell, Git Bash).
+		if err := os.WriteFile(filepath.Join(dir, "composer.bat"), []byte("@php \"%~dp0composer.phar\" %*\r\n"), 0o755); err != nil {
+			return err
+		}
+		return os.WriteFile(filepath.Join(dir, "composer"), []byte("#!/bin/sh\nphp \"$(dirname \"$0\")/composer.phar\" \"$@\"\n"), 0o755)
+	}
+	return nil
+}
+
+// afterPlace runs once a version is in its final folder.
+func (s *Stack) afterPlace(ctx context.Context, t catalog.Tool, dir string) error {
+	switch t.Name {
+	case "php":
+		// Windows builds of PHP have no list of trusted certificates, so
+		// HTTPS from apps would fail: Mozilla's, pinned in the catalog.
+		if ca := catalog.All().CACert; ca != nil {
+			if path, err := s.download(ctx, *ca, nil); err == nil {
+				os.MkdirAll(filepath.Join(dir, "extras", "ssl"), 0o755)
+				copyFile(path, filepath.Join(dir, "extras", "ssl", "cacert.pem"))
+			}
+		}
+		return PHPIni(dir)
+	case "python":
+		// pip's launchers hold the full path to python.exe, so pip goes in
+		// here, in the final folder. (python -m pip works even if it moves.)
+		if runtime.GOOS == "windows" && !fileExists(filepath.Join(dir, "Lib", "site-packages", "pip")) {
+			cmd := exec.CommandContext(ctx, filepath.Join(dir, "python.exe"), "-m", "ensurepip", "--default-pip")
+			hide(cmd)
+			if out, err := cmd.CombinedOutput(); err != nil {
+				return fmt.Errorf("pip couldn't be set up: %v: %s", err, lastLines(string(out), 3))
+			}
+		}
+	}
+	return nil
+}
+
+// phpExtensions are turned on in php.ini, as most PHP apps expect them.
+var phpExtensions = []string{"curl", "fileinfo", "gd", "intl", "mbstring", "exif", "mysqli", "openssl", "pdo_mysql", "pdo_pgsql", "pdo_sqlite", "pgsql", "sqlite3", "sodium", "zip"}
+
+// phpSettings suit development: room for real uploads and imports.
+var phpSettings = map[string]string{
+	"memory_limit": "512M", "upload_max_filesize": "64M", "post_max_size": "64M",
+	"max_execution_time": "120", "date.timezone": "UTC",
+	// mail() goes to Mailpit, where you see every email an app sends.
+	"SMTP": "127.0.0.1", "smtp_port": "1025", "sendmail_from": "devkit@localhost",
+}
+
+// SetPHPIni changes settings in a PHP's php.ini (such as smtp_port when
+// Mailpit moves).
+func SetPHPIni(dir string, kv map[string]string) error {
+	ini := filepath.Join(dir, "php.ini")
+	b, err := os.ReadFile(ini)
+	if err != nil {
+		return err
+	}
+	text := string(b)
+	for k, v := range kv {
+		re := regexp.MustCompile(`(?m)^;?\s*` + regexp.QuoteMeta(k) + `\s*=.*$`)
+		line := k + " = " + v
+		if loc := re.FindStringIndex(text); loc != nil {
+			text = text[:loc[0]] + line + text[loc[1]:]
+		} else {
+			text += "\r\n" + line + "\r\n"
+		}
+	}
+	return os.WriteFile(ini, []byte(text), 0o644)
+}
+
+// PHPIni writes php.ini from php.ini-development the first time, and keeps
+// extension_dir (and the CA bundle, if there is one) pointing at this
+// folder: they're absolute paths, so they follow a portable folder that moved.
+func PHPIni(dir string) error {
+	ini := filepath.Join(dir, "php.ini")
+	b, err := os.ReadFile(ini)
+	fresh := err != nil
+	if fresh {
+		if b, err = os.ReadFile(filepath.Join(dir, "php.ini-development")); err != nil {
+			return fmt.Errorf("this PHP has no php.ini-development")
+		}
+	}
+	text := strings.ReplaceAll(string(b), "\r\n", "\n")
+	set := func(key, value string) {
+		re := regexp.MustCompile(`(?m)^;?\s*` + regexp.QuoteMeta(key) + `\s*=.*$`)
+		line := key + " = " + value
+		if loc := re.FindStringIndex(text); loc != nil {
+			text = text[:loc[0]] + line + text[loc[1]:]
+		} else {
+			text += "\n" + line + "\n"
+		}
+	}
+	set("extension_dir", `"`+filepath.Join(dir, "ext")+`"`)
+	if fresh {
+		for _, ext := range phpExtensions {
+			if fileExists(filepath.Join(dir, "ext", "php_"+ext+".dll")) {
+				// (some lines carry a note: ";extension=exif ; Must be after mbstring")
+				text = regexp.MustCompile(`(?m)^;extension=`+regexp.QuoteMeta(ext)+`(\s*;.*)?\s*$`).ReplaceAllString(text, "extension="+ext+"$1")
+			}
+		}
+		for k, v := range phpSettings {
+			set(k, v)
+		}
+	}
+	if ca := filepath.Join(dir, "extras", "ssl", "cacert.pem"); fileExists(ca) {
+		set("curl.cainfo", `"`+ca+`"`)
+		set("openssl.cafile", `"`+ca+`"`)
+	}
+	out := strings.ReplaceAll(text, "\n", "\r\n")
+	if !fresh && out == string(b) {
+		return nil
+	}
+	return os.WriteFile(ini, []byte(out), 0o644)
+}
+
+// Repair puts back what a moved portable folder breaks: the junctions to
+// the versions in use, and PHP's absolute paths.
+func (s *Stack) Repair() {
+	for _, t := range catalog.All().Tools {
+		v := s.Active(t.Name)
+		if v == "" {
+			continue
+		}
+		dir := s.ToolDir(t.Name, v)
+		if target, err := filepath.EvalSymlinks(s.Current(t.Name)); err != nil || !strings.EqualFold(filepath.Clean(target), filepath.Clean(dir)) {
+			relink(s.Current(t.Name), dir)
+		}
+		if t.Name == "php" {
+			for _, iv := range s.Installed("php") {
+				PHPIni(s.ToolDir("php", iv))
+			}
+		}
+	}
+}
+
+func lastLines(s string, n int) string {
+	lines := strings.Split(strings.TrimSpace(s), "\n")
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	return strings.Join(lines, " / ")
+}

@@ -1,0 +1,206 @@
+package stack
+
+import (
+	"archive/zip"
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/zaimzamzuri/own-devkit/internal/catalog"
+)
+
+func zipOf(t *testing.T, files map[string]string) []byte {
+	var buf bytes.Buffer
+	z := zip.NewWriter(&buf)
+	for name, body := range files {
+		w, err := z.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.Write([]byte(body))
+	}
+	z.Close()
+	return buf.Bytes()
+}
+
+func sum(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
+
+func TestInstallUseRemove(t *testing.T) {
+	v1 := zipOf(t, map[string]string{"node-v1/node.exe": "one", "node-v1/npm.cmd": "npm"})
+	v2 := zipOf(t, map[string]string{"node-v2/node.exe": "two"})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1.zip":
+			w.Write(v1)
+		case "/v2.zip":
+			w.Write(v2)
+		case "/bad.zip":
+			w.Write([]byte("not what was pinned"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	tool := catalog.Tool{Name: "node", Title: "Node.js", Bin: []string{""}, Versions: []catalog.Build{
+		{Version: "24.1.0", Line: "24", URL: srv.URL + "/v2.zip", SHA256: sum(v2), Format: "zip", Strip: 1},
+		{Version: "22.5.0", Line: "22", URL: srv.URL + "/gone.zip", Mirrors: []string{srv.URL + "/v1.zip"}, SHA256: sum(v1), Format: "zip", Strip: 1},
+	}}
+	s, err := OpenAt(t.TempDir(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	// a download that doesn't match its pin is refused
+	bad := catalog.Build{Version: "9.9.9", URL: srv.URL + "/bad.zip", SHA256: sum(v1), Format: "zip"}
+	if err := s.Install(ctx, tool, bad, nil); err == nil || !strings.Contains(err.Error(), "SHA-256") {
+		t.Errorf("bad download: %v", err)
+	}
+	// the first install comes from the mirror, and is put in use
+	b22, _ := tool.Find("22")
+	var seen int64
+	if err := s.Install(ctx, tool, b22, func(done, total int64) { seen = done }); err != nil {
+		t.Fatal(err)
+	}
+	if s.Active("node") != "22.5.0" || seen == 0 {
+		t.Fatalf("active = %q, progress %d", s.Active("node"), seen)
+	}
+	if b, _ := os.ReadFile(filepath.Join(s.Current("node"), "node.exe")); string(b) != "one" {
+		t.Errorf("current\\node has %q", b)
+	}
+	// a second version doesn't take over until asked
+	b24, _ := tool.Find("")
+	if err := s.Install(ctx, tool, b24, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Installed("node"); strings.Join(got, ",") != "24.1.0,22.5.0" || s.Active("node") != "22.5.0" {
+		t.Errorf("installed %v, active %s", got, s.Active("node"))
+	}
+	if err := s.Use(tool, "24.1.0"); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(s.Current("node"), "node.exe")); string(b) != "two" {
+		t.Errorf("after switching: %q", b)
+	}
+	// settings survive reopening
+	s2, _ := OpenAt(s.Root, true)
+	if s2.Active("node") != "24.1.0" {
+		t.Error("settings weren't saved")
+	}
+	// removing the one in use falls back to the other; removing the last leaves none
+	if err := s.Remove(tool, "24.1.0"); err != nil || s.Active("node") != "22.5.0" {
+		t.Errorf("remove: %v, active %s", err, s.Active("node"))
+	}
+	if err := s.Remove(tool, "22.5.0"); err != nil || s.Active("node") != "" || len(s.Installed("node")) != 0 {
+		t.Errorf("remove last: %v", err)
+	}
+	if _, err := os.Lstat(s.Current("node")); err == nil {
+		t.Error("current\\node is still there")
+	}
+}
+
+func TestOwnTOMLAndEnv(t *testing.T) {
+	s, _ := OpenAt(t.TempDir(), true)
+	for _, v := range []string{"8.4.20", "8.3.30", "8.3.9"} {
+		d := s.ToolDir("php", v)
+		os.MkdirAll(d, 0o755)
+		os.WriteFile(filepath.Join(d, ".own-build"), []byte(v), 0o644)
+	}
+	s.Update(func(st *Settings) { st.Active["php"] = "8.4.20" })
+	proj := filepath.Join(t.TempDir(), "shop")
+	os.MkdirAll(filepath.Join(proj, "src"), 0o755)
+	os.WriteFile(filepath.Join(proj, "own.toml"), []byte("# shop\nphp = \"8.3\"  # the server's\nnode = '22'\n"), 0o644)
+	want, err := ProjectVersions(filepath.Join(proj, "src")) // found from a subfolder
+	if err != nil || want["php"] != "8.3" || want["node"] != "22" {
+		t.Fatalf("own.toml = %v, %v", want, err)
+	}
+	if s.Match("php", "8.3") != "8.3.30" || s.Match("php", "8.3.9") != "8.3.9" || s.Match("php", "7") != "" {
+		t.Error("Match")
+	}
+	env, notes, err := s.Env(proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var path string
+	for _, e := range env {
+		if strings.HasPrefix(strings.ToUpper(e), "PATH=") {
+			path = e
+		}
+	}
+	if !strings.Contains(path, filepath.Join("php", "8.3.30")) || strings.Contains(path, "8.4.20") {
+		t.Errorf("PATH = %s", path)
+	}
+	if !strings.Contains(strings.Join(notes, "\n"), "own add node 22") {
+		t.Errorf("notes = %v", notes)
+	}
+	if _, err := parseOwnTOML("nope = \"1\"\n"); err == nil {
+		t.Error("an unknown tool in own.toml")
+	}
+}
+
+func TestUnzipRefusesEscapes(t *testing.T) {
+	dir := t.TempDir()
+	evil := filepath.Join(dir, "evil.zip")
+	os.WriteFile(evil, zipOf(t, map[string]string{"../../outside.txt": "x"}), 0o644)
+	if err := unzip(evil, filepath.Join(dir, "out"), 0, ""); err == nil {
+		t.Error("a zip that writes outside its folder was unpacked")
+	}
+	nupkg := filepath.Join(dir, "python.nupkg")
+	os.WriteFile(nupkg, zipOf(t, map[string]string{"tools/python.exe": "py", "tools/Lib/os.py": "", "python.nuspec": "", "_rels/.rels": ""}), 0o644)
+	out := filepath.Join(dir, "py")
+	if err := unzip(nupkg, out, 0, "tools/"); err != nil {
+		t.Fatal(err)
+	}
+	if !fileExists(filepath.Join(out, "python.exe")) || !fileExists(filepath.Join(out, "Lib", "os.py")) || fileExists(filepath.Join(out, "python.nuspec")) || fileExists(filepath.Join(out, "_rels")) {
+		t.Error("prefix: only what's under tools/")
+	}
+}
+
+func TestPHPIni(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "ext"), 0o755)
+	for _, e := range []string{"curl", "mbstring", "pdo_mysql", "exif"} {
+		os.WriteFile(filepath.Join(dir, "ext", "php_"+e+".dll"), nil, 0o644)
+	}
+	os.WriteFile(filepath.Join(dir, "php.ini-development"), []byte("[PHP]\r\nmemory_limit = 128M\r\n; On windows:\r\n;extension_dir = \"ext\"\r\n;extension=curl\r\n;extension=mbstring\r\n;extension=pdo_mysql\r\n;extension=exif      ; Must be after mbstring\r\n;extension=ldap\r\n"), 0o644)
+	if err := PHPIni(dir); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, "php.ini"))
+	ini := string(b)
+	for _, want := range []string{"extension_dir = \"" + filepath.Join(dir, "ext") + "\"", "\r\nextension=curl\r\n", "extension=pdo_mysql", "\r\nextension=exif      ; Must be after mbstring\r\n", ";extension=ldap", "memory_limit = 512M", "upload_max_filesize = 64M"} {
+		if !strings.Contains(ini, want) {
+			t.Errorf("php.ini lacks %q:\n%s", want, ini)
+		}
+	}
+	// moved: only extension_dir follows; the owner's own changes stay
+	os.WriteFile(filepath.Join(dir, "php.ini"), []byte(strings.Replace(ini, "memory_limit = 512M", "memory_limit = 1G", 1)), 0o644)
+	moved := t.TempDir()
+	os.Rename(filepath.Join(dir, "php.ini"), filepath.Join(moved, "php.ini"))
+	PHPIni(moved)
+	b, _ = os.ReadFile(filepath.Join(moved, "php.ini"))
+	if !strings.Contains(string(b), filepath.Join(moved, "ext")) || !strings.Contains(string(b), "memory_limit = 1G") {
+		t.Errorf("after moving:\n%s", b)
+	}
+}
+
+func TestCaddyfile(t *testing.T) {
+	c := caddyfile("/dk/data/caddy", "/dk/www", []string{"My Shop", "blog"}, 80, []string{"127.0.0.1:9100", "127.0.0.1:9101"})
+	for _, want := range []string{"admin off", "default_bind 127.0.0.1", "http://my-shop.localhost {", `root * "/dk/www/My Shop"`, "php_fastcgi 127.0.0.1:9100 127.0.0.1:9101", "http://localhost {"} {
+		if !strings.Contains(c, want) {
+			t.Errorf("Caddyfile lacks %q:\n%s", want, c)
+		}
+	}
+	if c := caddyfile("/d", "/w", []string{"x"}, 8080, nil); !strings.Contains(c, "http://x.localhost:8080 {") || strings.Contains(c, "php_fastcgi") {
+		t.Errorf("no PHP, port 8080:\n%s", c)
+	}
+	if siteName("My_App 2!") != "my-app-2" {
+		t.Error(siteName("My_App 2!"))
+	}
+}

@@ -1,0 +1,38 @@
+package stack
+
+import (
+	"os"
+	"path/filepath"
+)
+
+// SetupCLI keeps bin\own.exe the same as the own.exe next to the app and,
+// the first time, puts bin on this user's PATH, so "own" works in any
+// terminal. If the owner takes it off PATH later, it stays off.
+func (s *Stack) SetupCLI(src string) error {
+	if !fileExists(src) {
+		return nil
+	}
+	bin := filepath.Join(s.Root, "bin")
+	dst := filepath.Join(bin, "own"+exeSuffix)
+	if a, _ := fileSHA256(src); a != "" {
+		if b, _ := fileSHA256(dst); a != b {
+			os.MkdirAll(bin, 0o755)
+			if err := copyFile(src, dst+".new"); err != nil {
+				return err
+			}
+			os.Remove(dst)
+			if err := os.Rename(dst+".new", dst); err != nil {
+				return err
+			}
+		}
+	}
+	// A portable copy leaves the PC as it found it: PATH only changes when
+	// the owner turns a tool on PATH.
+	if s.Settings().CLIOffered || s.Portable {
+		return nil
+	}
+	if err := setUserPath([]string{bin}, true); err != nil {
+		return err
+	}
+	return s.Update(func(st *Settings) { st.CLIOffered = true })
+}
