@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/icon.svg" width="84" height="84" alt="">
+<img src="docs/devkit-mark.svg" width="84" height="84" alt="">
 
 # OWN DevKit
 
