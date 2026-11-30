@@ -53,10 +53,11 @@ func main() {
 			os.WriteFile(os.Args[i+1], []byte(url), 0o600)
 		}
 	}
+	width, height := windowSize(1180, 820)
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
 		AutoFocus:     true,
 		DataPath:      filepath.Join(st.Root, "data", "window"),
-		WindowOptions: webview2.WindowOptions{Title: title, Width: 1180, Height: 820, IconId: 1, Center: true},
+		WindowOptions: webview2.WindowOptions{Title: title, Width: width, Height: height, IconId: 1, Center: true},
 	})
 	if w == nil {
 		// No WebView2 (an old Windows 10 without it): the browser will do.
@@ -65,7 +66,7 @@ func main() {
 		return
 	}
 	defer w.Destroy()
-	w.SetSize(1180, 820, webview2.HintNone)
+	w.SetSize(int(width), int(height), webview2.HintNone)
 	w.Navigate(url)
 	w.Run()
 }
@@ -81,14 +82,34 @@ func autostart(ctx context.Context, st *stack.Stack) {
 }
 
 var (
-	user32        = windows.NewLazySystemDLL("user32.dll")
-	findWindow    = user32.NewProc("FindWindowW")
-	showWindow    = user32.NewProc("ShowWindow")
-	setForeground = user32.NewProc("SetForegroundWindow")
-	messageBox    = user32.NewProc("MessageBoxW")
-	shell32       = windows.NewLazySystemDLL("shell32.dll")
-	shellExecute  = shell32.NewProc("ShellExecuteW")
+	user32           = windows.NewLazySystemDLL("user32.dll")
+	findWindow       = user32.NewProc("FindWindowW")
+	showWindow       = user32.NewProc("ShowWindow")
+	setForeground    = user32.NewProc("SetForegroundWindow")
+	messageBox       = user32.NewProc("MessageBoxW")
+	getDpiForSystem  = user32.NewProc("GetDpiForSystem")
+	getSystemMetrics = user32.NewProc("GetSystemMetrics")
+	shell32          = windows.NewLazySystemDLL("shell32.dll")
+	shellExecute     = shell32.NewProc("ShellExecuteW")
 )
+
+// windowSize scales a size at 100% to the screen's scaling (the app's
+// manifest says it handles scaling itself, so text stays sharp at 125% and
+// 150%), and keeps the window on a small screen.
+func windowSize(w, h uint) (uint, uint) {
+	dpi, _, _ := getDpiForSystem.Call()
+	if dpi == 0 {
+		dpi = 96
+	}
+	w, h = w*uint(dpi)/96, h*uint(dpi)/96
+	// SM_CXFULLSCREEN, SM_CYFULLSCREEN: the screen less the taskbar.
+	sw, _, _ := getSystemMetrics.Call(16)
+	sh, _, _ := getSystemMetrics.Call(17)
+	if sw > 0 && sh > 0 {
+		w, h = min(w, uint(sw)*94/100), min(h, uint(sh)*94/100)
+	}
+	return w, h
+}
 
 func focus() {
 	t, _ := windows.UTF16PtrFromString(title)
