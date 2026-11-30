@@ -1,0 +1,53 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Vet and unit tests
+        shell: bash
+        run: |
+          test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+          go vet ./...
+          go test ./...
+          node --check internal/ui/web/app.js
+      - name: Build
+        shell: bash
+        run: |
+          go build -ldflags "-H windowsgui" -o "dist/OWN DevKit.exe" ./cmd/devkit
+          go build -o dist/own.exe ./cmd/own
+      # Real installs from the makers' sites, checked against their pins,
+      # in a portable folder; the services on their own ports.
+      - name: Real installs and services
+        shell: bash
+        run: |
+          set -ex
+          mkdir t && cp dist/*.exe t/ && touch t/portable.txt && cd t
+          ./own.exe add php 8.4
+          ./current/php/php.exe -r 'foreach (["curl","mbstring","openssl","pdo_mysql","pdo_sqlite","intl","zip","exif"] as $e) if (!extension_loaded($e)) { echo "missing $e\n"; exit(1); } echo PHP_VERSION, " with its extensions\n";'
+          ./current/php/php.exe -r '$c = curl_init("https://getcomposer.org/versions"); curl_setopt($c, CURLOPT_RETURNTRANSFER, true); if (!curl_exec($c)) { echo curl_error($c); exit(1); } echo "HTTPS from PHP works\n";'
+          ./own.exe add composer
+          ./current/php/php.exe ./current/composer/composer.phar --version
+          ./own.exe add node 22
+          ./current/node/node.exe -v
+          ./own.exe add mariadb 11.8
+          ./own.exe port mariadb 3307
+          ./own.exe start mariadb
+          ./current/mariadb/bin/mariadb.exe -u root -h 127.0.0.1 -P 3307 -e "select version()"
+          ./own.exe stop mariadb
+          ./own.exe add caddy
+          mkdir -p www/hello && echo '<?php echo "hello from " . PHP_VERSION;' > www/hello/index.php
+          ./own.exe port caddy 8088
+          ./own.exe start caddy
+          curl -sf --resolve hello.localhost:8088:127.0.0.1 http://hello.localhost:8088/ | grep "hello from 8.4"
+          ./own.exe stop caddy
+          ./own.exe list

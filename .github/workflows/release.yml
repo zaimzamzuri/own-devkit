@@ -1,0 +1,46 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build
+        shell: bash
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          go test ./...
+          go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$V" -o "dist/OWN DevKit.exe" ./cmd/devkit
+          go build -trimpath -ldflags "-s -w -X main.version=$V" -o dist/own.exe ./cmd/own
+          echo "V=$V" >> "$GITHUB_ENV"
+      - name: Package
+        shell: pwsh
+        run: |
+          $v = $env:V
+          New-Item -ItemType Directory -Force out, pkg, portable | Out-Null
+          Copy-Item 'dist\OWN DevKit.exe', dist\own.exe, README.md, LICENSE, THIRD_PARTY_NOTICES.md pkg\
+          Copy-Item pkg\* portable\
+          Set-Content portable\portable.txt 'OWN DevKit keeps everything in this folder because this file is here.'
+          Compress-Archive pkg\* "out\OWN-DevKit-$v-windows-x64.zip"
+          Compress-Archive portable\* "out\OWN-DevKit-$v-portable.zip"
+          Copy-Item install.ps1 out\
+          Push-Location out
+          Get-ChildItem -File | Where-Object Name -ne 'SHA256SUMS' | ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } | Set-Content -Encoding ascii SHA256SUMS
+          Pop-Location
+      - name: Release notes from the changelog
+        shell: bash
+        run: |
+          awk -v v="## v$V " 'index($0, v) == 1 {on=1; next} /^## v/ {on=0} on' CHANGELOG.md > notes.md
+          test -s notes.md || echo "OWN DevKit $V" > notes.md
+      - name: Publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/* --title "OWN DevKit $V" --notes-file notes.md

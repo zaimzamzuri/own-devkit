@@ -1,0 +1,13 @@
+# Changelog
+
+## v0.1.0 (2026-11-30)
+
+The first release.
+
+- **Twelve tools to pick from:** PHP (8.1 to 8.6), Composer, Node.js (22, 24, 26), Bun, Deno, Python (3.13 to 3.15), Go, Java (Temurin 17, 21, 25), MariaDB (11.8, 12.3), PostgreSQL (18, 19), Mailpit and Caddy. Each version is its makers' official Windows build, checked against a SHA-256 pinned in this release.
+- **Several versions side by side**, switched by re-pointing a folder link, so PATH never changes; **on PATH** per tool, only if you want, and put back exactly as it was when you turn it off.
+- **Per-project versions** in `own.toml`, for `own shell` and the window's terminals.
+- **Portable** (a `portable.txt` next to the program) **or installed** (in your AppData, no admin rights).
+- **Services** with no window, on 127.0.0.1 only: MariaDB and PostgreSQL (each version line with its own data folder), Mailpit (PHP's `mail()` goes there) and Caddy (each project at `http://NAME.localhost`, with PHP). Each can have its own port; a port another program holds is spotted and explained.
+- **PHP ready to use:** `php.ini` for development, the usual extensions on, Mozilla's CA list so HTTPS from PHP works, `pip` for Python, `composer` anywhere.
+- **A window and a command line** (`own`), sharing one stack.
