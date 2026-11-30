@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.1 (2026-11-30)
+
+- **Its own icon**: OWN DevKit and `own` carry the OWN mark (in the title bar, the taskbar, Explorer and the Start menu) and their version and description in Properties → Details, instead of Windows' plain program icon.
+- **Sharp at any display scaling**: the window now draws at the screen's real resolution at 125%, 150% or 175%, instead of being stretched and blurred by Windows, and opens at the same size as before (kept within a small screen).
+
 ## v0.2.0 (2026-11-30)
 
 - **Ready-made stacks**: Laravel, WordPress, Node.js and PostgreSQL, Python and PostgreSQL, Go and PostgreSQL. One click (or `own preset NAME`) installs what's missing and starts the services, which then start with OWN DevKit.
