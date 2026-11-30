@@ -31,6 +31,34 @@ type ServiceState struct {
 	Taken bool   `json:"taken,omitempty"`
 	Port  int    `json:"port"`
 	Note  string `json:"note,omitempty"`
+	UI    string `json:"ui,omitempty"` // its own page, on the port it really has
+}
+
+// inboxPort is where Mailpit's inbox listens: 7000 above its SMTP port, so
+// 8025 for the usual 1025, and it moves along when the SMTP port does.
+func inboxPort(smtp int) int { return smtp + 7000 }
+
+// fill puts a service's ports into a note or address from the catalog.
+func fill(text string, port int) string {
+	return strings.NewReplacer("{port}", strconv.Itoa(port), "{inbox}", strconv.Itoa(inboxPort(port))).Replace(text)
+}
+
+// ports are every port a service listens on.
+func ports(t catalog.Tool, port int) []int {
+	if t.Name == "mailpit" {
+		return []int{port, inboxPort(port)}
+	}
+	return []int{port}
+}
+
+// takenPort is the first of a service's ports that something else has.
+func takenPort(t catalog.Tool, port int) int {
+	for _, p := range ports(t, port) {
+		if listening(p) {
+			return p
+		}
+	}
+	return 0
 }
 
 // State says whether our copy of a service is running (its process is
@@ -40,8 +68,8 @@ func (s *Stack) State(t catalog.Tool) ServiceState {
 		return ServiceState{}
 	}
 	port := s.portOf(t)
-	st := ServiceState{Running: s.ours(t), Port: port, Note: strings.ReplaceAll(t.Service.Note, "{port}", strconv.Itoa(port))}
-	st.Taken = !st.Running && listening(port)
+	st := ServiceState{Running: s.ours(t), Port: port, Note: fill(t.Service.Note, port), UI: fill(t.Service.UI, port)}
+	st.Taken = !st.Running && takenPort(t, port) != 0
 	return st
 }
 
@@ -84,8 +112,12 @@ func (s *Stack) SetPort(t catalog.Tool, port int) error {
 	if t.Name == "caddy" {
 		min = 80
 	}
-	if port < min || port > 65535 {
-		return fmt.Errorf("pick a port from %d to 65535", min)
+	max := 65535
+	if t.Name == "mailpit" {
+		max = 65535 - 7000 // its inbox is 7000 above
+	}
+	if port < min || port > max {
+		return fmt.Errorf("pick a port from %d to %d", min, max)
 	}
 	if s.State(t).Running {
 		return fmt.Errorf("stop %s first", t.Title)
@@ -200,7 +232,10 @@ func (s *Stack) Start(ctx context.Context, t catalog.Tool) error {
 	if s.ours(t) {
 		return fmt.Errorf("%s is already running", t.Title)
 	}
-	if listening(port) {
+	if p := takenPort(t, port); p != 0 {
+		if p != port { // Mailpit's inbox
+			return fmt.Errorf("something else on this PC already uses port %d, where %s's inbox would be (another %s, say): stop it, or give %s another port (the inbox moves with it)", p, t.Title, t.Title, t.Title)
+		}
 		return fmt.Errorf("something else on this PC already uses port %d (another %s, or a program such as MySQL, XAMPP or Herd): stop it, or give %s another port", port, t.Title, t.Title)
 	}
 	dir := s.ToolDir(t.Name, v)
@@ -240,7 +275,7 @@ func (s *Stack) Start(ctx context.Context, t catalog.Tool) error {
 		for _, v := range s.Installed("php") {
 			SetPHPIni(s.ToolDir("php", v), map[string]string{"SMTP": "127.0.0.1", "smtp_port": strconv.Itoa(port), "sendmail_from": "devkit@localhost"})
 		}
-		if err := s.spawn("mailpit", nil, filepath.Join(dir, "mailpit"+exeSuffix), "--listen", "127.0.0.1:8025",
+		if err := s.spawn("mailpit", nil, filepath.Join(dir, "mailpit"+exeSuffix), "--listen", "127.0.0.1:"+strconv.Itoa(inboxPort(port)),
 			"--smtp", "127.0.0.1:"+strconv.Itoa(port), "--database", filepath.Join(s.DataDir("mailpit"), "mailpit.db")); err != nil {
 			return err
 		}

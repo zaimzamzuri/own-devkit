@@ -425,7 +425,7 @@ func main() {
 			Bin:         []string{"bin"}, Service: &catalog.Service{Port: 5432, Note: "Host 127.0.0.1, port {port}, user postgres, no password"}, Versions: postgres()},
 		{Name: "mailpit", Title: "Mailpit", Kind: "server", License: "MIT", Homepage: "https://mailpit.axllent.org",
 			Description: "Catches every email your apps send, in an inbox in your browser, so nothing reaches real people.",
-			Bin:         []string{""}, Service: &catalog.Service{Port: 1025, UI: "http://127.0.0.1:8025", Note: "SMTP on 127.0.0.1:{port}, no login; the inbox at http://127.0.0.1:8025"}, Versions: mailpit()},
+			Bin:         []string{""}, Service: &catalog.Service{Port: 1025, UI: "http://127.0.0.1:{inbox}", Note: "SMTP on 127.0.0.1:{port}, no login; the inbox at http://127.0.0.1:{inbox}"}, Versions: mailpit()},
 		{Name: "caddy", Title: "Caddy", Kind: "server", License: "Apache-2.0", Homepage: "https://caddyserver.com",
 			Description: "Optional web server: serves each folder in your projects folder at http://NAME.localhost, with PHP. Skip it if you use each framework's own dev server.",
 			Bin:         []string{""}, Service: &catalog.Service{Port: 80, UI: "http://localhost", Note: "Each project at http://NAME.localhost (port {port})"}, Versions: caddy()},

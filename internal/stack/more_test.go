@@ -101,3 +101,21 @@ func TestExtensions(t *testing.T) {
 		t.Error("an extension this PHP doesn't have")
 	}
 }
+
+// Mailpit's inbox follows its SMTP port, so moving it off a busy port moves
+// both; every port is checked.
+func TestMailpitInboxFollowsItsPort(t *testing.T) {
+	mp := catalog.Tool{Name: "mailpit", Title: "Mailpit", Service: &catalog.Service{Port: 1025, UI: "http://127.0.0.1:{inbox}", Note: "SMTP on 127.0.0.1:{port}; the inbox at http://127.0.0.1:{inbox}"}}
+	if got := fill(mp.Service.Note, 1035); got != "SMTP on 127.0.0.1:1035; the inbox at http://127.0.0.1:8035" {
+		t.Errorf("note: %q", got)
+	}
+	if got := fill(mp.Service.UI, 1025); got != "http://127.0.0.1:8025" {
+		t.Errorf("ui: %q", got)
+	}
+	if p := ports(mp, 1025); len(p) != 2 || p[1] != 8025 {
+		t.Errorf("ports: %v", p)
+	}
+	if p := ports(catalog.Tool{Name: "mariadb"}, 3306); len(p) != 1 {
+		t.Errorf("mariadb ports: %v", p)
+	}
+}

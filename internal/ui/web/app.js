@@ -206,12 +206,13 @@ function toolCard(t) {
     } }, label);
     const auto = h('input', { type: 'checkbox', checked: t.autostart });
     auto.addEventListener('change', () => act(api('POST', '/api/service', { tool: t.name, action: 'autostart', on: auto.checked })));
-    card.append(h('div', { class: 'line' },
+    // (DOM append writes null as the text "null": leave the missing parts out)
+    card.append(...[h('div', { class: 'line' },
       t.state.running ? [svc('stop', 'Stop'), svc('restart', 'Restart')] : svc('start', 'Start', true),
       h('label', { class: 'switch' }, auto, h('span', {}, 'Start with OWN DevKit'))),
       h('div', { class: 'note' }, t.state.note || '', t.service.ui && t.state.running ? [' · ', h('a', { href: '#', onclick: (e) => { e.preventDefault(); act(api('POST', '/api/open', { what: 'url', name: serviceURL(t) })); } }, 'Open')] : null),
-      t.state.taken ? h('div', { class: 'notice' }, `Another program on this PC already uses port ${t.state.port} (MySQL, XAMPP or Herd, say). Give ${t.title} another port below, or stop that program.`) : null,
-      t.state.running ? null : portEditor(t));
+      t.state.taken ? h('div', { class: 'notice' }, t.name === 'mailpit' ? `Another program on this PC already uses port ${t.state.port} or ${t.state.port + 7000} (another Mailpit, say). Give Mailpit another port below (its inbox moves with it), or stop that program.` : `Another program on this PC already uses port ${t.state.port} (MySQL, XAMPP or Herd, say). Give ${t.title} another port below, or stop that program.`) : null,
+      t.state.running ? null : portEditor(t)].filter(Boolean));
   }
   if (installed.length > 1 || (installed.length === 1 && !t.state.running)) {
     card.append(h('details', {}, h('summary', {}, 'Installed versions'),
@@ -228,7 +229,7 @@ function toolCard(t) {
 // serviceURL is a service's own page, on the port it really has.
 function serviceURL(t) {
   if (t.name === 'caddy') return t.state.port === 80 ? 'http://localhost' : `http://localhost:${t.state.port}`;
-  return t.service.ui;
+  return t.state.ui || t.service.ui;
 }
 
 function portEditor(t) {

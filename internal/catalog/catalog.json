@@ -370,8 +370,8 @@
       ],
       "service": {
         "port": 1025,
-        "ui": "http://127.0.0.1:8025",
-        "note": "SMTP on 127.0.0.1:{port}, no login; the inbox at http://127.0.0.1:8025"
+        "ui": "http://127.0.0.1:{inbox}",
+        "note": "SMTP on 127.0.0.1:{port}, no login; the inbox at http://127.0.0.1:{inbox}"
       },
       "versions": [
         {

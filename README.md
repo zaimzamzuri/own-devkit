@@ -78,7 +78,7 @@ node = "22"
 | Go, Java (Temurin JDK), Bun, Deno | newest stable | |
 | MariaDB | the two newest long-term-support lines | its own data folder per version line; user root, no password, 127.0.0.1 only |
 | PostgreSQL | the two newest | its own data folder per major version; user postgres, no password, 127.0.0.1 only |
-| Mailpit | newest | SMTP on 127.0.0.1:1025, the inbox at http://127.0.0.1:8025 |
+| Mailpit | newest | SMTP on 127.0.0.1:1025, the inbox at http://127.0.0.1:8025 (given another port, the inbox moves with it: 1035 and 8035) |
 | Caddy | newest | `http://NAME.localhost` for each project, with 4 PHP workers |
 
 The list is made by `tools/catalog-gen` from each project's own release list; each release of OWN DevKit pins what was current when it was made.
