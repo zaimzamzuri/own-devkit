@@ -1,0 +1,300 @@
+// own is OWN DevKit's command line: the same stack as the window.
+//
+//	own list                    what's installed, in use and on PATH
+//	own add php 8.4             install a version (the newest 8.4)
+//	own use php 8.3             switch the version in use
+//	own remove php 8.3.30       remove a version
+//	own path php on             put PHP on PATH for every new terminal (off to undo)
+//	own start mariadb           start, stop or restart a service
+//	own status                  which services are running
+//	own shell                   a shell with this folder's own.toml versions first on PATH
+//	own env                     the PATH that own shell would use, to paste into scripts
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"runtime"
+	"strings"
+	"time"
+
+	"github.com/zaimzamzuri/own-devkit/internal/catalog"
+	"github.com/zaimzamzuri/own-devkit/internal/stack"
+)
+
+var version = "dev"
+
+func main() {
+	if err := run(os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, "own:", err)
+		os.Exit(1)
+	}
+}
+
+func run(args []string) error {
+	if len(args) == 0 || args[0] == "help" || args[0] == "-h" || args[0] == "--help" {
+		fmt.Print(usage)
+		return nil
+	}
+	if args[0] == "version" || args[0] == "--version" {
+		fmt.Println("OWN DevKit", version)
+		return nil
+	}
+	st, err := stack.Open()
+	if err != nil {
+		return err
+	}
+	ctx := context.Background()
+	tool := func() (catalog.Tool, error) {
+		if len(args) < 2 {
+			return catalog.Tool{}, fmt.Errorf("which tool? (own list shows them)")
+		}
+		return catalog.Get(strings.ToLower(args[1]))
+	}
+	arg := func(i int) string {
+		if len(args) > i {
+			return args[i]
+		}
+		return ""
+	}
+	switch args[0] {
+	case "list", "ls":
+		return list(st)
+	case "add", "install":
+		t, err := tool()
+		if err != nil {
+			return err
+		}
+		b, err := t.Find(arg(2))
+		if err != nil {
+			return err
+		}
+		fmt.Printf("Installing %s %s from %s\n", t.Title, b.Version, hostOf(b.URL))
+		err = st.Install(ctx, t, b, bar)
+		fmt.Println()
+		if err != nil {
+			return err
+		}
+		fmt.Printf("%s %s is installed. In use: %s\n", t.Title, b.Version, st.Active(t.Name))
+		if !st.Settings().Path[t.Name] {
+			fmt.Printf("To use it in every terminal: own path %s on\n", t.Name)
+		}
+	case "use":
+		t, err := tool()
+		if err != nil {
+			return err
+		}
+		v := st.Match(t.Name, arg(2))
+		if v == "" {
+			return fmt.Errorf("%s %s isn't installed (own add %s %s)", t.Title, arg(2), t.Name, arg(2))
+		}
+		if err := st.Use(t, v); err != nil {
+			return err
+		}
+		fmt.Printf("Now using %s %s\n", t.Title, v)
+	case "remove", "rm":
+		t, err := tool()
+		if err != nil {
+			return err
+		}
+		v := st.Match(t.Name, arg(2))
+		if v == "" || arg(2) == "" {
+			return fmt.Errorf("which version of %s? installed: %s", t.Title, strings.Join(st.Installed(t.Name), ", "))
+		}
+		if err := st.Remove(t, v); err != nil {
+			return err
+		}
+		fmt.Printf("Removed %s %s\n", t.Title, v)
+	case "path":
+		t, err := tool()
+		if err != nil {
+			return err
+		}
+		on := arg(2) != "off"
+		if err := st.SetPath(t, on); err != nil {
+			return err
+		}
+		if on {
+			fmt.Printf("%s is on PATH for new terminals: %s\n", t.Title, strings.Join(st.PathEntries(t), ";"))
+		} else {
+			fmt.Printf("%s is off PATH\n", t.Title)
+		}
+	case "start", "stop", "restart":
+		t, err := tool()
+		if err != nil {
+			return err
+		}
+		if args[0] != "start" {
+			if err := st.Stop(ctx, t); err != nil && args[0] == "stop" {
+				return err
+			}
+		}
+		if args[0] != "stop" {
+			if err := st.Start(ctx, t); err != nil {
+				return err
+			}
+		}
+		fmt.Printf("%s: %s\n", t.Title, map[bool]string{true: "running. " + st.State(t).Note, false: "stopped"}[st.State(t).Running])
+	case "port":
+		t, err := tool()
+		if err != nil {
+			return err
+		}
+		var p int
+		fmt.Sscan(arg(2), &p)
+		if err := st.SetPort(t, p); err != nil {
+			return err
+		}
+		fmt.Printf("%s will use port %d from its next start\n", t.Title, p)
+	case "status":
+		for _, t := range catalog.All().Tools {
+			if t.Service != nil && st.Active(t.Name) != "" {
+				s := st.State(t)
+				fmt.Printf("%-11s %-8s port %d  %s\n", t.Name, map[bool]string{true: "running", false: "stopped"}[s.Running], s.Port, s.Note)
+			}
+		}
+	case "shell":
+		dir, _ := os.Getwd()
+		if arg(1) != "" {
+			dir = arg(1)
+		}
+		env, notes, err := st.Env(dir)
+		if err != nil {
+			return err
+		}
+		for _, n := range notes {
+			fmt.Println(n)
+		}
+		shell := os.Getenv("COMSPEC")
+		if runtime.GOOS != "windows" {
+			shell = os.Getenv("SHELL")
+		}
+		if p, err := exec.LookPath("pwsh"); err == nil && runtime.GOOS == "windows" {
+			shell = p
+		}
+		cmd := exec.Command(shell)
+		cmd.Dir, cmd.Env = dir, env
+		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+		fmt.Println("A shell with your stack first on PATH; exit to leave it.")
+		return cmd.Run()
+	case "env":
+		dir, _ := os.Getwd()
+		env, _, err := st.Env(dir)
+		if err != nil {
+			return err
+		}
+		for _, e := range env {
+			if k, v, ok := strings.Cut(e, "="); ok && strings.EqualFold(k, "PATH") {
+				if runtime.GOOS == "windows" {
+					fmt.Printf("set PATH=%s\n", v)
+				} else {
+					fmt.Printf("export PATH=%q\n", v)
+				}
+			}
+		}
+	case "where", "root":
+		fmt.Println(st.Root)
+	default:
+		return fmt.Errorf("unknown command %q (own help)", args[0])
+	}
+	return nil
+}
+
+func list(st *stack.Stack) error {
+	set := st.Settings()
+	fmt.Printf("OWN DevKit %s · %s%s\n\n", version, st.Root, map[bool]string{true: " (portable)", false: ""}[st.Portable])
+	for _, t := range catalog.All().Tools {
+		inst := st.Installed(t.Name)
+		active := st.Active(t.Name)
+		var avail []string
+		for _, b := range t.Versions {
+			if !contains(inst, b.Version) {
+				avail = append(avail, b.Line)
+			}
+		}
+		mark := " "
+		if active != "" {
+			mark = "*"
+		}
+		line := fmt.Sprintf("%s %-11s", mark, t.Name)
+		if active != "" {
+			line += fmt.Sprintf(" %-10s", active)
+			if set.Path[t.Name] {
+				line += " on PATH"
+			}
+			if len(inst) > 1 {
+				line += "  also " + strings.Join(without(inst, active), ", ")
+			}
+		} else {
+			line += fmt.Sprintf(" %-10s", "-")
+		}
+		if len(avail) > 0 {
+			line += "  (can add " + strings.Join(avail, ", ") + ")"
+		}
+		fmt.Println(line)
+	}
+	fmt.Println("\n* installed. own add TOOL VERSION, own use TOOL VERSION, own path TOOL on")
+	return nil
+}
+
+var lastBar time.Time
+
+// bar draws a download's progress on one line.
+func bar(done, total int64) {
+	if time.Since(lastBar) < 150*time.Millisecond && done != total {
+		return
+	}
+	lastBar = time.Now()
+	if total <= 0 {
+		fmt.Printf("\r  %.1f MB", float64(done)/(1<<20))
+		return
+	}
+	n := int(30 * done / total)
+	fmt.Printf("\r  [%s%s] %3d%%  %.1f of %.1f MB", strings.Repeat("#", n), strings.Repeat(".", 30-n), 100*done/total, float64(done)/(1<<20), float64(total)/(1<<20))
+}
+
+func hostOf(u string) string {
+	u = strings.TrimPrefix(strings.TrimPrefix(u, "https://"), "http://")
+	return strings.SplitN(u, "/", 2)[0]
+}
+
+func contains(l []string, s string) bool {
+	for _, x := range l {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+func without(l []string, s string) []string {
+	var out []string
+	for _, x := range l {
+		if x != s {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+const usage = `OWN DevKit: your web dev stack on Windows. Pick only what you need.
+
+  own list                    what's installed, in use and on PATH
+  own add TOOL [VERSION]      install a version: own add php 8.4, own add node 22
+  own use TOOL VERSION        switch the version in use: own use php 8.3
+  own remove TOOL VERSION     remove a version
+  own path TOOL on|off        put a tool on PATH for every new terminal, or take it off
+  own start|stop|restart SVC  mariadb, postgresql, mailpit, caddy
+  own port SVC PORT           give a service another port (when MySQL has 3306, say)
+  own status                  which services are running
+  own shell [DIR]             a shell with the versions own.toml asks for first on PATH
+  own env                     the PATH own shell would use, for scripts
+  own where                   where everything lives
+
+own.toml, in a project folder, keeps that project's versions:
+
+  php = "8.3"
+  node = "22"
+`
