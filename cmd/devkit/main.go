@@ -1,0 +1,111 @@
+//go:build windows
+
+// OWN DevKit: your web dev stack on Windows. The window is the app's own
+// small web page (package ui) in WebView2, which Windows 10 and 11 have.
+package main
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"unsafe"
+
+	"github.com/jchv/go-webview2"
+	"golang.org/x/sys/windows"
+
+	"github.com/zaimzamzuri/own-devkit/internal/catalog"
+	"github.com/zaimzamzuri/own-devkit/internal/stack"
+	"github.com/zaimzamzuri/own-devkit/internal/ui"
+)
+
+var version = "dev"
+
+const title = "OWN DevKit"
+
+func main() {
+	// One window at a time: a second start brings the first one forward.
+	name, _ := windows.UTF16PtrFromString(`Local\OWNDevKit`)
+	if _, err := windows.CreateMutex(nil, false, name); err == windows.ERROR_ALREADY_EXISTS {
+		focus()
+		return
+	}
+	st, err := stack.Open()
+	if err != nil {
+		message(err.Error())
+		return
+	}
+	st.Repair()
+	if exe, err := os.Executable(); err == nil {
+		st.SetupCLI(filepath.Join(filepath.Dir(exe), "own.exe"))
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	url, err := ui.Start(ctx, st, version)
+	if err != nil {
+		message("OWN DevKit couldn't start: " + err.Error())
+		return
+	}
+	go autostart(ctx, st)
+	// --url-file FILE writes the window's private address to FILE, for
+	// driving the window from a test browser.
+	for i, a := range os.Args {
+		if a == "--url-file" && i+1 < len(os.Args) {
+			os.WriteFile(os.Args[i+1], []byte(url), 0o600)
+		}
+	}
+	w := webview2.NewWithOptions(webview2.WebViewOptions{
+		AutoFocus:     true,
+		DataPath:      filepath.Join(st.Root, "data", "window"),
+		WindowOptions: webview2.WindowOptions{Title: title, Width: 1180, Height: 820, IconId: 1, Center: true},
+	})
+	if w == nil {
+		// No WebView2 (an old Windows 10 without it): the browser will do.
+		openBrowser(url)
+		message("OWN DevKit is open in your browser. Close this box to quit it (services keep running).")
+		return
+	}
+	defer w.Destroy()
+	w.SetSize(1180, 820, webview2.HintNone)
+	w.Navigate(url)
+	w.Run()
+}
+
+// autostart starts the services the owner asked to start with the app.
+func autostart(ctx context.Context, st *stack.Stack) {
+	auto := st.Settings().Autostart
+	for _, t := range catalog.All().Tools {
+		if t.Service != nil && auto[t.Name] && st.Active(t.Name) != "" && !st.State(t).Running {
+			st.Start(ctx, t)
+		}
+	}
+}
+
+var (
+	user32        = windows.NewLazySystemDLL("user32.dll")
+	findWindow    = user32.NewProc("FindWindowW")
+	showWindow    = user32.NewProc("ShowWindow")
+	setForeground = user32.NewProc("SetForegroundWindow")
+	messageBox    = user32.NewProc("MessageBoxW")
+	shell32       = windows.NewLazySystemDLL("shell32.dll")
+	shellExecute  = shell32.NewProc("ShellExecuteW")
+)
+
+func focus() {
+	t, _ := windows.UTF16PtrFromString(title)
+	if hwnd, _, _ := findWindow.Call(0, uintptr(unsafe.Pointer(t))); hwnd != 0 {
+		showWindow.Call(hwnd, 9) // SW_RESTORE
+		setForeground.Call(hwnd)
+	}
+}
+
+func message(text string) {
+	t, _ := windows.UTF16PtrFromString(text)
+	c, _ := windows.UTF16PtrFromString(title)
+	messageBox.Call(0, uintptr(unsafe.Pointer(t)), uintptr(unsafe.Pointer(c)), 0x40) // MB_ICONINFORMATION
+}
+
+func openBrowser(url string) {
+	verb, _ := windows.UTF16PtrFromString("open")
+	u, _ := windows.UTF16PtrFromString(url)
+	shellExecute.Call(0, uintptr(unsafe.Pointer(verb)), uintptr(unsafe.Pointer(u)), 0, 0, 1)
+}
