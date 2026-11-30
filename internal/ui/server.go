@@ -41,6 +41,8 @@ type Server struct {
 	mu   sync.Mutex
 	jobs map[string]*job
 	busy map[string]bool // tools with a job running
+
+	upd updateState
 }
 
 type job struct {
@@ -69,6 +71,7 @@ func Start(ctx context.Context, st *stack.Stack, version string) (string, error)
 	s := &Server{stack: st, token: randomHex(24), addr: ln.Addr().String(), version: version, jobs: map[string]*job{}, busy: map[string]bool{}}
 	srv := &http.Server{Handler: s.routes(), ReadHeaderTimeout: 10 * time.Second}
 	go srv.Serve(ln)
+	go s.updateLoop(ctx)
 	go func() {
 		<-ctx.Done()
 		srv.Close()
@@ -121,6 +124,8 @@ func (s *Server) routes() http.Handler {
 	api("POST /api/terminal", s.terminal)
 	api("POST /api/projects", s.newProject)
 	api("POST /api/settings", s.settings)
+	api("POST /api/update/check", s.updateCheck)
+	api("POST /api/update", s.updateInstall)
 	s.moreRoutes(api)
 	return m
 }
@@ -212,7 +217,12 @@ func (s *Server) state(r *http.Request) (any, error) {
 		want, _ := stack.ProjectVersions(dir)
 		projects = append(projects, projectView{Name: p, Dir: dir, URL: s.stack.SiteURL(p), Versions: want})
 	}
+	editor := ""
+	if t, ok := s.stack.Editor(); ok {
+		editor = t.Name
+	}
 	return map[string]any{"version": s.version, "root": s.stack.Root, "portable": s.stack.Portable, "catalog": catalog.All().Generated,
+		"editor": editor, "update": s.updateView(), "noLinks": s.stack.NoLinks,
 		"projectsDir": set.Projects, "webPort": set.WebPort, "tools": tools, "projects": projects, "windows": runtime.GOOS == "windows"}, nil
 }
 
@@ -372,13 +382,21 @@ func (s *Server) open(r *http.Request) (any, error) {
 			target = s.stack.SiteURL(a.Name)
 		}
 		if a.What == "code" {
-			return nil, launch("code", target)
+			return nil, s.openEditor(target)
 		}
 	case "url":
 		if !strings.HasPrefix(a.Name, "http://127.0.0.1:") && !strings.HasPrefix(a.Name, "http://localhost") {
 			return nil, errors.New("only local pages")
 		}
 		target = a.Name
+	case "release":
+		s.upd.mu.Lock()
+		rel := s.upd.latest
+		s.upd.mu.Unlock()
+		if rel == nil || !releaseURL(rel.URL) {
+			return nil, errors.New("no release to show")
+		}
+		target = rel.URL
 	case "homepage":
 		// A tool's makers' site: the address comes from the catalogue, never
 		// from the page.
@@ -467,14 +485,22 @@ func (s *Server) newProject(r *http.Request) (any, error) {
 
 func (s *Server) settings(r *http.Request) (any, error) {
 	var a struct {
-		Projects string `json:"projects"`
-		WebPort  int    `json:"webPort"`
+		Projects    string `json:"projects"`
+		WebPort     int    `json:"webPort"`
+		Editor      string `json:"editor"`
+		UpdateCheck *bool  `json:"updateCheck"`
 	}
 	if err := decode(r, &a); err != nil {
 		return nil, err
 	}
 	if a.WebPort != 0 && (a.WebPort < 80 || a.WebPort > 65535) {
 		return nil, errors.New("pick a port from 80 to 65535")
+	}
+	if a.Editor != "" {
+		t, err := catalog.Get(a.Editor)
+		if err != nil || t.Editor == nil || s.stack.Active(t.Name) == "" {
+			return nil, errors.New("pick an installed editor")
+		}
 	}
 	if a.Projects != "" {
 		if !filepath.IsAbs(a.Projects) {
@@ -491,7 +517,31 @@ func (s *Server) settings(r *http.Request) (any, error) {
 		if a.WebPort != 0 {
 			st.WebPort = a.WebPort
 		}
+		if a.Editor != "" {
+			st.Editor = a.Editor
+		}
+		if a.UpdateCheck != nil {
+			st.NoUpdateCheck = !*a.UpdateCheck
+		}
 	})
+}
+
+// openEditor opens a folder in the editor projects open in, with the kit's
+// tools on its PATH (so its own terminal has them too).
+func (s *Server) openEditor(dir string) error {
+	t, ok := s.stack.Editor()
+	if !ok {
+		return launch("code", dir) // an editor installed the usual way, if any
+	}
+	exe, err := s.stack.EditorExe(t)
+	if err != nil {
+		return err
+	}
+	env, _, err := s.stack.Env(dir)
+	if err != nil {
+		return err
+	}
+	return startEditor(exe, dir, env, t.Editor.Terminal)
 }
 
 func launch(prog string, args ...string) error {

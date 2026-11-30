@@ -39,6 +39,10 @@ import (
 type Stack struct {
 	Root     string
 	Portable bool
+	// NoLinks: the drive can't hold junctions (exFAT and FAT32, as most
+	// USB sticks are), so current\NAME isn't used: PATH points at the
+	// version in use itself, and moves when the version does.
+	NoLinks bool
 
 	mu       sync.Mutex
 	settings Settings
@@ -56,6 +60,10 @@ type Settings struct {
 	// CLIOffered: the own command was put on PATH once, at the first start;
 	// after that, whatever the owner chose stays.
 	CLIOffered bool `json:"cliOffered,omitempty"`
+	// Editor opens projects (vscode, phpstorm…); "" is the first installed.
+	Editor string `json:"editor,omitempty"`
+	// NoUpdateCheck: don't ask GitHub once a day for a newer OWN DevKit.
+	NoUpdateCheck bool `json:"noUpdateCheck,omitempty"`
 }
 
 // Open finds the root (portable if portable.txt is next to the program)
@@ -100,6 +108,7 @@ func OpenAt(root string, portable bool) (*Stack, error) {
 	if s.settings.Ports == nil {
 		s.settings.Ports = map[string]int{}
 	}
+	s.NoLinks = !linksWork(filepath.Join(root, "run"))
 	if s.settings.Installed.IsZero() {
 		s.settings.Installed = time.Now().UTC()
 		s.save()
@@ -150,6 +159,13 @@ func copyMap[V any](m map[string]V) map[string]V {
 // ToolDir is where a version of a tool is unpacked.
 func (s *Stack) ToolDir(name, version string) string {
 	return filepath.Join(s.Root, "tools", name, version)
+}
+
+// linksWork tries a junction in dir, to see whether its drive takes them.
+func linksWork(dir string) bool {
+	link := filepath.Join(dir, ".link-probe")
+	defer unlink(link)
+	return relink(link, dir) == nil
 }
 
 // Current is the junction to the version of a tool in use.
@@ -262,6 +278,12 @@ func (s *Stack) download(ctx context.Context, b catalog.Build, progress Progress
 	return "", last
 }
 
+// Download fetches url to path, checked against a SHA-256. OWN DevKit's
+// own updates come through it too.
+func (s *Stack) Download(ctx context.Context, url, path, sha256 string, size int64, progress func(done, total int64)) error {
+	return fetch(ctx, url, path, sha256, size, progress)
+}
+
 func fetch(ctx context.Context, url, path, want string, size int64, progress Progress) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
@@ -329,10 +351,24 @@ func (s *Stack) Use(t catalog.Tool, version string) error {
 	if t.Service != nil && s.Active(t.Name) != version && s.ours(t) {
 		return fmt.Errorf("stop %s first, then switch", t.Title)
 	}
-	if err := relink(s.Current(t.Name), dir); err != nil {
+	before := s.PathEntries(t)
+	if err := s.moveEditorData(t, s.Active(t.Name), version); err != nil {
+		return err
+	}
+	if s.NoLinks {
+		unlink(s.Current(t.Name))
+	} else if err := relink(s.Current(t.Name), dir); err != nil {
 		return fmt.Errorf("couldn't switch %s to %s: %w", t.Title, version, err)
 	}
-	return s.Update(func(st *Settings) { st.Active[t.Name] = version })
+	if err := s.Update(func(st *Settings) { st.Active[t.Name] = version }); err != nil {
+		return err
+	}
+	// Without junctions, PATH names the version itself: move it along.
+	if s.NoLinks && s.Settings().Path[t.Name] {
+		setUserPath(before, false)
+		return setUserPath(s.PathEntries(t), true)
+	}
+	return nil
 }
 
 // Remove deletes a version. If it was in use, the newest other version
@@ -358,6 +394,9 @@ func (s *Stack) Remove(t catalog.Tool, version string) error {
 				return err
 			}
 		} else {
+			if err := s.keepEditorData(t, version); err != nil {
+				return err
+			}
 			unlink(s.Current(t.Name))
 			if s.Settings().Path[t.Name] {
 				s.SetPath(t, false)
@@ -373,7 +412,14 @@ func (s *Stack) Remove(t catalog.Tool, version string) error {
 }
 
 // PathEntries are the folders a tool adds to PATH (through current\NAME).
+//
+// On a drive without junctions, it's the version in use itself.
 func (s *Stack) PathEntries(t catalog.Tool) []string {
+	if s.NoLinks {
+		if v := s.Active(t.Name); v != "" {
+			return s.BinDirs(t, s.ToolDir(t.Name, v))
+		}
+	}
 	return s.BinDirs(t, s.Current(t.Name))
 }
 
@@ -417,7 +463,7 @@ func (s *Stack) Env(dir string) ([]string, []string, error) {
 			env[i] = k + "=" + strings.Join(append(paths, v), string(os.PathListSeparator))
 		}
 	}
-	return env, notes, nil
+	return withEnv(env, s.kitEnv()), notes, nil
 }
 
 // Match is the newest installed version of a tool that a request such as

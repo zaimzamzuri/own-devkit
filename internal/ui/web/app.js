@@ -60,9 +60,10 @@ function runJob(id, title) {
 }
 
 const state = { view: 'installed', open: null, filter: 'all', data: null, presets: [], ext: {}, extAll: false };
-const KINDS = [['language', 'Languages'], ['database', 'Databases'], ['server', 'Servers'], ['tool', 'Tools']];
+const KINDS = [['editor', 'Editors'], ['language', 'Languages'], ['database', 'Databases'], ['server', 'Servers'], ['tool', 'Tools']];
 // A short mark for each tool, in place of a logo.
-const MARK = { php: 'php', node: 'js', python: 'py', go: 'go', java: 'jdk', bun: 'bun', deno: 'dno', composer: 'cmp', mariadb: 'mdb', postgresql: 'pg', mailpit: '@', caddy: 'web' };
+const MARK = { php: 'php', node: 'js', python: 'py', go: 'go', java: 'jdk', bun: 'bun', deno: 'dno', composer: 'cmp', mariadb: 'mdb', postgresql: 'pg', mailpit: '@', caddy: 'web',
+  git: 'git', vscode: 'VS', vscodium: 'Vo', sublime: 'ST', notepadpp: 'N++', neovim: 'nv', phpstorm: 'PS', webstorm: 'WS', pycharm: 'PC', intellij: 'IJ', goland: 'GO' };
 
 async function load() {
   [state.data, state.presets] = await Promise.all([api('GET', '/api/state'), api('GET', '/api/presets')]);
@@ -107,7 +108,25 @@ function render() {
       h('div', { class: 'side-actions' },
         h('button', { class: 'primary', onclick: () => act(api('POST', '/api/terminal', {}), 'Terminal opened') }, 'Terminal'),
         h('button', { class: 'icon', title: 'Light or dark', 'aria-label': 'Light or dark', onclick: toggleTheme }, '◐'))),
-    h('div', { class: 'content' }, view(d)));
+    h('div', { class: 'content' }, updateBanner(d), view(d)));
+}
+
+// updateBanner says a newer OWN DevKit is out, and updates in one click.
+function updateBanner(d) {
+  const a = d.update && d.update.available;
+  if (!a) return null;
+  return h('div', { class: 'notice soft', role: 'status', style: 'display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px' },
+    h('span', { style: 'flex:1' }, `OWN DevKit ${a.version} is out (you have ${d.version}).`),
+    h('button', { class: 'link', onclick: () => act(api('POST', '/api/open', { what: 'release' })) }, "What's new"),
+    h('button', { class: 'sm primary', onclick: updateNow }, 'Update and restart'));
+}
+
+async function updateNow() {
+  try {
+    const r = await api('POST', '/api/update', {});
+    await runJob(r.job, 'Updating OWN DevKit');
+    modal([h('h3', {}, 'Restarting'), h('p', { class: 'small muted' }, 'The new OWN DevKit opens in a moment. Your services keep running.')]);
+  } catch (e) { toast(e.message); }
 }
 
 function toggleTheme() {
@@ -365,7 +384,13 @@ function projectsView(d) {
     h('div', { class: 'row' },
       h('button', { class: 'sm', onclick: () => act(api('POST', '/api/terminal', { name: p.name })) }, 'Terminal'),
       h('button', { class: 'sm', onclick: () => act(api('POST', '/api/open', { what: 'project', name: p.name })) }, 'Folder'),
-      h('button', { class: 'sm', onclick: () => act(api('POST', '/api/open', { what: 'code', name: p.name })) }, 'VS Code')))))];
+      h('button', { class: 'sm', onclick: () => act(api('POST', '/api/open', { what: 'code', name: p.name })) }, editorTitle(d))))))];
+}
+
+// editorTitle is the editor projects open in.
+function editorTitle(d) {
+  const t = d.tools.find((x) => x.name === d.editor);
+  return t ? t.title : 'VS Code';
 }
 
 function newProject() {
@@ -392,6 +417,33 @@ function newProject() {
 
 // ---------------------------------------------------------------- settings
 
+function editorPanel(d) {
+  const eds = d.tools.filter((t) => t.kind === 'editor' && t.active);
+  if (!eds.length) {
+    return h('section', { class: 'panel' }, h('h2', {}, 'Editor'),
+      h('p', { class: 'small muted' }, 'Add an editor (Add tools, Editors) and projects open in it, with your tools on its PATH. Its extensions and settings stay in this folder, so a portable kit brings them along.'));
+  }
+  const sel = h('select', { 'aria-label': 'Editor projects open in' }, eds.map((t) => h('option', { value: t.name, selected: t.name === d.editor }, t.title)));
+  sel.addEventListener('change', () => act(api('POST', '/api/settings', { editor: sel.value }), 'Projects open in ' + sel.selectedOptions[0].textContent));
+  return h('section', { class: 'panel' }, h('h2', {}, 'Editor'),
+    h('div', { class: 'field' }, h('label', {}, 'Projects open in'), sel),
+    h('p', { class: 'small muted' }, 'Its extensions, settings and shortcuts stay in this folder (own code . opens a folder in it from a terminal).'));
+}
+
+function updatePanel(d) {
+  const u = d.update || {};
+  if (u.dev) return h('section', { class: 'panel' }, h('h2', {}, 'Updates'), h('p', { class: 'small muted' }, 'This is a development build, which doesn\'t update itself.'));
+  const when = u.checked ? new Date(u.checked).toLocaleString() : null;
+  const line = u.available ? `OWN DevKit ${u.available.version} is out.` : u.error ? `Couldn't check: ${u.error}` : when ? `Up to date (checked ${when}).` : 'Not checked yet.';
+  return h('section', { class: 'panel' }, h('h2', {}, 'Updates'),
+    h('p', {}, line),
+    h('div', { class: 'row' },
+      h('button', { class: 'sm', onclick: () => act(api('POST', '/api/update/check', {}), null) }, 'Check now'),
+      u.available ? h('button', { class: 'sm primary', onclick: updateNow }, 'Update and restart') : null,
+      toggle(u.auto, 'Check once a day', (on) => act(api('POST', '/api/settings', { updateCheck: on }), on ? 'OWN DevKit checks GitHub once a day' : 'Automatic checks are off'))),
+    h('p', { class: 'small muted' }, 'A check asks GitHub which release is the latest; nothing about you or this PC is sent. An update is checked against the release\'s SHA-256 list, and your tools, projects and settings stay as they are.'));
+}
+
 function settingsView(d) {
   const projects = h('input', { type: 'text', value: d.projectsDir, 'aria-label': 'Projects folder' });
   const port = h('input', { type: 'number', min: 80, max: 65535, value: d.webPort, class: 'port', 'aria-label': 'Web server port' });
@@ -400,14 +452,16 @@ function settingsView(d) {
       h('div', { class: 'field' }, h('label', {}, 'Projects folder: each folder in it is a project'), projects),
       h('div', { class: 'field' }, h('label', {}, 'Web server port: 80 gives plain http://NAME.localhost; pick 8080 if something else uses 80'), port),
       h('div', { class: 'actions' }, h('button', { class: 'primary', onclick: () => act(api('POST', '/api/settings', { projects: projects.value.trim(), webPort: +port.value }), 'Saved. Restart Caddy for a new port.') }, 'Save'))),
+    editorPanel(d),
+    updatePanel(d),
     h('section', { class: 'panel' }, h('h2', {}, 'Where everything lives'),
       h('p', {}, h('code', {}, d.root)),
-      h('p', { class: 'small muted' }, d.portable ? 'Portable: everything is in this folder, next to the program. Copy the folder to another PC or a USB stick and it comes along (tools on PATH are only on PATH on the PC that turned them on).'
+      h('p', { class: 'small muted' }, d.portable ? 'Portable: everything is in this folder, next to the program: tools, projects, your editor\'s extensions and settings, and your Git name and email. Copy the folder to a USB stick and it works the same on any PC (tools on PATH are only on PATH on the PC that turned them on; terminals and editors opened from here always have them).' + (d.noLinks ? ' This drive has no junctions (exFAT or FAT32), so PATH names each version itself; that\'s fine.' : '')
         : 'Installed for you: in your own AppData, with no admin rights. For a portable copy, put the program in a folder of its own with an empty file called portable.txt next to it.'),
       h('div', { class: 'row' }, h('button', { class: 'sm', onclick: () => act(api('POST', '/api/open', { what: 'root' })) }, 'Open folder'), h('button', { class: 'sm', onclick: () => act(api('POST', '/api/open', { what: 'logs' })) }, 'Open logs'))),
     h('section', { class: 'panel' }, h('h2', {}, 'About'),
       h('p', {}, `OWN DevKit ${d.version}: part of Project OWN (Open Web Node). Free and open source under the AGPL-3.0.`),
-      h('p', { class: 'small muted' }, `Every tool is downloaded from its makers' own site and checked against a SHA-256 pinned in this release (list of ${d.catalog}). Nothing is sent anywhere else, and nothing runs as administrator.`),
+      h('p', { class: 'small muted' }, `Every tool is downloaded from its makers' own site and checked against a SHA-256 pinned in this release (list of ${d.catalog}). Apart from those downloads and the update check, nothing is sent anywhere, and nothing runs as administrator.`),
       h('p', { class: 'small' }, h('a', { href: '#', onclick: (e) => { e.preventDefault(); act(api('POST', '/api/open', { what: 'url', name: 'http://localhost' })); } }, 'Your projects page'), ' · ', h('code', {}, 'own help'), ' in a terminal, for the command line')),
   ];
 }

@@ -108,6 +108,7 @@ func sumFrom(list, file string) string {
 
 type ghRelease struct {
 	TagName string `json:"tag_name"`
+	Body    string `json:"body"`
 	Assets  []struct {
 		Name string `json:"name"`
 		URL  string `json:"browser_download_url"`
@@ -394,6 +395,95 @@ func caddy() []catalog.Build {
 	return []catalog.Build{{Version: v, Line: line(v, 1), Format: "zip", URL: url, Size: size, SHA256: sum}}
 }
 
+// ---- editors
+
+func vscode() []catalog.Build {
+	var r struct {
+		URL     string `json:"url"`
+		Version string `json:"productVersion"`
+		SHA256  string `json:"sha256hash"`
+	}
+	getJSON("https://update.code.visualstudio.com/api/update/win32-x64-archive/stable/latest", &r)
+	return []catalog.Build{{Version: r.Version, Line: line(r.Version, 2), Format: "zip", URL: r.URL, SHA256: r.SHA256}}
+}
+
+func vscodium() []catalog.Build {
+	r := github("VSCodium/vscodium")
+	name := "VSCodium-win32-x64-" + r.TagName + ".zip"
+	url, size := r.asset(name)
+	sum, _ := r.asset(name + ".sha256")
+	return []catalog.Build{{Version: r.TagName, Line: line(r.TagName, 2), Format: "zip", URL: url, Size: size, SHA256: sumFrom(getText(sum), name)}}
+}
+
+func sublime() []catalog.Build {
+	page := getText("https://www.sublimetext.com/download_thanks?target=win-x64")
+	m := regexp.MustCompile(`https://download\.sublimetext\.com/sublime_text_build_(\d+)_x64\.zip`).FindStringSubmatch(page)
+	if m == nil {
+		die("sublime: no download link on its page")
+	}
+	sum, size := hashOf(m[0]) // no published hash
+	return []catalog.Build{{Version: m[1], Line: m[1][:1], Format: "zip", URL: m[0], Size: size, SHA256: sum}}
+}
+
+func notepadpp() []catalog.Build {
+	r := github("notepad-plus-plus/notepad-plus-plus")
+	v := strings.TrimPrefix(r.TagName, "v")
+	name := "npp." + v + ".portable.x64.zip"
+	url, size := r.asset(name)
+	sums, _ := r.asset("npp." + v + ".checksums.sha256")
+	return []catalog.Build{{Version: v, Line: line(v, 1), Format: "zip", URL: url, Size: size, SHA256: sumFrom(getText(sums), name)}}
+}
+
+func neovim() []catalog.Build {
+	r := github("neovim/neovim")
+	url, _ := r.asset("nvim-win64.zip")
+	sum, size := hashOf(url)
+	v := strings.TrimPrefix(r.TagName, "v")
+	return []catalog.Build{{Version: v, Line: line(v, 2), Format: "zip", Strip: 1, URL: url, Size: size, SHA256: sum}}
+}
+
+// jetbrains is one JetBrains IDE's newest release, from JetBrains' own list.
+func jetbrains(code string) []catalog.Build {
+	var r map[string][]struct {
+		Version   string `json:"version"`
+		Downloads map[string]struct {
+			Link     string `json:"link"`
+			Size     int64  `json:"size"`
+			Checksum string `json:"checksumLink"`
+		} `json:"downloads"`
+	}
+	getJSON("https://data.services.jetbrains.com/products/releases?code="+code+"&latest=true&type=release", &r)
+	if len(r[code]) == 0 {
+		return nil
+	}
+	x := r[code][0]
+	z, ok := x.Downloads["windowsZip"]
+	if !ok {
+		return nil
+	}
+	return []catalog.Build{{Version: x.Version, Line: line(x.Version, 2), Format: "zip", URL: z.Link, Size: z.Size,
+		SHA256: strings.ToLower(strings.Fields(getText(z.Checksum))[0])}}
+}
+
+func git() []catalog.Build {
+	r := github("git-for-windows/git")
+	m := regexp.MustCompile(`^MinGit-([0-9.]+)-64-bit\.zip$`)
+	for _, a := range r.Assets {
+		if v := m.FindStringSubmatch(a.Name); v != nil {
+			sum := ""
+			// the release notes list each file's SHA-256
+			if h := regexp.MustCompile(regexp.QuoteMeta(a.Name) + `\s*\|\s*([0-9a-fA-F]{64})`).FindStringSubmatch(r.Body); h != nil {
+				sum = strings.ToLower(h[1])
+			} else {
+				sum, _ = hashOf(a.URL)
+			}
+			return []catalog.Build{{Version: v[1], Line: line(v[1], 1), Format: "zip", URL: a.URL, Size: a.Size, SHA256: sum}}
+		}
+	}
+	die("git: no MinGit in %s", r.TagName)
+	return nil
+}
+
 // ---- the catalog
 
 func main() {
@@ -426,10 +516,48 @@ func main() {
 		{Name: "mailpit", Title: "Mailpit", Kind: "server", License: "MIT", Homepage: "https://mailpit.axllent.org",
 			Description: "Catches every email your apps send, in an inbox in your browser, so nothing reaches real people.",
 			Bin:         []string{""}, Service: &catalog.Service{Port: 1025, UI: "http://127.0.0.1:{inbox}", Note: "SMTP on 127.0.0.1:{port}, no login; the inbox at http://127.0.0.1:{inbox}"}, Versions: mailpit()},
+		{Name: "git", Title: "Git", Kind: "tool", License: "GPL-2.0", Homepage: "https://gitforwindows.org",
+			Description: "Git for Windows (MinGit, the part apps bundle). In a portable kit, your name, email and settings stay in the kit.",
+			Bin:         []string{"cmd"}, Versions: git()},
 		{Name: "caddy", Title: "Caddy", Kind: "server", License: "Apache-2.0", Homepage: "https://caddyserver.com",
 			Description: "Optional web server: serves each folder in your projects folder at http://NAME.localhost, with PHP. Skip it if you use each framework's own dev server.",
 			Bin:         []string{""}, Service: &catalog.Service{Port: 80, UI: "http://localhost", Note: "Each project at http://NAME.localhost (port {port})"}, Versions: caddy()},
 	}
+	// Editors and IDEs, kept portable: settings and extensions stay in the kit.
+	editors := []catalog.Tool{
+		{Name: "vscode", Title: "VS Code", Kind: "editor", License: "Microsoft Software License (free)", Homepage: "https://code.visualstudio.com",
+			Description: "Microsoft's editor, in portable mode: your extensions, settings and keyboard shortcuts stay in the kit, and move along when you change version.",
+			Bin:         []string{"bin"}, Editor: &catalog.Editor{Exe: "Code.exe", Data: "data"}, Versions: vscode()},
+		{Name: "vscodium", Title: "VSCodium", Kind: "editor", License: "MIT", Homepage: "https://vscodium.com",
+			Description: "VS Code built from its open-source code, without Microsoft's telemetry; extensions come from Open VSX. Portable, like VS Code.",
+			Bin:         []string{"bin"}, Editor: &catalog.Editor{Exe: "VSCodium.exe", Data: "data"}, Versions: vscodium()},
+		{Name: "sublime", Title: "Sublime Text", Kind: "editor", License: "Proprietary (free to evaluate)", Homepage: "https://www.sublimetext.com",
+			Description: "Fast and light. The portable build keeps its packages and settings in its Data folder, which moves along when you change version.",
+			Bin:         []string{""}, Editor: &catalog.Editor{Exe: "sublime_text.exe", Data: "Data"}, Versions: sublime()},
+		{Name: "notepadpp", Title: "Notepad++", Kind: "editor", License: "GPL-3.0", Homepage: "https://notepad-plus-plus.org",
+			Description: "The classic Windows editor, portable build: settings and plugins stay in its folder.",
+			Bin:         []string{""}, Editor: &catalog.Editor{Exe: "notepad++.exe"}, Versions: notepadpp()},
+		{Name: "neovim", Title: "Neovim", Kind: "editor", License: "Apache-2.0 and Vim", Homepage: "https://neovim.io",
+			Description: "Vim, extended. Your init.lua and plugins stay in the kit (OWN DevKit's terminals point Neovim there).",
+			Bin:         []string{"bin"}, Editor: &catalog.Editor{Exe: "bin/nvim.exe", Terminal: true}, Versions: neovim()},
+	}
+	for _, jb := range []struct{ code, name, title, exe, desc string }{
+		{"PS", "phpstorm", "PhpStorm", "phpstorm64.exe", "JetBrains' PHP IDE. Needs a JetBrains licence (30-day trial)."},
+		{"WS", "webstorm", "WebStorm", "webstorm64.exe", "JetBrains' JavaScript and TypeScript IDE. Free for non-commercial use."},
+		{"PCP", "pycharm", "PyCharm", "pycharm64.exe", "JetBrains' Python IDE."},
+		{"IIU", "intellij", "IntelliJ IDEA", "idea64.exe", "JetBrains' Java and Kotlin IDE."},
+		{"GO", "goland", "GoLand", "goland64.exe", "JetBrains' Go IDE. Needs a JetBrains licence (30-day trial)."},
+	} {
+		v := jetbrains(jb.code)
+		if len(v) == 0 {
+			fmt.Fprintf(os.Stderr, "  %s: no Windows zip, left out\n", jb.title)
+			continue
+		}
+		editors = append(editors, catalog.Tool{Name: jb.name, Title: jb.title, Kind: "editor", License: "Proprietary (JetBrains)", Homepage: "https://www.jetbrains.com",
+			Description: jb.desc + " Its settings, plugins and caches stay in the kit.",
+			Bin:         []string{"bin"}, Editor: &catalog.Editor{Exe: "bin/" + jb.exe}, Versions: v})
+	}
+	tools = append(tools, editors...)
 	ca := getText("https://curl.se/ca/cacert.pem.sha256")
 	out := catalog.Catalog{Generated: time.Now().UTC().Format("2006-01-02"), Tools: tools,
 		CACert: &catalog.Build{Version: time.Now().UTC().Format("2006-01-02"), Format: "file", File: "cacert.pem",

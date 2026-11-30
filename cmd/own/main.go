@@ -9,6 +9,8 @@
 //	own status                  which services are running
 //	own shell                   a shell with this folder's own.toml versions first on PATH
 //	own env                     the PATH that own shell would use, to paste into scripts
+//	own run php artisan migrate run one command with the kit's tools and settings
+//	own code [folder]           open a folder in your kit's editor, with the stack on its PATH
 package main
 
 import (
@@ -180,6 +182,59 @@ func run(args []string) error {
 		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 		fmt.Println("A shell with your stack first on PATH; exit to leave it.")
 		return cmd.Run()
+	case "run", "exec":
+		if len(args) < 2 {
+			return fmt.Errorf("run what? own run php artisan migrate")
+		}
+		dir, _ := os.Getwd()
+		env, _, err := st.Env(dir)
+		if err != nil {
+			return err
+		}
+		// find the program on the kit's PATH, not this process's
+		prog := args[1]
+		for _, e := range env {
+			if k, v, ok := strings.Cut(e, "="); ok && strings.EqualFold(k, "PATH") {
+				os.Setenv("PATH", v)
+			}
+		}
+		if p, err := exec.LookPath(prog); err == nil {
+			prog = p
+		}
+		cmd := exec.Command(prog, args[2:]...)
+		cmd.Env = env
+		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+		if err := cmd.Run(); err != nil {
+			if x, ok := err.(*exec.ExitError); ok {
+				os.Exit(x.ExitCode())
+			}
+			return err
+		}
+	case "code", "edit":
+		dir, _ := os.Getwd()
+		if arg(1) != "" {
+			dir = arg(1)
+		}
+		t, ok := st.Editor()
+		if !ok {
+			return fmt.Errorf("no editor in the kit yet: own add vscode (or vscodium, sublime, neovim, phpstorm…)")
+		}
+		exe, err := st.EditorExe(t)
+		if err != nil {
+			return err
+		}
+		env, _, err := st.Env(dir)
+		if err != nil {
+			return err
+		}
+		cmd := exec.Command(exe, ".")
+		cmd.Dir, cmd.Env = dir, env
+		if t.Editor.Terminal { // Neovim: right here, in this terminal
+			cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+			return cmd.Run()
+		}
+		fmt.Printf("Opening %s in %s\n", dir, t.Title)
+		return cmd.Start()
 	case "env":
 		dir, _ := os.Getwd()
 		env, _, err := st.Env(dir)
@@ -414,6 +469,8 @@ const usage = `OWN DevKit: your web dev stack on Windows. Pick only what you nee
   own status                  which services are running
   own shell [DIR]             a shell with the versions own.toml asks for first on PATH
   own env                     the PATH own shell would use, for scripts
+  own run CMD [ARGS]          run one command with the kit's tools and settings: own run php -v
+  own code [DIR]              open a folder in your kit's editor (VS Code, Neovim, PhpStorm...)
   own where                   where everything lives
   own preset [NAME]           ready-made stacks: laravel, wordpress, node-postgres...
   own stack save [FILE]       save your stack (versions and services) to share

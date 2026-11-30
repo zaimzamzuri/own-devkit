@@ -26,8 +26,23 @@ type Tool struct {
 	// Service says how it runs in the background, if it does.
 	Service *Service `json:"service,omitempty"`
 	// Needs names tools it needs (Composer needs PHP).
-	Needs    []string `json:"needs,omitempty"`
-	Versions []Build  `json:"versions"`
+	Needs []string `json:"needs,omitempty"`
+	// Editor says how an editor opens a project and where it keeps your
+	// settings and extensions, so they stay in the kit.
+	Editor   *Editor `json:"editor,omitempty"`
+	Versions []Build `json:"versions"`
+}
+
+// Editor is an editor or IDE kept portable: everything it saves stays in
+// OWN DevKit's folder, so a USB stick brings it along.
+type Editor struct {
+	Exe string `json:"exe"` // opens a folder: Code.exe, inside the version
+	// Data is its portable-settings folder inside the version (VS Code's
+	// "data"), moved along when the version changes. JetBrains IDEs are
+	// pointed at OWN DevKit's data folder through bin\idea.properties.
+	Data string `json:"data,omitempty"`
+	// Terminal: it runs in a terminal (Neovim).
+	Terminal bool `json:"terminal,omitempty"`
 }
 
 // Service is a tool that runs in the background: a database, a mail

@@ -5,7 +5,7 @@
   --paper: #f2efe7; --paper-2: #e9e5da; --side: #ebe7dc; --card: #fbfaf6; --hover: #f4f1e9; --ink: #16150f; --ink-2: #3a382f; --muted: #6a665a;
   --rule: #ddd7c9; --rule-2: #c9c1ae; --signal: #e2492f; --signal-ink: #b5341c; --signal-soft: #f7dcd3;
   --good: #2c7a4b; --good-soft: #dcecdf; --warn: #8a5a00; --warn-soft: #f6e7c4; --bad: #b42318; --bad-soft: #f8dcd8;
-  --k-language: #f7dcd3; --k-language-ink: #b5341c; --k-database: #dbe5f1; --k-database-ink: #2f5c8f; --k-server: #dcecdf; --k-server-ink: #2c7a4b; --k-tool: #ebe5d6; --k-tool-ink: #6a5a2c;
+  --k-language: #f7dcd3; --k-language-ink: #b5341c; --k-database: #dbe5f1; --k-database-ink: #2f5c8f; --k-server: #dcecdf; --k-server-ink: #2c7a4b; --k-editor: #e7def5; --k-editor-ink: #5b3a96; --k-tool: #ebe5d6; --k-tool-ink: #6a5a2c;
   --radius: 12px; --shadow: 0 1px 0 rgba(22,21,15,.04), 0 10px 30px -20px rgba(22,21,15,.35);
   --sans: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
@@ -16,7 +16,7 @@
     --paper: #0e0e0b; --paper-2: #151511; --side: #121210; --card: #171713; --hover: #1d1c17; --ink: #eeeae0; --ink-2: #cfcabd; --muted: #8f8a7e;
     --rule: #26251f; --rule-2: #37352d; --signal: #ff6a45; --signal-ink: #ff8a6b; --signal-soft: #3a1d14;
     --good: #63c58a; --good-soft: #16301f; --warn: #e8b64c; --warn-soft: #33280f; --bad: #ff7b6e; --bad-soft: #3a1a17;
-    --k-language: #3a1d14; --k-language-ink: #ff8a6b; --k-database: #162436; --k-database-ink: #8db8ec; --k-server: #16301f; --k-server-ink: #63c58a; --k-tool: #2a2618; --k-tool-ink: #d8c58a;
+    --k-language: #3a1d14; --k-language-ink: #ff8a6b; --k-database: #162436; --k-database-ink: #8db8ec; --k-server: #16301f; --k-server-ink: #63c58a; --k-editor: #271d38; --k-editor-ink: #c4a7f5; --k-tool: #2a2618; --k-tool-ink: #d8c58a;
     --shadow: 0 1px 0 rgba(0,0,0,.4), 0 12px 32px -20px rgba(0,0,0,.8);
     color-scheme: dark;
   }
@@ -25,7 +25,7 @@
   --paper: #0e0e0b; --paper-2: #151511; --side: #121210; --card: #171713; --hover: #1d1c17; --ink: #eeeae0; --ink-2: #cfcabd; --muted: #8f8a7e;
   --rule: #26251f; --rule-2: #37352d; --signal: #ff6a45; --signal-ink: #ff8a6b; --signal-soft: #3a1d14;
   --good: #63c58a; --good-soft: #16301f; --warn: #e8b64c; --warn-soft: #33280f; --bad: #ff7b6e; --bad-soft: #3a1a17;
-  --k-language: #3a1d14; --k-language-ink: #ff8a6b; --k-database: #162436; --k-database-ink: #8db8ec; --k-server: #16301f; --k-server-ink: #63c58a; --k-tool: #2a2618; --k-tool-ink: #d8c58a;
+  --k-language: #3a1d14; --k-language-ink: #ff8a6b; --k-database: #162436; --k-database-ink: #8db8ec; --k-server: #16301f; --k-server-ink: #63c58a; --k-editor: #271d38; --k-editor-ink: #c4a7f5; --k-tool: #2a2618; --k-tool-ink: #d8c58a;
   --shadow: 0 1px 0 rgba(0,0,0,.4), 0 12px 32px -20px rgba(0,0,0,.8);
   color-scheme: dark;
 }
@@ -109,6 +109,7 @@ label.check { display: inline-flex; align-items: center; gap: 7px; cursor: point
 .mark.k-language { background: var(--k-language); color: var(--k-language-ink); }
 .mark.k-database { background: var(--k-database); color: var(--k-database-ink); }
 .mark.k-server { background: var(--k-server); color: var(--k-server-ink); }
+.mark.k-editor { background: var(--k-editor); color: var(--k-editor-ink); }
 .tname { min-width: 0; display: grid; }
 .tmain > select { min-width: 104px; }
 .tname b { font-size: .96rem; font-weight: 650; }

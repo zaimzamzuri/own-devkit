@@ -119,3 +119,38 @@ func TestMailpitInboxFollowsItsPort(t *testing.T) {
 		t.Errorf("mariadb ports: %v", p)
 	}
 }
+
+// On a USB stick formatted exFAT there are no junctions: switching still
+// works, and PATH names the version in use itself.
+func TestWithoutJunctions(t *testing.T) {
+	s, _ := OpenAt(t.TempDir(), true)
+	if s.NoLinks {
+		t.Skip("this test's own drive takes no links")
+	}
+	s.NoLinks = true
+	php, _ := catalog.Get("php")
+	for _, v := range []string{"8.4.20", "8.3.30"} {
+		d := s.ToolDir("php", v)
+		os.MkdirAll(d, 0o755)
+		os.WriteFile(filepath.Join(d, ".own-build"), []byte(v), 0o644)
+	}
+	if err := s.Use(php, "8.4.20"); err != nil {
+		t.Fatal(err)
+	}
+	if e := s.PathEntries(php); len(e) != 1 || e[0] != s.ToolDir("php", "8.4.20") {
+		t.Errorf("PATH entries = %v", e)
+	}
+	if err := s.Use(php, "8.3.30"); err != nil || s.Active("php") != "8.3.30" {
+		t.Fatalf("switch: %v, active %q", err, s.Active("php"))
+	}
+	if e := s.PathEntries(php); e[0] != s.ToolDir("php", "8.3.30") {
+		t.Errorf("PATH entries after the switch = %v", e)
+	}
+	if _, err := os.Lstat(s.Current("php")); !os.IsNotExist(err) {
+		t.Error("a current link was made anyway")
+	}
+	s.Repair() // must not try to link
+	if _, err := os.Lstat(s.Current("php")); !os.IsNotExist(err) {
+		t.Error("Repair made a link")
+	}
+}

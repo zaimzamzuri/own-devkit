@@ -375,12 +375,33 @@
       },
       "versions": [
         {
-          "version": "1.34.0",
+          "version": "1.34.1",
           "line": "1",
-          "url": "https://github.com/axllent/mailpit/releases/download/v1.34.0/mailpit-windows-amd64.zip",
-          "sha256": "8f080d41374bf22686606374a0a483c8563c1bf29ae078179792392ff8c911d7",
+          "url": "https://github.com/axllent/mailpit/releases/download/v1.34.1/mailpit-windows-amd64.zip",
+          "sha256": "6a562cb4d37d5806fa024e0614de7513e0b132934d47bd9b249bed1ff31eced3",
           "format": "zip",
-          "size": 11288840
+          "size": 11348991
+        }
+      ]
+    },
+    {
+      "name": "git",
+      "title": "Git",
+      "kind": "tool",
+      "description": "Git for Windows (MinGit, the part apps bundle). In a portable kit, your name, email and settings stay in the kit.",
+      "homepage": "https://gitforwindows.org",
+      "license": "GPL-2.0",
+      "bin": [
+        "cmd"
+      ],
+      "versions": [
+        {
+          "version": "2.56.1.2",
+          "line": "2",
+          "url": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip",
+          "sha256": "e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28",
+          "format": "zip",
+          "size": 52686313
         }
       ]
     },
@@ -407,6 +428,250 @@
           "sha256": "ad93112d335ee687100c4c9f11bced16ca590377976b7fe7883882b9e797e472",
           "format": "zip",
           "size": 18384117
+        }
+      ]
+    },
+    {
+      "name": "vscode",
+      "title": "VS Code",
+      "kind": "editor",
+      "description": "Microsoft's editor, in portable mode: your extensions, settings and keyboard shortcuts stay in the kit, and move along when you change version.",
+      "homepage": "https://code.visualstudio.com",
+      "license": "Microsoft Software License (free)",
+      "bin": [
+        "bin"
+      ],
+      "editor": {
+        "exe": "Code.exe",
+        "data": "data"
+      },
+      "versions": [
+        {
+          "version": "1.148.0",
+          "line": "1.148",
+          "url": "https://vscode.download.prss.microsoft.com/dbazure/download/stable/661626d0e72f97806550790a98fb87116c9db825/VSCode-win32-x64-1.148.0.zip",
+          "sha256": "56ee0e1f9bd36c55c84bfc435971c9a95802a80197f7cc13c009bf686187abc7",
+          "format": "zip"
+        }
+      ]
+    },
+    {
+      "name": "vscodium",
+      "title": "VSCodium",
+      "kind": "editor",
+      "description": "VS Code built from its open-source code, without Microsoft's telemetry; extensions come from Open VSX. Portable, like VS Code.",
+      "homepage": "https://vscodium.com",
+      "license": "MIT",
+      "bin": [
+        "bin"
+      ],
+      "editor": {
+        "exe": "VSCodium.exe",
+        "data": "data"
+      },
+      "versions": [
+        {
+          "version": "1.143.17232",
+          "line": "1.143",
+          "url": "https://github.com/VSCodium/vscodium/releases/download/1.143.17232/VSCodium-win32-x64-1.143.17232.zip",
+          "sha256": "a1090868af8ac0ac04c22d79fdd02246fa115a78daf38a741d8db06df1753c1d",
+          "format": "zip",
+          "size": 231406156
+        }
+      ]
+    },
+    {
+      "name": "sublime",
+      "title": "Sublime Text",
+      "kind": "editor",
+      "description": "Fast and light. The portable build keeps its packages and settings in its Data folder, which moves along when you change version.",
+      "homepage": "https://www.sublimetext.com",
+      "license": "Proprietary (free to evaluate)",
+      "bin": [
+        ""
+      ],
+      "editor": {
+        "exe": "sublime_text.exe",
+        "data": "Data"
+      },
+      "versions": [
+        {
+          "version": "4215",
+          "line": "4",
+          "url": "https://download.sublimetext.com/sublime_text_build_4215_x64.zip",
+          "sha256": "14f9d6190d5d118bd61a7067a6b00e27e6a82f5f42a94e675792ec7734e09aca",
+          "format": "zip",
+          "size": 28153947
+        }
+      ]
+    },
+    {
+      "name": "notepadpp",
+      "title": "Notepad++",
+      "kind": "editor",
+      "description": "The classic Windows editor, portable build: settings and plugins stay in its folder.",
+      "homepage": "https://notepad-plus-plus.org",
+      "license": "GPL-3.0",
+      "bin": [
+        ""
+      ],
+      "editor": {
+        "exe": "notepad++.exe"
+      },
+      "versions": [
+        {
+          "version": "8.9.9.1",
+          "line": "8",
+          "url": "https://github.com/notepad-plus-plus/notepad-plus-plus/releases/download/v8.9.9.1/npp.8.9.9.1.portable.x64.zip",
+          "sha256": "cbcefa34677e10fe6dd19802f7d6b3b9860cd6de62afeaae7680e09c51b47779",
+          "format": "zip",
+          "size": 8369720
+        }
+      ]
+    },
+    {
+      "name": "neovim",
+      "title": "Neovim",
+      "kind": "editor",
+      "description": "Vim, extended. Your init.lua and plugins stay in the kit (OWN DevKit's terminals point Neovim there).",
+      "homepage": "https://neovim.io",
+      "license": "Apache-2.0 and Vim",
+      "bin": [
+        "bin"
+      ],
+      "editor": {
+        "exe": "bin/nvim.exe",
+        "terminal": true
+      },
+      "versions": [
+        {
+          "version": "0.12.6",
+          "line": "0.12",
+          "url": "https://github.com/neovim/neovim/releases/download/v0.12.6/nvim-win64.zip",
+          "sha256": "4e12b7103b601ffc8f25954b4da100f339faa73dccb69a5b135e897fa3d893ed",
+          "format": "zip",
+          "strip": 1,
+          "size": 12624741
+        }
+      ]
+    },
+    {
+      "name": "phpstorm",
+      "title": "PhpStorm",
+      "kind": "editor",
+      "description": "JetBrains' PHP IDE. Needs a JetBrains licence (30-day trial). Its settings, plugins and caches stay in the kit.",
+      "homepage": "https://www.jetbrains.com",
+      "license": "Proprietary (JetBrains)",
+      "bin": [
+        "bin"
+      ],
+      "editor": {
+        "exe": "bin/phpstorm64.exe"
+      },
+      "versions": [
+        {
+          "version": "2026.3.0.1",
+          "line": "2026.3",
+          "url": "https://download.jetbrains.com/webide/PhpStorm-2026.3.0.1.win.zip",
+          "sha256": "4ec812c6e8f1605ade85a31321b5e9b19b0310753ffe8e605e908ed954273b8a",
+          "format": "zip",
+          "size": 1218599133
+        }
+      ]
+    },
+    {
+      "name": "webstorm",
+      "title": "WebStorm",
+      "kind": "editor",
+      "description": "JetBrains' JavaScript and TypeScript IDE. Free for non-commercial use. Its settings, plugins and caches stay in the kit.",
+      "homepage": "https://www.jetbrains.com",
+      "license": "Proprietary (JetBrains)",
+      "bin": [
+        "bin"
+      ],
+      "editor": {
+        "exe": "bin/webstorm64.exe"
+      },
+      "versions": [
+        {
+          "version": "2026.3.0.1",
+          "line": "2026.3",
+          "url": "https://download.jetbrains.com/webstorm/WebStorm-2026.3.0.1.win.zip",
+          "sha256": "0eaa3272270c753a698c0682120e281bdec894671f8d06f63a8c1c0f9a093088",
+          "format": "zip",
+          "size": 1247035998
+        }
+      ]
+    },
+    {
+      "name": "pycharm",
+      "title": "PyCharm",
+      "kind": "editor",
+      "description": "JetBrains' Python IDE. Its settings, plugins and caches stay in the kit.",
+      "homepage": "https://www.jetbrains.com",
+      "license": "Proprietary (JetBrains)",
+      "bin": [
+        "bin"
+      ],
+      "editor": {
+        "exe": "bin/pycharm64.exe"
+      },
+      "versions": [
+        {
+          "version": "2026.3.0.2",
+          "line": "2026.3",
+          "url": "https://download.jetbrains.com/python/pycharm-2026.3.0.2.win.zip",
+          "sha256": "e48ca06633450f4580d91ee8cf0f75ec4c6f06030c7938e05058ad48239526aa",
+          "format": "zip",
+          "size": 1401643981
+        }
+      ]
+    },
+    {
+      "name": "intellij",
+      "title": "IntelliJ IDEA",
+      "kind": "editor",
+      "description": "JetBrains' Java and Kotlin IDE. Its settings, plugins and caches stay in the kit.",
+      "homepage": "https://www.jetbrains.com",
+      "license": "Proprietary (JetBrains)",
+      "bin": [
+        "bin"
+      ],
+      "editor": {
+        "exe": "bin/idea64.exe"
+      },
+      "versions": [
+        {
+          "version": "2026.3.0.1",
+          "line": "2026.3",
+          "url": "https://download.jetbrains.com/idea/idea-2026.3.0.1.win.zip",
+          "sha256": "8c44f8f179f5b5974fd4f597f45ae1cc648a0ee52020ae48a2a8b82b4ace1f1e",
+          "format": "zip",
+          "size": 1681209310
+        }
+      ]
+    },
+    {
+      "name": "goland",
+      "title": "GoLand",
+      "kind": "editor",
+      "description": "JetBrains' Go IDE. Needs a JetBrains licence (30-day trial). Its settings, plugins and caches stay in the kit.",
+      "homepage": "https://www.jetbrains.com",
+      "license": "Proprietary (JetBrains)",
+      "bin": [
+        "bin"
+      ],
+      "editor": {
+        "exe": "bin/goland64.exe"
+      },
+      "versions": [
+        {
+          "version": "2026.3.0.1",
+          "line": "2026.3",
+          "url": "https://download.jetbrains.com/go/goland-2026.3.0.1.win.zip",
+          "sha256": "264665f48f2ca3163ec8e628126b9bed8addf8a354a102eb416f859e86c8127b",
+          "format": "zip",
+          "size": 1359911695
         }
       ]
     }

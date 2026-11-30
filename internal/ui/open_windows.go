@@ -18,6 +18,20 @@ func openPath(target string) error {
 	return exec.Command("explorer.exe", target).Start()
 }
 
+// startEditor opens dir in an editor, in a console of its own if it's a
+// terminal editor such as Neovim.
+func startEditor(exe, dir string, env []string, terminal bool) error {
+	cmd := exec.Command(exe, ".")
+	cmd.Dir, cmd.Env = dir, env
+	if terminal {
+		cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NEW_CONSOLE}
+	}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	return cmd.Process.Release()
+}
+
 // openTerminal opens a console in dir with env (the stack on PATH). It's
 // its own window, so it doesn't share Windows Terminal's environment.
 func openTerminal(dir string, env []string) error {

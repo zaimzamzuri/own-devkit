@@ -1,0 +1,132 @@
+package ui
+
+// Keeping OWN DevKit itself up to date: a look at GitHub once a day (unless
+// turned off), a banner when there's a newer release, and the update
+// itself, which swaps the program files and starts the new one.
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/zaimzamzuri/own-devkit/internal/stack"
+	"github.com/zaimzamzuri/own-devkit/internal/update"
+)
+
+// Restart starts the updated program and ends this one; the app sets it.
+// Without it (a test), an update is installed and the next start uses it.
+var Restart func()
+
+type updateState struct {
+	mu      sync.Mutex
+	latest  *update.Release
+	checked time.Time
+	err     string
+}
+
+func (s *Server) updateView() map[string]any {
+	s.upd.mu.Lock()
+	defer s.upd.mu.Unlock()
+	v := map[string]any{"dev": update.Dev(s.version), "auto": !s.stack.Settings().NoUpdateCheck}
+	if !s.upd.checked.IsZero() {
+		v["checked"] = s.upd.checked.UTC().Format(time.RFC3339)
+	}
+	if s.upd.err != "" {
+		v["error"] = s.upd.err
+	}
+	if s.upd.latest != nil && update.Newer(s.version, s.upd.latest.Tag) {
+		v["available"] = s.upd.latest
+	}
+	return v
+}
+
+func (s *Server) checkNow(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	rel, err := update.Latest(ctx)
+	s.upd.mu.Lock()
+	defer s.upd.mu.Unlock()
+	s.upd.checked = time.Now()
+	if err != nil {
+		s.upd.err = err.Error()
+		return
+	}
+	s.upd.err, s.upd.latest = "", &rel
+}
+
+// updateLoop looks once soon after the start, then once a day.
+func (s *Server) updateLoop(ctx context.Context) {
+	if update.Dev(s.version) {
+		return
+	}
+	wait := 20 * time.Second
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+		wait = 24 * time.Hour
+		if !s.stack.Settings().NoUpdateCheck {
+			s.checkNow(ctx)
+		}
+	}
+}
+
+func (s *Server) updateCheck(r *http.Request) (any, error) {
+	if update.Dev(s.version) {
+		return nil, errors.New("this is a development build, which doesn't update itself")
+	}
+	s.checkNow(r.Context())
+	return s.updateView(), nil
+}
+
+// updateInstall downloads the latest release, checks it against its
+// SHA-256 list, puts it in place of this program and restarts.
+func (s *Server) updateInstall(r *http.Request) (any, error) {
+	if update.Dev(s.version) {
+		return nil, errors.New("this is a development build, which doesn't update itself")
+	}
+	s.upd.mu.Lock()
+	rel := s.upd.latest
+	s.upd.mu.Unlock()
+	if rel == nil || !update.Newer(s.version, rel.Tag) {
+		return nil, errors.New("there's no newer OWN DevKit: check first")
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return nil, err
+	}
+	appDir := filepath.Dir(exe)
+	return s.startJob("own-devkit", "Updating OWN DevKit to "+rel.Version, func(j *job, progress stack.Progress) error {
+		j.Step = "Downloading OWN DevKit " + rel.Version + " from GitHub"
+		dir, err := update.Fetch(context.Background(), *rel, filepath.Join(s.stack.Root, "downloads"), s.stack.Download, progress)
+		if err != nil {
+			return err
+		}
+		defer os.RemoveAll(dir)
+		j.Step = "Putting it in place"
+		if err := update.Swap(dir, appDir); err != nil {
+			return err
+		}
+		// own.exe on PATH (bin\own.exe) is refreshed by the new program.
+		j.Step = "Restarting"
+		if Restart != nil {
+			go func() {
+				time.Sleep(1500 * time.Millisecond) // let the window hear it's done
+				Restart()
+			}()
+		}
+		return nil
+	})
+}
+
+// releaseURL is a release's page, only ever on GitHub.
+func releaseURL(u string) bool {
+	return strings.HasPrefix(u, "https://github.com/"+update.Repo+"/releases/")
+}

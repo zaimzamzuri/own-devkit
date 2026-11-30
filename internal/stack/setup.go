@@ -41,6 +41,9 @@ func afterInstall(ctx context.Context, t catalog.Tool, dir string) error {
 
 // afterPlace runs once a version is in its final folder.
 func (s *Stack) afterPlace(ctx context.Context, t catalog.Tool, dir string) error {
+	if t.Editor != nil {
+		return s.editorPlaced(t, dir)
+	}
 	switch t.Name {
 	case "php":
 		// Windows builds of PHP have no list of trusted certificates, so
@@ -152,7 +155,9 @@ func (s *Stack) Repair() {
 			continue
 		}
 		dir := s.ToolDir(t.Name, v)
-		if target, err := filepath.EvalSymlinks(s.Current(t.Name)); err != nil || !strings.EqualFold(filepath.Clean(target), filepath.Clean(dir)) {
+		if s.NoLinks {
+			// nothing to re-point: PATH and every command use the version itself
+		} else if target, err := filepath.EvalSymlinks(s.Current(t.Name)); err != nil || !strings.EqualFold(filepath.Clean(target), filepath.Clean(dir)) {
 			relink(s.Current(t.Name), dir)
 		}
 		if t.Name == "php" {

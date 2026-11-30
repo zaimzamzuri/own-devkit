@@ -7,7 +7,10 @@ package main
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
+	"time"
 	"unsafe"
 
 	"github.com/jchv/go-webview2"
@@ -16,6 +19,7 @@ import (
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
 	"github.com/zaimzamzuri/own-devkit/internal/stack"
 	"github.com/zaimzamzuri/own-devkit/internal/ui"
+	"github.com/zaimzamzuri/own-devkit/internal/update"
 )
 
 var version = "dev"
@@ -24,20 +28,32 @@ const title = "OWN DevKit"
 
 func main() {
 	// One window at a time: a second start brings the first one forward.
+	// Started by an update, it waits a moment for the old one to quit.
+	updated := slices.Contains(os.Args, "--updated")
 	name, _ := windows.UTF16PtrFromString(`Local\OWNDevKit`)
-	if _, err := windows.CreateMutex(nil, false, name); err == windows.ERROR_ALREADY_EXISTS {
-		focus()
-		return
+	var mutex windows.Handle
+	for i := 0; ; i++ {
+		h, err := windows.CreateMutex(nil, false, name)
+		if err != windows.ERROR_ALREADY_EXISTS {
+			mutex = h
+			break
+		}
+		windows.CloseHandle(h)
+		if !updated || i == 30 {
+			focus()
+			return
+		}
+		time.Sleep(500 * time.Millisecond)
 	}
+	exe, _ := os.Executable()
+	go update.Clean(filepath.Dir(exe)) // the old program files an update left
 	st, err := stack.Open()
 	if err != nil {
 		message(err.Error())
 		return
 	}
 	st.Repair()
-	if exe, err := os.Executable(); err == nil {
-		st.SetupCLI(filepath.Join(filepath.Dir(exe), "own.exe"))
-	}
+	st.SetupCLI(filepath.Join(filepath.Dir(exe), "own.exe"))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	url, err := ui.Start(ctx, st, version)
@@ -66,6 +82,14 @@ func main() {
 		return
 	}
 	defer w.Destroy()
+	// After an update: the new program starts, and this one closes.
+	ui.Restart = func() {
+		windows.CloseHandle(mutex)
+		if err := exec.Command(exe, "--updated").Start(); err != nil {
+			message("OWN DevKit is updated. Open it again to use the new version.")
+		}
+		w.Dispatch(w.Terminate)
+	}
 	w.SetSize(int(width), int(height), webview2.HintNone)
 	w.Navigate(url)
 	w.Run()
