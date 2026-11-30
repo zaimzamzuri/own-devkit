@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.2 (2026-12-01)
+
+- **A new icon**: Project OWN's new mark (the open O of OWN with a thin wireframe globe leaving it), with OWN DevKit's own `</>` inside the ring. It shows in the window, the taskbar, Explorer and the Start menu.
+
 ## v0.2.1 (2026-11-30)
 
 - **Its own icon**: OWN DevKit and `own` carry the OWN mark (in the title bar, the taskbar, Explorer and the Start menu) and their version and description in Properties → Details, instead of Windows' plain program icon.

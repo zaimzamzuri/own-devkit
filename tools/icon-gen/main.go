@@ -1,5 +1,5 @@
 // icon-gen draws OWN DevKit's icon (internal/ui/web/icon.svg, the Project OWN
-// mark) as PNGs at the sizes Windows shows, for go-winres, or into any folder:
+// mark, with OWN DevKit's </> in the ring) as PNGs at the sizes Windows shows, for go-winres, or into any folder:
 //
 //	go run ./tools/icon-gen winres
 package main
@@ -56,10 +56,33 @@ func at(x, y float64) [4]float64 {
 	if inRing(x, y) {
 		c = ring
 	}
-	if inGlobe(x-gx, y-gy) {
+	if inGlobe(x-gx, y-gy) || inCode(x, y) {
 		c = globe
 	}
 	return c
+}
+
+// The code sign in the ring, OWN DevKit's own: </>, 1.6 wide with round ends.
+var code = [][4]float64{
+	{13, 13.4, 11, 16}, {11, 16, 13, 18.6}, // <
+	{19, 13.4, 21, 16}, {21, 16, 19, 18.6}, // >
+	{16.9, 12.8, 15.1, 19.2}, // /
+}
+
+func inCode(x, y float64) bool {
+	for _, l := range code {
+		if toSegment(x, y, l) <= 0.8 {
+			return true
+		}
+	}
+	return false
+}
+
+// toSegment is the distance from a point to a line segment.
+func toSegment(x, y float64, l [4]float64) float64 {
+	dx, dy := l[2]-l[0], l[3]-l[1]
+	t := math.Max(0, math.Min(1, ((x-l[0])*dx+(y-l[1])*dy)/(dx*dx+dy*dy)))
+	return math.Hypot(x-l[0]-t*dx, y-l[1]-t*dy)
 }
 
 func inRing(x, y float64) bool {
