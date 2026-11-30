@@ -62,16 +62,16 @@ func at(x, y float64) [4]float64 {
 	return c
 }
 
-// The code sign in the ring, OWN DevKit's own: </>, 1.6 wide with round ends.
+// The code sign in the ring, OWN DevKit's own: </>, 1.1 wide with round ends.
 var code = [][4]float64{
-	{13, 13.4, 11, 16}, {11, 16, 13, 18.6}, // <
-	{19, 13.4, 21, 16}, {21, 16, 19, 18.6}, // >
-	{16.9, 12.8, 15.1, 19.2}, // /
+	{13.75, 14.05, 12.25, 16}, {12.25, 16, 13.75, 17.95}, // <
+	{18.25, 14.05, 19.75, 16}, {19.75, 16, 18.25, 17.95}, // >
+	{16.68, 13.6, 15.32, 18.4}, // /
 }
 
 func inCode(x, y float64) bool {
 	for _, l := range code {
-		if toSegment(x, y, l) <= 0.8 {
+		if toSegment(x, y, l) <= 0.55 {
 			return true
 		}
 	}

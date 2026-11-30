@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.3 (2026-12-01)
+
+- The `</>` in the icon is smaller and thinner, so the mark around it leads.
+
 ## v0.2.2 (2026-12-01)
 
 - **A new icon**: Project OWN's new mark (the open O of OWN with a thin wireframe globe leaving it), with OWN DevKit's own `</>` inside the ring. It shows in the window, the taskbar, Explorer and the Start menu.
