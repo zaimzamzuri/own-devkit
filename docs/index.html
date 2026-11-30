@@ -1,0 +1,744 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OWN DevKit · PHP, Node.js, Python, Go and databases on Windows, side by side</title>
+<meta name="description" content="OWN DevKit installs official Windows builds of PHP, Node.js, Python, Go, Java, Bun, Deno, MariaDB, PostgreSQL, Composer, Mailpit and Caddy. Several versions side by side, switched with one command, per-project versions in own.toml. No admin rights, no telemetry. Free and open source.">
+<meta property="og:title" content="OWN DevKit: every runtime, every version, on Windows">
+<meta property="og:description" content="Official builds of PHP, Node.js, Python, Go, databases and more, side by side, switched with one command. No admin rights. Free and open source.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://zaimzamzuri.github.io/own-devkit/img/app-dark.webp">
+<meta name="theme-color" content="#0e0e0b">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+// Dark unless you picked light (most of us live in dark editors).
+try { var t = localStorage.getItem('devkit-theme'); document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark'); } catch (e) { document.documentElement.setAttribute('data-theme', 'dark'); }
+</script>
+<style>
+@font-face { font-family: "Geist"; src: url("fonts/geist.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("fonts/jetbrains-mono.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
+
+:root, :root[data-theme="light"] {
+  --paper: #f2efe7; --paper-2: #e9e5da; --card: #fbfaf6; --ink: #16150f; --ink-2: #3a382f; --muted: #6a665a;
+  --rule: #d4cdbd; --rule-2: #c3bba8; --signal: #e2492f; --signal-ink: #b5341c; --signal-soft: #f7dcd3;
+  --ok: #2c7a4b; --ok-soft: #d8eadc;
+  --code: #16150f; --code-2: #201f19; --code-ink: #ece8dd; --code-dim: #8d887a; --code-rule: rgba(236,232,221,.09);
+  --c-str: #b9d98c; --c-key: #ffb08f; --c-num: #f0c46c; --c-com: #77736a; --c-ok: #8fd19e;
+  --shadow: 0 1px 0 rgba(22,21,15,.04), 0 18px 40px -18px rgba(22,21,15,.28);
+  --grid: rgba(22,21,15,.055);
+  --display: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --paper: #0e0e0b; --paper-2: #13130f; --card: #1b1a15; --ink: #eeeae0; --ink-2: #cfcabd; --muted: #9b968a;
+  --rule: #2c2b24; --rule-2: #3b392f; --signal: #ff6a45; --signal-ink: #ff8a6b; --signal-soft: #3a1d14;
+  --ok: #63c58a; --ok-soft: #16301f;
+  --code: #070706; --code-2: #121210; --code-ink: #ece8dd; --code-dim: #77736a; --code-rule: rgba(236,232,221,.08);
+  --shadow: 0 1px 0 rgba(0,0,0,.4), 0 22px 44px -20px rgba(0,0,0,.7);
+  --grid: rgba(238,234,224,.045);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 76px; -webkit-text-size-adjust: 100%; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+html, body { margin: 0; background: var(--paper); color: var(--ink); }
+body { font: 400 16.5px/1.6 var(--display); overflow-x: hidden; }
+a { color: inherit; text-decoration-color: var(--signal); text-underline-offset: .18em; text-decoration-thickness: 1.5px; }
+a:hover { color: var(--signal-ink); }
+img { max-width: 100%; height: auto; display: block; }
+code, kbd, pre, .mono { font-family: var(--mono); font-variant-ligatures: none; }
+:not(pre) > code { font-size: .88em; padding: .1em .38em; border-radius: 5px; background: var(--paper-2); border: 1px solid var(--rule); white-space: nowrap; }
+:focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; border-radius: 4px; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 28px; }
+@media (max-width: 640px) { .wrap { padding: 0 16px; } }
+svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- top bar */
+.bar { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--paper) 86%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid transparent; transition: border-color .2s; }
+.bar.scrolled { border-bottom-color: var(--rule); }
+.bar .wrap { display: flex; align-items: center; gap: 22px; height: 62px; }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); white-space: nowrap; }
+.brand img { width: 28px; height: 28px; }
+.brand b { font-weight: 800; letter-spacing: -.01em; font-size: 1.04rem; }
+.brand span { font: 500 .72rem var(--mono); color: var(--muted); letter-spacing: .04em; }
+.bar nav { display: flex; gap: 20px; margin-left: auto; font-size: .93rem; }
+.bar nav a { text-decoration: none; color: var(--ink-2); }
+.bar nav a:hover { color: var(--signal-ink); }
+.bar .tools { display: flex; align-items: center; gap: 8px; }
+.iconbtn { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; border: 1px solid var(--rule); background: transparent; color: var(--ink); cursor: pointer; }
+.iconbtn:hover { border-color: var(--ink); }
+.ghlink { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 9px; background: var(--ink); color: var(--paper); text-decoration: none; font: 600 .82rem var(--mono); }
+.ghlink:hover { color: var(--paper); background: var(--signal-ink); }
+.sun { display: none; } :root[data-theme="dark"] .sun { display: block; } :root[data-theme="dark"] .moon { display: none; }
+@media (max-width: 1000px) { .bar nav { display: none; } .bar .tools { margin-left: auto; } }
+@media (max-width: 420px) { .brand span { display: none; } .ghlink .t { display: none; } }
+
+/* ---------- hero */
+.hero { position: relative; padding: 60px 0 48px; overflow: hidden; }
+.hero::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 40px 40px; -webkit-mask-image: radial-gradient(ellipse 90% 80% at 70% 25%, #000 30%, transparent 75%); mask-image: radial-gradient(ellipse 90% 80% at 70% 25%, #000 30%, transparent 75%); pointer-events: none; }
+.hero .wrap { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr); gap: 52px; align-items: center; }
+@media (max-width: 980px) { .hero .wrap { grid-template-columns: minmax(0, 1fr); gap: 36px; } .hero { padding-top: 40px; } }
+@media (max-width: 560px) { .term pre { height: 430px; font-size: .7rem; } }
+.kicker { display: flex; flex-wrap: wrap; gap: 6px 14px; font: 500 .74rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 22px; }
+.kicker b { color: var(--signal-ink); font-weight: 600; }
+.kicker .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--signal); display: inline-block; margin-right: 7px; vertical-align: 1px; box-shadow: 0 0 0 4px var(--signal-soft); }
+h1 { font-weight: 850; font-size: clamp(2.6rem, 5vw, 4.5rem); line-height: .98; letter-spacing: -.028em; margin: 0 0 24px; }
+h1 .line { display: block; }
+h1 .accent { color: var(--signal); }
+h1 code { font-size: .62em; letter-spacing: -.01em; font-weight: 600; padding: .05em .3em; border-radius: 10px; background: var(--card); border: 1px solid var(--rule); vertical-align: .12em; white-space: nowrap; }
+.lead { font-size: clamp(1.06rem, 1.5vw, 1.2rem); color: var(--ink-2); max-width: 35em; margin: 0 0 28px; }
+.lead strong { color: var(--ink); }
+.cmd { display: flex; align-items: stretch; background: var(--code); color: var(--code-ink); border-radius: 12px; box-shadow: var(--shadow); max-width: 640px; border: 1px solid var(--code-rule); }
+.cmd code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; padding: 15px 24px 15px 16px; font-size: .82rem; line-height: 1.5; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+.cmd code::-webkit-scrollbar { display: none; }
+.cmd .p { color: var(--signal); user-select: none; margin-right: .6em; }
+.cmd .k { color: var(--c-key); }
+.copy { flex: none; margin: 7px; border: 0; border-radius: 8px; padding: 0 16px; font: 600 .8rem var(--mono); background: var(--signal); color: #160a06; cursor: pointer; min-width: 78px; }
+.copy:hover { filter: brightness(1.08); }
+.alt { margin: 16px 0 0; font-size: .92rem; color: var(--muted); }
+.alt a { color: var(--ink); font-weight: 600; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 0; padding: 0; list-style: none; }
+.meta li { font: 500 .75rem var(--mono); padding: 5px 9px; border: 1px solid var(--rule); border-radius: 7px; color: var(--ink-2); background: color-mix(in srgb, var(--card) 70%, transparent); }
+
+/* terminal replay */
+.term { background: var(--code); color: var(--code-ink); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; border: 1px solid var(--code-rule); }
+.term .chrome { display: flex; align-items: center; gap: 7px; padding: 11px 14px; border-bottom: 1px solid var(--code-rule); background: var(--code-2); }
+.term .chrome i { width: 10px; height: 10px; border-radius: 50%; background: #3a3830; }
+.term .chrome i:first-child { background: var(--signal); }
+.term .chrome span { margin-left: 8px; font: 500 .72rem var(--mono); color: var(--code-dim); }
+.term .chrome button { margin-left: auto; background: none; border: 1px solid rgba(236,232,221,.16); color: var(--code-dim); font: 500 .7rem var(--mono); padding: 4px 9px; border-radius: 6px; cursor: pointer; }
+.term .chrome button:hover { color: var(--code-ink); border-color: var(--code-ink); }
+.term pre { margin: 0; padding: 16px 18px 20px; font: .76rem/1.7 var(--mono); height: 476px; overflow: hidden; white-space: pre-wrap; word-break: break-word; }
+.t-p { color: var(--signal); } .t-c { color: var(--code-ink); font-weight: 600; } .t-d { color: var(--code-dim); } .t-ok { color: var(--c-ok); } .t-w { color: var(--c-num); } .t-s { color: var(--c-str); } .t-k { color: var(--c-key); }
+.caret { display: inline-block; width: .55em; height: 1.05em; background: var(--signal); vertical-align: -2px; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .caret { animation: none; } }
+
+/* ---------- facts strip */
+.facts { border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); background: var(--paper-2); }
+.facts .wrap { display: grid; grid-template-columns: repeat(5, 1fr); }
+.fact { padding: 24px 18px 22px; border-right: 1px solid var(--rule); }
+.fact:first-child { padding-left: 0; } .fact:last-child { border-right: 0; }
+.fact b { display: block; font-weight: 800; font-size: clamp(1.6rem, 2.8vw, 2.2rem); letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.fact span { display: block; margin-top: 8px; font-size: .86rem; color: var(--muted); line-height: 1.35; }
+@media (max-width: 900px) { .facts .wrap { grid-template-columns: repeat(2, 1fr); } .fact { padding-left: 0 !important; border-right: 0; border-bottom: 1px solid var(--rule); } .fact:last-child { border-bottom: 0; grid-column: 1 / -1; } .fact:nth-child(odd):not(:last-child) { border-right: 1px solid var(--rule); padding-right: 14px; } .fact:nth-child(even) { padding-left: 14px !important; } }
+
+/* ---------- sections */
+section.s { padding: 92px 0; border-bottom: 1px solid var(--rule); }
+section.s.tint { background: var(--paper-2); }
+.head { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 28px; margin-bottom: 42px; }
+.label { font: 600 .74rem var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding-top: 12px; border-top: 2px solid var(--ink); align-self: start; }
+.label b { color: var(--signal-ink); margin-right: 6px; }
+h2 { font-weight: 820; font-size: clamp(2rem, 4.1vw, 3.3rem); line-height: 1.04; letter-spacing: -.02em; margin: 0 0 16px; }
+h2 .accent { color: var(--signal); }
+.intro { font-size: 1.08rem; color: var(--ink-2); max-width: 46em; margin: 0; }
+h3 { font-weight: 760; font-size: 1.18rem; letter-spacing: -.015em; margin: 0 0 8px; line-height: 1.25; }
+p { margin: 0 0 12px; }
+@media (max-width: 760px) { section.s { padding: 64px 0; } .head { grid-template-columns: minmax(0, 1fr); gap: 14px; margin-bottom: 30px; } .label { justify-self: start; } }
+
+/* screenshot */
+.shot { position: relative; }
+.frame { border: 1px solid var(--rule); border-radius: 14px; overflow: hidden; background: var(--card); box-shadow: var(--shadow); }
+.frame .top { display: flex; gap: 6px; align-items: center; padding: 9px 12px; border-bottom: 1px solid var(--rule); background: var(--paper-2); }
+.frame .top i { width: 9px; height: 9px; border-radius: 50%; background: var(--rule-2); }
+.frame .top span { margin-left: 8px; font: 500 .68rem var(--mono); color: var(--muted); }
+.frame img { width: 100%; }
+.img-light { display: none; } :root[data-theme="light"] .img-light { display: block; } :root[data-theme="light"] .img-dark { display: none; }
+figcaption { font: 500 .74rem var(--mono); color: var(--muted); margin-top: 10px; }
+figcaption b { color: var(--signal-ink); font-weight: 600; margin-right: 6px; }
+.shots { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 900px) { .shots { grid-template-columns: minmax(0, 1fr); } }
+.side h3 { margin-top: 4px; }
+.ticks { list-style: none; margin: 0; padding: 0; display: grid; gap: 11px; }
+.ticks li { position: relative; padding-left: 26px; font-size: .96rem; color: var(--ink-2); }
+.ticks li::before { content: ""; position: absolute; left: 0; top: .5em; width: 13px; height: 7px; border-left: 2px solid var(--signal); border-bottom: 2px solid var(--signal); transform: rotate(-45deg); }
+.ticks li b { color: var(--ink); font-weight: 650; }
+
+/* code blocks */
+.code { background: var(--code); color: var(--code-ink); border-radius: 12px; border: 1px solid var(--code-rule); box-shadow: var(--shadow); overflow: hidden; }
+.code .bar2 { display: flex; align-items: center; gap: 10px; padding: 9px 14px; border-bottom: 1px solid var(--code-rule); background: var(--code-2); font: 500 .72rem var(--mono); color: var(--code-dim); }
+.code .bar2 .f { color: var(--code-ink); }
+.code .bar2 button { margin-left: auto; background: none; border: 1px solid rgba(236,232,221,.16); color: var(--code-dim); font: 500 .68rem var(--mono); padding: 3px 8px; border-radius: 6px; cursor: pointer; }
+.code .bar2 button:hover { color: var(--code-ink); border-color: var(--code-ink); }
+.code pre { margin: 0; padding: 16px 18px; font: .8rem/1.72 var(--mono); overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.code pre.nowrap { white-space: pre; overflow-wrap: normal; }
+.c-com { color: var(--c-com); } .c-str { color: var(--c-str); } .c-key { color: var(--c-key); } .c-num { color: var(--c-num); } .c-p { color: var(--signal); user-select: none; } .c-ok { color: var(--c-ok); } .c-dim { color: var(--code-dim); }
+
+/* versions */
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 900px) { .split { grid-template-columns: minmax(0, 1fr); } }
+.how { display: grid; gap: 14px; }
+.how .step { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 14px; padding: 18px 18px 16px; border: 1px solid var(--rule); border-radius: 12px; background: var(--card); }
+.how .n { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; font: 700 .8rem var(--mono); color: var(--signal-ink); background: var(--signal-soft); }
+.how p { margin: 0; color: var(--ink-2); font-size: .95rem; }
+.switcher { display: inline-flex; gap: 4px; padding: 4px; border-radius: 10px; background: var(--code-2); border: 1px solid var(--code-rule); margin: 4px 0 0; }
+.switcher button { font: 600 .74rem var(--mono); padding: 5px 10px; border-radius: 7px; border: 0; background: transparent; color: var(--code-dim); cursor: pointer; }
+.switcher button[aria-pressed="true"] { background: var(--signal); color: #160a06; }
+
+/* tools table */
+.tools-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 980px) { .tools-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .tools-grid { grid-template-columns: minmax(0, 1fr); } }
+.tool { border: 1px solid var(--rule); border-radius: 12px; background: var(--card); padding: 16px 16px 14px; display: flex; flex-direction: column; gap: 10px; }
+.tool .top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.tool h3 { margin: 0; font-size: 1.06rem; }
+.tool .kind { font: 500 .66rem var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.tool p { margin: 0; color: var(--ink-2); font-size: .9rem; line-height: 1.5; }
+.vers { display: flex; flex-wrap: wrap; gap: 6px; }
+.vers span { font: 600 .74rem var(--mono); padding: 3px 7px; border-radius: 6px; background: var(--paper-2); border: 1px solid var(--rule); color: var(--ink); }
+.vers span.new { border-color: color-mix(in srgb, var(--signal) 50%, var(--rule)); color: var(--signal-ink); }
+.tool .src { font: 500 .72rem var(--mono); color: var(--muted); margin-top: auto; padding-top: 8px; border-top: 1px dashed var(--rule); }
+.note { margin-top: 18px; font-size: .9rem; color: var(--muted); max-width: 60em; }
+
+/* cli */
+.cli { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: 28px; align-items: start; }
+.code pre.nowrap { font-size: .74rem; }
+@media (max-width: 980px) { .cli { grid-template-columns: minmax(0, 1fr); } }
+.cmdlist { display: grid; gap: 0; border: 1px solid var(--code-rule); border-radius: 12px; overflow: hidden; background: var(--code); box-shadow: var(--shadow); }
+.cmdrow { display: grid; grid-template-columns: minmax(0, 15.5em) minmax(0, 1fr); gap: 16px; padding: 9px 16px; border-bottom: 1px solid var(--code-rule); font-size: .84rem; }
+.cmdrow:last-child { border-bottom: 0; }
+.cmdrow code { color: var(--code-ink); font-family: var(--mono); font-size: .8rem; overflow-wrap: anywhere; white-space: normal; background: none; border: 0; padding: 0; }
+.cmdrow code .a { color: var(--c-key); }
+.cmdrow span { color: var(--code-dim); }
+@media (max-width: 560px) { .cmdrow { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+
+/* stacks */
+.stacks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 28px; }
+@media (max-width: 1100px) { .stacks { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .stacks { grid-template-columns: minmax(0, 1fr); } }
+.stack { border: 1px solid var(--rule); border-radius: 12px; background: var(--card); padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.stack h3 { margin: 0; font-size: 1.02rem; }
+.stack p { margin: 0; font-size: .88rem; color: var(--ink-2); }
+.stack code.run { margin-top: auto; display: block; font-size: .76rem; padding: 7px 9px; border-radius: 7px; background: var(--code); color: var(--code-ink); border: 1px solid var(--code-rule); white-space: normal; overflow-wrap: anywhere; }
+.stack code.run .c-p { margin-right: .5em; }
+
+/* services */
+.svc { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 26px; }
+@media (max-width: 980px) { .svc { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .svc { grid-template-columns: minmax(0, 1fr); } }
+.svc div { border: 1px solid var(--rule); border-radius: 12px; padding: 14px 16px; background: var(--card); }
+.svc b { display: block; font-size: 1rem; }
+.svc code { display: inline-block; margin: 6px 0 4px; }
+.svc span { display: block; font-size: .86rem; color: var(--ink-2); }
+
+/* files + safety */
+.tree pre { font-size: .8rem; }
+.safe { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 900px) { .safe { grid-template-columns: minmax(0, 1fr); } }
+.safe div { border: 1px solid var(--rule); border-radius: 12px; padding: 18px; background: var(--card); }
+.safe .ic { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: var(--signal-soft); color: var(--signal-ink); margin-bottom: 12px; }
+.safe p { margin: 0; color: var(--ink-2); font-size: .93rem; }
+
+/* faq */
+.faq { display: grid; gap: 10px; max-width: 900px; }
+.faq details { border: 1px solid var(--rule); border-radius: 12px; background: var(--card); }
+.faq summary { cursor: pointer; padding: 16px 18px; font-weight: 650; list-style: none; display: flex; align-items: center; gap: 12px; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::before { content: "+"; font: 600 1rem var(--mono); color: var(--signal-ink); width: 1em; }
+.faq details[open] summary::before { content: "−"; }
+.faq details > div { padding: 0 18px 16px 48px; color: var(--ink-2); }
+.faq details > div p:last-child { margin: 0; }
+
+/* releases */
+.river { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; border-left: 2px solid var(--rule); }
+.river li { display: grid; grid-template-columns: 90px 84px minmax(0, 1fr); gap: 16px; padding: 12px 0 12px 22px; position: relative; align-items: baseline; }
+.river li::before { content: ""; position: absolute; left: -7px; top: 19px; width: 12px; height: 12px; border-radius: 50%; background: var(--paper); border: 2px solid var(--rule-2); }
+.river li.latest::before { background: var(--signal); border-color: var(--signal); }
+.river .v { font: 700 .86rem var(--mono); }
+.river .d { font: 500 .76rem var(--mono); color: var(--muted); }
+.river p { margin: 0; color: var(--ink-2); }
+@media (max-width: 560px) { .river li { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+
+/* footer */
+footer { padding: 46px 0 60px; color: var(--muted); font-size: .9rem; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center; justify-content: space-between; }
+footer .fam { display: flex; align-items: center; gap: 10px; }
+footer .fam img { width: 22px; height: 22px; }
+footer a { color: var(--ink-2); }
+
+/* reveal */
+.rv { opacity: 0; transform: translateY(10px); transition: opacity .5s ease, transform .5s ease; }
+.rv.in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .rv { opacity: 1; transform: none; transition: none; } }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); background: var(--ink); color: var(--paper); padding: 9px 16px; border-radius: 9px; font: 600 .8rem var(--mono); opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; z-index: 50; }
+.toast.on { opacity: 1; transform: translateX(-50%); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-gh" viewBox="0 0 24 24"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/></symbol>
+  <symbol id="i-net" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+</svg>
+
+<header class="bar" id="bar">
+  <div class="wrap">
+    <a class="brand" href="./" aria-label="OWN DevKit: home"><img src="icon.svg" alt=""><b>OWN DevKit</b><span>by Project OWN</span></a>
+    <nav aria-label="Sections">
+      <a href="#versions">Versions</a><a href="#tools">Tools</a><a href="#cli">CLI</a><a href="#stacks">Stacks</a><a href="#services">Services</a><a href="#faq">FAQ</a><a href="#releases">Releases</a>
+    </nav>
+    <div class="tools">
+      <button class="iconbtn" id="theme" type="button" aria-label="Switch between light and dark"><svg class="i moon"><use href="#i-moon"/></svg><svg class="i sun"><use href="#i-sun"/></svg></button>
+      <a class="ghlink" href="https://github.com/zaimzamzuri/own-devkit"><svg class="i"><use href="#i-gh"/></svg><span class="t">GitHub</span></a>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="hero" id="install">
+  <div class="wrap">
+    <div>
+      <div class="kicker"><span><span class="dot"></span><b>v0.2.4</b></span><span>Windows 10 · 11</span><span>Free and open source</span></div>
+      <h1><span class="line">Every runtime.</span><span class="line">Every version.</span><span class="line accent">One command.</span></h1>
+      <p class="lead"><strong>OWN DevKit</strong> installs official Windows builds of PHP, Node.js, Python, Go, Java, MariaDB, PostgreSQL and more, keeps as many versions as you want <strong>side by side</strong>, and switches between them with <code>own use php 8.3</code> or a click. Per-project versions in <code>own.toml</code>. No admin rights, nothing you didn't pick, nothing sent home.</p>
+      <div class="cmd">
+        <code><span class="p">PS&gt;</span><span class="k">irm</span> https://github.com/zaimzamzuri/own-devkit/releases/latest/download/install.ps1 | <span class="k">iex</span></code>
+        <button class="copy" type="button" data-copy="irm https://github.com/zaimzamzuri/own-devkit/releases/latest/download/install.ps1 | iex">Copy</button>
+      </div>
+      <p class="alt">Or download the <a href="https://github.com/zaimzamzuri/own-devkit/releases/latest">zip</a>, or the <a href="https://github.com/zaimzamzuri/own-devkit/releases/latest">portable zip</a> for a USB stick.</p>
+      <ul class="meta" aria-label="At a glance">
+        <li>No admin rights</li><li>Official builds, SHA-256 pinned</li><li>Portable or installed</li><li>No telemetry</li><li>AGPL-3.0</li>
+      </ul>
+    </div>
+    <div class="term" aria-label="A real session with the own command">
+      <div class="chrome"><i></i><i></i><i></i><span>PowerShell · C:\OWNDemo</span><button type="button" id="replay">Replay</button></div>
+      <pre id="term" aria-live="off"></pre>
+    </div>
+  </div>
+</section>
+
+<div class="facts">
+  <div class="wrap">
+    <div class="fact"><b>12</b><span>tools: languages, databases, mail and a web server</span></div>
+    <div class="fact"><b>6</b><span>PHP versions you can keep side by side, 8.1 to 8.6</span></div>
+    <div class="fact"><b>0</b><span>admin prompts, ever: it lives in your own AppData</span></div>
+    <div class="fact"><b>0</b><span>PATH edits to switch: a folder link moves instead</span></div>
+    <div class="fact"><b>127.0.0.1</b><span>where every service listens, and nowhere else</span></div>
+  </div>
+</div>
+
+<section class="s" id="app">
+  <div class="wrap">
+    <div class="head rv">
+      <div class="label"><b>01</b>The window</div>
+      <div><h2>Click if you like, <span class="accent">type if you don't.</span></h2>
+      <p class="intro">The window and the <code>own</code> command share one stack: install PHP 8.4 in one, it's there in the other. One quiet row per tool, with only what you touch every day: the version in use, its PATH switch and, for a service, whether it's running. Everything else opens under the row.</p></div>
+    </div>
+    <div class="shots">
+      <figure class="shot rv" style="margin:0">
+        <div class="frame"><div class="top"><i></i><i></i><i></i><span>OWN DevKit · Installed</span></div>
+          <img class="img-dark" src="img/app-dark.webp" width="2360" height="1640" alt="The OWN DevKit window, Installed page: PHP 8.3.37 (also 8.4.28), Node.js 24.22.3, MariaDB 11.8.10 running on port 3317, Mailpit running on port 1035 and Composer, each with its version and a PATH switch.">
+          <img class="img-light" src="img/app-light.webp" width="2360" height="1640" alt="The OWN DevKit window in light mode: the Installed page.">
+        </div>
+        <figcaption><b>Real</b>A portable copy in C:\OWNDemo, with PHP 8.3 and 8.4, Node.js 24, Composer, MariaDB and Mailpit.</figcaption>
+      </figure>
+      <div class="side rv">
+        <h3>What a row does</h3>
+        <ul class="ticks">
+          <li><b>Switch the version in use</b> from the row: the folder link moves, PATH stays put.</li>
+          <li><b>PATH</b>, per tool, for every new terminal. Off puts your PATH back exactly as it was.</li>
+          <li><b>Start and stop services</b> from the row; open it for how to connect, the port, Restart, and starting with OWN DevKit.</li>
+          <li><b>Add or remove versions</b>, or add your own build: a PHP with extra extensions, a nightly Node.js.</li>
+          <li><b>PHP's extensions</b>, per version: the ones that are on, or all of them, with a search.</li>
+          <li><b>Add tools</b>: every tool on one page, filtered by kind, each with the versions you can install.</li>
+          <li><b>Terminal</b>: a terminal with your stack, or a project's own versions, first on PATH.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="s tint" id="versions">
+  <div class="wrap">
+    <div class="head rv">
+      <div class="label"><b>02</b>Versions</div>
+      <div><h2>Side by side, <span class="accent">switched in milliseconds.</span></h2>
+      <p class="intro">Each version is unpacked into a folder of its own and never touched again. "In use" is a folder link that points at one of them, and that link is what's on PATH. Switching re-points the link: no PATH rewrite, no reinstall, no restart.</p></div>
+    </div>
+    <div class="split">
+      <div class="how rv">
+        <div class="step"><span class="n">1</span><div><h3>Install the versions you need</h3><p><code>own add php 8.4</code> and <code>own add php 8.3</code>: each is checked against its pinned SHA-256, then unpacked under <code>tools\php\</code>.</p></div></div>
+        <div class="step"><span class="n">2</span><div><h3>Pick the one in use</h3><p><code>own use php 8.3</code> points <code>current\php</code> at 8.3.37. Every terminal with PHP on PATH gets 8.3 from then on.</p></div></div>
+        <div class="step"><span class="n">3</span><div><h3>Or let the project decide</h3><p>An <code>own.toml</code> in a project folder puts its versions first in that project's terminal (<code>own shell</code>, or the Terminal button), like mise or asdf. <code>8.4</code> means the newest 8.4 you have.</p></div></div>
+      </div>
+      <div class="rv" style="display:grid;gap:14px">
+        <div class="code">
+          <div class="bar2"><span class="f">%LOCALAPPDATA%\OWN DevKit</span><span>or the portable folder</span>
+            <div class="switcher" role="group" aria-label="Version in use"><button type="button" data-v="8.3" aria-pressed="true">use 8.3</button><button type="button" data-v="8.4" aria-pressed="false">use 8.4</button></div></div>
+<pre><span class="c-key">tools</span>\php\<span id="v83">8.3.37</span>\          <span class="c-com"># unpacked once, never changed</span>
+<span class="c-key">tools</span>\php\<span id="v84">8.4.28</span>\
+<span class="c-key">current</span>\php  <span class="c-p">→</span> tools\php\<span class="c-ok" id="vcur">8.3.37</span>   <span class="c-com"># the link on PATH</span>
+
+<span class="c-p">PS&gt;</span> php -v
+<span class="c-dim" id="vout">PHP 8.3.37 (cli) (built: Nov 18 2026 01:04:48) (NTS Visual C++ 2019 x64)</span></pre>
+        </div>
+        <div class="code">
+          <div class="bar2"><span class="f">www\shop\own.toml</span><button type="button" data-copy-pre>Copy</button></div>
+<pre><span class="c-com"># the versions this project uses</span>
+<span class="c-key">php</span>  = <span class="c-str">"8.4"</span>
+<span class="c-key">node</span> = <span class="c-str">"24"</span></pre>
+        </div>
+        <div class="code">
+          <div class="bar2"><span class="f">PowerShell · C:\OWNDemo\www\shop</span></div>
+<pre><span class="c-p">PS&gt;</span> own env
+<span class="c-dim">set PATH=C:\OWNDemo\tools\php\</span><span class="c-ok">8.4.28</span><span class="c-dim">;...\tools\node\</span><span class="c-ok">24.22.3</span><span class="c-dim">;...</span>
+<span class="c-com"># 8.3 everywhere else; 8.4 in this project, from own.toml</span></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="s" id="tools">
+  <div class="wrap">
+    <div class="head rv">
+      <div class="label"><b>03</b>Tools</div>
+      <div><h2>Twelve tools. <span class="accent">Official builds only.</span></h2>
+      <p class="intro">Each comes from its makers' own downloads, and is checked against a SHA-256 pinned in the OWN DevKit release before anything is unpacked. A file that doesn't match is deleted, never run. Install one, or all twelve.</p></div>
+    </div>
+    <div class="tools-grid" id="toolgrid"></div>
+    <p class="note rv">Versions as of OWN DevKit 0.2.4; each release pins what was current when it was made. PHP is the non-thread-safe x64 build, set up for development: <code>php.ini</code> with curl, fileinfo, gd, intl, mbstring, exif, mysqli, openssl, PDO (MySQL, PostgreSQL, SQLite), sodium and zip on, 512 MB memory, 64 MB uploads, Mozilla's CA list so HTTPS from PHP works, and <code>mail()</code> going to Mailpit.</p>
+  </div>
+</section>
+
+<section class="s tint" id="cli">
+  <div class="wrap">
+    <div class="head rv">
+      <div class="label"><b>04</b>The command line</div>
+      <div><h2>Everything the window does, <span class="accent">scriptable.</span></h2>
+      <p class="intro">The first time OWN DevKit opens (installed, not portable), it puts <code>own</code> on your PATH. Same stack, same state, plain output you can grep.</p></div>
+    </div>
+    <div class="cli">
+      <div class="cmdlist rv" aria-label="Commands">
+        <div class="cmdrow"><code>own list</code><span>what's installed, in use and on PATH</span></div>
+        <div class="cmdrow"><code>own add <span class="a">php 8.4</span></code><span>install a version (the newest 8.4)</span></div>
+        <div class="cmdrow"><code>own use <span class="a">php 8.3</span></code><span>switch the version in use</span></div>
+        <div class="cmdrow"><code>own remove <span class="a">php 8.3.30</span></code><span>remove a version</span></div>
+        <div class="cmdrow"><code>own path <span class="a">php on</span></code><span>PHP on PATH for every new terminal (off to undo)</span></div>
+        <div class="cmdrow"><code>own start <span class="a">mariadb</span></code><span>start, stop or restart a service</span></div>
+        <div class="cmdrow"><code>own port <span class="a">mariadb 3307</span></code><span>give a service another port</span></div>
+        <div class="cmdrow"><code>own status</code><span>which services are running</span></div>
+        <div class="cmdrow"><code>own shell</code><span>a shell with this folder's own.toml versions first</span></div>
+        <div class="cmdrow"><code>own env</code><span>the PATH own shell would use, for scripts</span></div>
+        <div class="cmdrow"><code>own preset <span class="a">laravel</span></code><span>a ready-made stack: installs what's missing, starts its services</span></div>
+        <div class="cmdrow"><code>own stack save</code><span>your stack to own-stack.json, to share</span></div>
+        <div class="cmdrow"><code>own stack load <span class="a">FILE</span></code><span>set up a stack someone saved</span></div>
+        <div class="cmdrow"><code>own add-local <span class="a">php 8.4.14-mine D:\Builds\php</span></code><span>your own build, from a folder or a zip</span></div>
+        <div class="cmdrow"><code>own ext <span class="a">on ldap</span></code><span>PHP's extensions: list them, switch them on or off</span></div>
+      </div>
+      <div class="rv" style="display:grid;gap:14px">
+        <div class="code">
+          <div class="bar2"><span class="f">own list</span><span>real output</span></div>
+<pre class="nowrap"><span class="c-p">PS&gt;</span> own list
+OWN DevKit 0.2.4 · C:\OWNDemo (portable)
+
+<span class="c-ok">*</span> php         <span class="c-ok">8.3.37</span>      also 8.4.28  <span class="c-dim">(can add 8.6, 8.5, 8.2, 8.1)</span>
+<span class="c-ok">*</span> composer    <span class="c-ok">2.11.3</span>
+<span class="c-ok">*</span> node        <span class="c-ok">24.22.3</span>     <span class="c-dim">(can add 26, 22)</span>
+  bun         -           <span class="c-dim">(can add 1)</span>
+  deno        -           <span class="c-dim">(can add 2)</span>
+  python      -           <span class="c-dim">(can add 3.15, 3.14, 3.13)</span>
+  go          -           <span class="c-dim">(can add 1.27, 1.26)</span>
+  java        -           <span class="c-dim">(can add 25, 21, 17)</span>
+<span class="c-ok">*</span> mariadb     <span class="c-ok">11.8.10</span>     <span class="c-dim">(can add 12.3)</span>
+  postgresql  -           <span class="c-dim">(can add 19, 18)</span>
+<span class="c-ok">*</span> mailpit     <span class="c-ok">1.34.0</span>
+  caddy       -           <span class="c-dim">(can add 2)</span></pre>
+        </div>
+        <div class="code">
+          <div class="bar2"><span class="f">own ext</span><span>the PHP in use's extensions</span></div>
+<pre><span class="c-p">PS&gt;</span> own ext
+<span class="c-dim">off</span> bz2
+<span class="c-dim">off</span> com_dotnet
+<span class="c-ok">on </span> curl
+<span class="c-dim">off</span> dba
+<span class="c-ok">on </span> exif
+<span class="c-dim">...</span></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="s" id="stacks">
+  <div class="wrap">
+    <div class="head rv">
+      <div class="label"><b>05</b>Stacks</div>
+      <div><h2>A whole stack in one go, <span class="accent">and the same one for your team.</span></h2>
+      <p class="intro">A ready-made stack installs whatever's missing and starts its services. Then <strong>Save my stack</strong> writes <code>own-stack.json</code>: commit it, and a teammate runs <code>own stack load</code> to get the same versions.</p></div>
+    </div>
+    <div class="stacks rv" id="stacklist"></div>
+    <div class="split">
+      <div class="code rv">
+        <div class="bar2"><span class="f">own-stack.json</span><span>written by own stack save</span><button type="button" data-copy-pre>Copy</button></div>
+<pre>{
+  <span class="c-key">"kind"</span>: <span class="c-str">"own-devkit-stack"</span>,
+  <span class="c-key">"version"</span>: <span class="c-num">1</span>,
+  <span class="c-key">"tools"</span>: {
+    <span class="c-key">"composer"</span>: <span class="c-str">"2.11.3"</span>,
+    <span class="c-key">"mailpit"</span>: <span class="c-str">"1.34.0"</span>,
+    <span class="c-key">"mariadb"</span>: <span class="c-str">"11.8.10"</span>,
+    <span class="c-key">"node"</span>: <span class="c-str">"24.22.3"</span>,
+    <span class="c-key">"php"</span>: <span class="c-str">"8.3.37"</span>
+  }
+}</pre>
+      </div>
+      <div class="code rv">
+        <div class="bar2"><span class="f">PowerShell</span><span>on a teammate's PC</span></div>
+<pre><span class="c-p">PS&gt;</span> own stack save
+<span class="c-dim">Saved own-stack.json: a teammate loads it with own stack load own-stack.json</span>
+
+<span class="c-com"># ...git push, git pull, then on the other PC:</span>
+<span class="c-p">PS&gt;</span> own stack load own-stack.json
+<span class="c-com"># installs the same versions, switches to them,</span>
+<span class="c-com"># and starts the services that ran</span></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="s tint" id="services">
+  <div class="wrap">
+    <div class="head rv">
+      <div class="label"><b>06</b>Services</div>
+      <div><h2>Databases and mail <span class="accent">that stay out of the way.</span></h2>
+      <p class="intro">Services run in the background with no window, listen only on 127.0.0.1 (so Windows Firewall never asks, and nothing is reachable from the network), and each keeps its own data folder per version line. Already running MySQL, XAMPP or Herd? OWN DevKit sees the port is taken and says so, instead of fighting over it.</p></div>
+    </div>
+    <div class="shots">
+      <figure class="shot rv" style="margin:0">
+        <div class="frame"><div class="top"><i></i><i></i><i></i><span>OWN DevKit · MariaDB, opened</span></div>
+          <img class="img-dark" src="img/app-services-dark.webp" width="2360" height="1640" alt="MariaDB 11.8.10 opened under its row: running, how to connect (host 127.0.0.1, port 3317, user root, no password), Restart, Start with OWN DevKit, and its versions; Mailpit running on port 1035 below.">
+          <img class="img-light" src="img/app-services-light.webp" width="2360" height="1640" alt="MariaDB opened under its row, in light mode.">
+        </div>
+        <figcaption><b>Real</b>This PC already runs MySQL on 3306 and another Mailpit, so the demo's moved to 3317 and 1035.</figcaption>
+      </figure>
+      <div class="code rv">
+        <div class="bar2"><span class="f">PowerShell</span><span>real output, on a PC that runs MySQL</span></div>
+<pre><span class="c-p">PS&gt;</span> own start mariadb
+<span class="t-w">own: something else on this PC already uses port 3306 (another MariaDB, or a program such as MySQL, XAMPP or Herd): stop it, or give MariaDB another port</span>
+<span class="c-p">PS&gt;</span> own port mariadb 3317
+<span class="c-dim">MariaDB will use port 3317 from its next start</span>
+<span class="c-p">PS&gt;</span> own start mariadb
+<span class="c-ok">MariaDB: running.</span> Host 127.0.0.1, port 3317, user root, no password
+<span class="c-p">PS&gt;</span> own status
+mariadb     <span class="c-ok">running</span>  port 3317  Host 127.0.0.1, port 3317, user root, no password
+mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035, no login; the inbox at http://127.0.0.1:8035</pre>
+      </div>
+    </div>
+    <div class="svc rv">
+      <div><b>MariaDB</b><code>127.0.0.1:3306</code><span>User root, no password. Its own data folder per version line.</span></div>
+      <div><b>PostgreSQL</b><code>127.0.0.1:5432</code><span>User postgres, no password. Its own data folder per major version.</span></div>
+      <div><b>Mailpit</b><code>:1025 · :8025</code><span>PHP's <code>mail()</code> lands in its inbox, so nothing reaches real people.</span></div>
+      <div><b>Caddy</b><code>NAME.localhost</code><span>Each project folder is a site, from its <code>public</code> folder if it has one, with PHP. No hosts file to edit.</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="s" id="files">
+  <div class="wrap">
+    <div class="head rv">
+      <div class="label"><b>07</b>Under the hood</div>
+      <div><h2>One folder. <span class="accent">Nothing hidden.</span></h2>
+      <p class="intro">Everything OWN DevKit installs lives in one folder you can look through: your AppData when installed, or the program's own folder when portable. Removing a version deletes its folder; removing OWN DevKit is deleting that folder.</p></div>
+    </div>
+    <div class="split">
+      <div class="code tree rv">
+        <div class="bar2"><span class="f">%LOCALAPPDATA%\OWN DevKit\</span><span>or the portable folder</span></div>
+<pre class="nowrap"><span class="c-key">tools</span>\NAME\VERSION\   <span class="c-com"># each version, as unpacked from its official build</span>
+<span class="c-key">current</span>\NAME         <span class="c-com"># a link to the version in use (what PATH points at)</span>
+<span class="c-key">data</span>\               <span class="c-com"># databases and Mailpit's mail</span>
+<span class="c-key">www</span>\                <span class="c-com"># your projects (or a folder you choose)</span>
+<span class="c-key">logs</span>\               <span class="c-com"># each service's output</span>
+<span class="c-key">bin</span>\own.exe         <span class="c-com"># the command line</span></pre>
+      </div>
+      <div class="safe rv" style="grid-template-columns:minmax(0,1fr)">
+        <div><div class="ic"><svg class="i"><use href="#i-lock"/></svg></div><h3>Checked before it runs</h3><p>Downloads come only from each tool's makers and must match a SHA-256 pinned in the release. A mismatch is deleted, never unpacked.</p></div>
+        <div><div class="ic"><svg class="i"><use href="#i-eye"/></svg></div><h3>Nothing sent home</h3><p>No accounts, no telemetry, no update pings. Nothing runs as administrator.</p></div>
+        <div><div class="ic"><svg class="i"><use href="#i-net"/></svg></div><h3>Local means local</h3><p>Services listen only on 127.0.0.1. The window is a page served on 127.0.0.1 behind a random token, so other programs and web pages can't drive it.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="s tint" id="faq">
+  <div class="wrap">
+    <div class="head rv">
+      <div class="label"><b>08</b>FAQ</div>
+      <div><h2>Questions developers ask.</h2></div>
+    </div>
+    <div class="faq rv">
+      <details><summary>How is it different from Laragon or XAMPP?</summary><div><p>It installs only what you pick, each tool straight from its makers' official Windows build, and keeps several versions of each side by side, switched by a folder link rather than by editing PATH. Projects can pin their own versions in <code>own.toml</code>. There's no bundled web server you have to run: use each framework's own dev server, or turn Caddy on for <code>NAME.localhost</code> sites.</p></div></details>
+      <details><summary>Will it touch my existing PHP, Node.js or MySQL?</summary><div><p>No. It installs into its own folder, puts a tool on PATH only when you switch that on (and puts PATH back exactly when you switch it off), and checks a service's port before starting it, so a MySQL, XAMPP or Herd already on 3306 or 80 is left alone. Give OWN DevKit's copy another port instead.</p></div></details>
+      <details><summary>Does it need admin rights, WSL or Docker?</summary><div><p>None of them. It's two Windows programs (<code>OWN DevKit.exe</code> and <code>own.exe</code>) in your user's AppData, or in any folder when portable. The window needs WebView2, which Windows 11 has and Windows 10 gets with Microsoft Edge; without it, the window opens in your browser.</p></div></details>
+      <details><summary>Can I use my own PHP build, or a nightly Node.js?</summary><div><p>Yes: <strong>add your own build</strong> under a tool's row, or <code>own add-local php 8.4.14-mine D:\Builds\php</code>. It's checked to really be that tool, becomes a version of its own, and switches like any other.</p></div></details>
+      <details><summary>How do I make it portable?</summary><div><p>Use the portable zip, which has an empty <code>portable.txt</code> next to the program. Everything then lives in that folder: copy it to a USB stick and carry your stack around.</p></div></details>
+      <details><summary>How do I uninstall it?</summary><div><p>Stop its services, turn its tools off PATH, and delete its folder (<code>%LOCALAPPDATA%\OWN DevKit</code>, or the portable folder). Nothing else is left behind.</p></div></details>
+      <details><summary>Is it really free? What's Project OWN?</summary><div><p>Yes: AGPL-3.0, no paid tier, no account. Each tool it installs keeps its own licence. OWN DevKit comes from <a href="https://zaimzamzuri.github.io/project-own/">Project OWN (Open Web Node)</a>, a free control panel for your own Linux server: develop with OWN DevKit on your PC, then host with Project OWN.</p></div></details>
+      <details><summary>Mac or Linux?</summary><div><p>Windows only, for now. On a Linux server, Project OWN installs and runs the same kinds of runtimes for your sites and apps.</p></div></details>
+    </div>
+  </div>
+</section>
+
+<section class="s" id="releases">
+  <div class="wrap">
+    <div class="head rv">
+      <div class="label"><b>09</b>Releases</div>
+      <div><h2>Shipping in the open.</h2>
+      <p class="intro">Every release is built by GitHub Actions on Windows, with a SHA-256 list, and written up in the <a href="https://github.com/zaimzamzuri/own-devkit/blob/main/CHANGELOG.md">changelog</a>.</p></div>
+    </div>
+    <ol class="river rv" reversed>
+      <li class="latest"><span class="v">v0.2.4</span><span class="d">Dec 1</span><p>A redesigned window: a sidebar, one quiet row per tool, details on demand. Mailpit's inbox moves with its port.</p></li>
+      <li><span class="v">v0.2.3</span><span class="d">Dec 1</span><p>A smaller, thinner <code>&lt;/&gt;</code> in the icon.</p></li>
+      <li><span class="v">v0.2.2</span><span class="d">Dec 1</span><p>Project OWN's new mark, with OWN DevKit's own <code>&lt;/&gt;</code>.</p></li>
+      <li><span class="v">v0.2.1</span><span class="d">Nov 30</span><p>Its own icon, and sharp at any display scaling.</p></li>
+      <li><span class="v">v0.2.0</span><span class="d">Nov 30</span><p>Ready-made stacks, stack files, your own builds, PHP extension switches.</p></li>
+      <li><span class="v">v0.1.0</span><span class="d">Nov 30</span><p>The first release: twelve tools, versions side by side, portable or installed.</p></li>
+    </ol>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="fam"><img src="icon.svg" alt=""><span>OWN DevKit is part of <a href="https://zaimzamzuri.github.io/project-own/">Project OWN (Open Web Node)</a>.</span></div>
+    <div><a href="https://github.com/zaimzamzuri/own-devkit">GitHub</a> · <a href="https://github.com/zaimzamzuri/own-devkit/blob/main/LICENSE">AGPL-3.0</a> · <a href="https://github.com/zaimzamzuri/own-devkit/blob/main/THIRD_PARTY_NOTICES.md">Notices</a></div>
+  </div>
+</footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  document.getElementById('theme').addEventListener('click', function () {
+    var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('devkit-theme', next); } catch (e) {}
+  });
+  var bar = document.getElementById('bar');
+  addEventListener('scroll', function () { bar.classList.toggle('scrolled', scrollY > 8); }, { passive: true });
+
+  var toast = document.getElementById('toast'), tt;
+  function say(t) { toast.textContent = t; toast.classList.add('on'); clearTimeout(tt); tt = setTimeout(function () { toast.classList.remove('on'); }, 1500); }
+  function copy(text) { (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { say('Copied'); }, function () { say('Select and copy it'); }); }
+  document.querySelectorAll('[data-copy]').forEach(function (b) { b.addEventListener('click', function () { copy(b.getAttribute('data-copy')); }); });
+  document.querySelectorAll('[data-copy-pre]').forEach(function (b) { b.addEventListener('click', function () { copy(b.closest('.code').querySelector('pre').textContent.replace(/^PS> /gm, '')); }); });
+
+  // Tools, from OWN DevKit's catalogue (0.2.4).
+  var tools = [
+    ['PHP', 'Language', ['8.6', '8.5', '8.4', '8.3', '8.2', '8.1'], 'For Laravel, WordPress and any PHP app, with php.ini set up for development.', 'windows.php.net'],
+    ['Node.js', 'Language', ['26', '24', '22'], 'JavaScript on the server, with npm and npx: the long-term-support lines and the current one.', 'nodejs.org'],
+    ['Python', 'Language', ['3.15', '3.14', '3.13'], 'With pip working out of the box. For Django, Flask and FastAPI.', 'python.org (NuGet package)'],
+    ['Go', 'Language', ['1.27', '1.26'], 'The Go toolchain.', 'go.dev'],
+    ['Java', 'Language', ['25', '21', '17'], 'Eclipse Temurin JDK, the long-term-support lines.', 'adoptium.net'],
+    ['Bun', 'Runtime', ['1'], 'A fast JavaScript and TypeScript runtime, package manager and test runner.', 'github.com/oven-sh/bun'],
+    ['Deno', 'Runtime', ['2'], 'A secure-by-default runtime for JavaScript and TypeScript.', 'github.com/denoland/deno'],
+    ['Composer', 'Tool', ['2'], 'PHP\'s package manager: composer works anywhere PHP is on PATH.', 'getcomposer.org'],
+    ['MariaDB', 'Database', ['12.3', '11.8'], 'The MySQL-compatible database: the two newest long-term-support lines.', 'mariadb.org'],
+    ['PostgreSQL', 'Database', ['19', '18'], 'The advanced open-source database: the two newest major versions.', 'EnterpriseDB (postgresql.org\'s Windows builds)'],
+    ['Mailpit', 'Server', ['1'], 'Catches every email your apps send, in an inbox in your browser.', 'github.com/axllent/mailpit'],
+    ['Caddy', 'Server', ['2'], 'Optional: each project folder at http://NAME.localhost, with PHP.', 'github.com/caddyserver/caddy']
+  ];
+  var grid = document.getElementById('toolgrid');
+  tools.forEach(function (t, i) {
+    var el = document.createElement('div'); el.className = 'tool rv';
+    var top = document.createElement('div'); top.className = 'top';
+    var h = document.createElement('h3'); h.textContent = t[0]; var k = document.createElement('span'); k.className = 'kind'; k.textContent = t[1];
+    top.appendChild(h); top.appendChild(k); el.appendChild(top);
+    var v = document.createElement('div'); v.className = 'vers';
+    t[2].forEach(function (x, j) { var s = document.createElement('span'); s.textContent = x; if (j === 0 && t[2].length > 1) s.className = 'new'; v.appendChild(s); });
+    el.appendChild(v);
+    var p = document.createElement('p'); p.textContent = t[3]; el.appendChild(p);
+    var src = document.createElement('div'); src.className = 'src'; src.textContent = 'from ' + t[4]; el.appendChild(src);
+    grid.appendChild(el);
+  });
+
+  // Ready-made stacks, as OWN DevKit has them.
+  var stacks = [
+    ['Laravel', 'PHP 8.4, Composer, Node.js 24 for Vite, MariaDB 11.8 and Mailpit. Then composer create-project laravel/laravel.', 'laravel'],
+    ['WordPress', 'PHP 8.4, MariaDB 11.8, Caddy so each folder is a site at NAME.localhost, and Mailpit.', 'wordpress'],
+    ['Node.js + PostgreSQL', 'Node.js 24 with npm, PostgreSQL and Mailpit. For Express, Next.js, NestJS and the like.', 'node-postgres'],
+    ['Python + PostgreSQL', 'Python with pip, PostgreSQL and Mailpit. For Django, Flask and FastAPI.', 'python-postgres'],
+    ['Go + PostgreSQL', 'The Go toolchain and PostgreSQL.', 'go']
+  ];
+  var sl = document.getElementById('stacklist');
+  stacks.forEach(function (s) {
+    var el = document.createElement('div'); el.className = 'stack';
+    var h = document.createElement('h3'); h.textContent = s[0];
+    var p = document.createElement('p'); p.textContent = s[1];
+    var c = document.createElement('code'); c.className = 'run'; c.innerHTML = '<span class="c-p">PS&gt;</span>'; c.appendChild(document.createTextNode('own preset ' + s[2]));
+    el.appendChild(h); el.appendChild(p); el.appendChild(c); sl.appendChild(el);
+  });
+
+  // The version switch, in the diagram.
+  var out = { '8.3': ['8.3.37', 'PHP 8.3.37 (cli) (built: Nov 18 2026 01:04:48) (NTS Visual C++ 2019 x64)'], '8.4': ['8.4.28', 'PHP 8.4.28 (cli) (built: Nov 18 2026 00:57:45) (NTS Visual C++ 2022 x64)'] };
+  document.querySelectorAll('.switcher button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('.switcher button').forEach(function (x) { x.setAttribute('aria-pressed', x === b); });
+      var o = out[b.getAttribute('data-v')];
+      document.getElementById('vcur').textContent = o[0]; document.getElementById('vout').textContent = o[1];
+    });
+  });
+
+  // Reveal on scroll.
+  var io = 'IntersectionObserver' in window ? new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }); }, { rootMargin: '0px 0px -40px 0px' }) : null;
+  document.querySelectorAll('.rv').forEach(function (el) { io ? io.observe(el) : el.classList.add('in'); });
+
+  // The terminal: a real session, replayed (every line is what own printed).
+  var script = [
+    ['c', 'own add php 8.4'],
+    ['o', 'Installing PHP 8.4.28 from windows.php.net'],
+    ['bar', '33.7'],
+    ['ok', 'PHP 8.4.28 is installed. In use: 8.4.28'],
+    ['c', 'own add php 8.3'],
+    ['o', 'Installing PHP 8.3.37 from windows.php.net'],
+    ['bar', '32.6'],
+    ['ok', 'PHP 8.3.37 is installed. In use: 8.4.28'],
+    ['c', 'own use php 8.3'],
+    ['ok', 'Now using PHP 8.3.37'],
+    ['c', 'own start mariadb'],
+    ['w', 'own: something else on this PC already uses port 3306 (another MariaDB, or a program such as MySQL, XAMPP or Herd): stop it, or give MariaDB another port'],
+    ['c', 'own port mariadb 3317'],
+    ['d', 'MariaDB will use port 3317 from its next start'],
+    ['c', 'own start mariadb'],
+    ['ok', 'MariaDB: running. Host 127.0.0.1, port 3317, user root, no password']
+  ];
+  var pre = document.getElementById('term'), timer = null, run = 0;
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function line(cls, text) { var s = document.createElement('span'); if (cls) s.className = cls; s.textContent = text; pre.appendChild(s); pre.appendChild(document.createTextNode('\n')); pre.scrollTop = pre.scrollHeight; return s; }
+  function prompt() { var s = document.createElement('span'); s.className = 't-p'; s.textContent = 'PS> '; pre.appendChild(s); }
+  function barText(pct, total) { var n = Math.round(pct * 30 / 100); return '  [' + '#'.repeat(n) + '.'.repeat(30 - n) + '] ' + String(pct).padStart(3) + '%  ' + (total * pct / 100).toFixed(1) + ' of ' + total + ' MB'; }
+  function finish() { pre.textContent = ''; script.forEach(function (st) { if (st[0] === 'c') { prompt(); line('t-c', st[1]); } else if (st[0] === 'bar') line('t-d', barText(100, +st[1])); else line({ ok: 't-ok', w: 't-w', d: 't-d', o: '' }[st[0]], st[1]); }); prompt(); var c = document.createElement('span'); c.className = 'caret'; pre.appendChild(c); }
+  function play() {
+    var me = ++run; pre.textContent = ''; var i = 0;
+    if (reduce) { finish(); return; }
+    function wait(ms, fn) { timer = setTimeout(function () { if (me === run) fn(); }, ms); }
+    function next() {
+      if (i >= script.length) { prompt(); var c = document.createElement('span'); c.className = 'caret'; pre.appendChild(c); return; }
+      var st = script[i++];
+      if (st[0] === 'c') {
+        prompt(); var s = document.createElement('span'); s.className = 't-c'; pre.appendChild(s); var k = 0;
+        (function type() { if (me !== run) return; s.textContent = st[1].slice(0, ++k); if (k < st[1].length) wait(26 + Math.random() * 40, type); else { pre.appendChild(document.createTextNode('\n')); wait(260, next); } })();
+      } else if (st[0] === 'bar') {
+        var b = line('t-d', barText(0, +st[1])), p = 0;
+        (function grow() { if (me !== run) return; p = Math.min(100, p + 7 + Math.round(Math.random() * 9)); b.textContent = barText(p, +st[1]); if (p < 100) wait(70, grow); else wait(180, next); })();
+      } else { line({ ok: 't-ok', w: 't-w', d: 't-d', o: '' }[st[0]], st[1]); wait(st[0] === 'w' ? 900 : 380, next); }
+    }
+    next();
+  }
+  document.getElementById('replay').addEventListener('click', function () { clearTimeout(timer); play(); });
+  var started = false;
+  var tio = 'IntersectionObserver' in window ? new IntersectionObserver(function (es) { if (es[0].isIntersecting && !started) { started = true; play(); } }) : null;
+  if (tio) tio.observe(pre); else play();
+})();
+</script>
+</body>
+</html>

@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.4 (2026-12-01)
+
+- **A redesigned window.** A sidebar (Installed, Add tools, Stacks, Projects, Settings) and one page at a time. **Installed** is one quiet row per tool with only what you touch every day: the version in use, its PATH switch and, for a service, whether it's running with a Start or Stop button. Everything else opens under the row: how to connect, the port, Restart, starting with OWN DevKit, other versions, your own build, and PHP's extensions (the ones that are on, or all of them, with a search). **Add tools** has every tool on one page, filtered by kind. The window no longer refreshes while you're typing or picking from a menu.
+- **Mailpit's inbox moves with its port.** It always listened on 8025, so with another Mailpit on the PC, giving Mailpit another port wasn't enough: it started, said it was running, then quit. The inbox is now 7000 above the mail port (8025 for 1025, 8035 for 1035), both are checked before starting, and the Open link uses the real one.
+- Service cards showed "null" under their details; they don't.
+- **A website**, at [zaimzamzuri.github.io/own-devkit](https://zaimzamzuri.github.io/own-devkit/), and a new README.
+
 ## v0.2.3 (2026-12-01)
 
 - The `</>` in the icon is smaller and thinner, so the mark around it leads.

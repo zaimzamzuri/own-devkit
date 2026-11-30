@@ -379,6 +379,17 @@ func (s *Server) open(r *http.Request) (any, error) {
 			return nil, errors.New("only local pages")
 		}
 		target = a.Name
+	case "homepage":
+		// A tool's makers' site: the address comes from the catalogue, never
+		// from the page.
+		t, err := catalog.Get(a.Name)
+		if err != nil {
+			return nil, err
+		}
+		if !strings.HasPrefix(t.Homepage, "https://") {
+			return nil, errors.New("no site for " + t.Title)
+		}
+		target = t.Homepage
 	default:
 		return nil, errors.New("open what?")
 	}

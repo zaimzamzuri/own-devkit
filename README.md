@@ -1,41 +1,140 @@
+<div align="center">
+
+<img src="docs/icon.svg" width="84" height="84" alt="">
+
 # OWN DevKit
 
-**Your web dev stack on Windows. Pick only what you need, portable or installed.**
+**Every runtime. Every version. One command.**
 
-OWN DevKit is a free, open-source alternative to Laragon and XAMPP, from [Project OWN (Open Web Node)](https://github.com/zaimzamzuri/project-own). Install PHP, Node.js, Python, Go, Java, Bun, Deno, MariaDB, PostgreSQL, Composer, Mailpit or Caddy: several versions side by side, switched in a click, each put on PATH only if you want. Nothing you didn't ask for.
+PHP, Node.js, Python, Go, Java, MariaDB, PostgreSQL and more on Windows:<br>
+official builds, side by side, switched with `own use php 8.3`. No admin rights.
 
-- **Only what you pick.** No bundled web server you'll never use: install PHP alone, or Node alone, or a whole stack.
-- **Official builds, checked.** Every tool comes from its makers' own site (windows.php.net, nodejs.org, python.org's NuGet package, go.dev, adoptium.net, mariadb.org, postgresql.org via EDB, getcomposer.org, GitHub releases) and is checked against a SHA-256 pinned in the release before anything is unpacked.
-- **Several versions side by side.** PHP 8.1 to 8.6, Node.js 22 to 26, Python 3.13 to 3.15 and the rest. Switching re-points a folder link, so PATH never has to change.
-- **Per-project versions.** An `own.toml` in a project folder (`php = "8.3"`, `node = "22"`) puts those versions first in that project's terminal, like mise or asdf.
-- **On PATH, or not.** Each tool has its own switch. Off by default, and turning it off puts your PATH back exactly as it was.
-- **Portable or installed.** Installed: in your own AppData, for your Windows user only, with **no admin rights** ever. Portable: put the program in a folder with an empty `portable.txt` next to it, and everything lives in that folder (copy it to a USB stick).
-- **Services that stay out of the way.** MariaDB, PostgreSQL, Mailpit and Caddy run in the background with no window, listening only on 127.0.0.1, so they're never reachable from the network and Windows Firewall never asks. Each has its own port you can change (handy when MySQL, XAMPP or Herd already has 3306 or 80).
-- **Projects at NAME.localhost.** With Caddy, each folder in your projects folder is a site at `http://NAME.localhost` (from its `public` folder if it has one, as Laravel does), with PHP. Browsers send `.localhost` to your own PC, so there's no hosts file to edit.
-- **Email that never leaves your PC.** PHP's `mail()` goes to Mailpit, whose inbox shows every email your apps send.
-- **Ready-made stacks.** Laravel, WordPress, Node.js and PostgreSQL, Python and PostgreSQL, Go and PostgreSQL: one click installs what's missing and starts the services.
-- **Your stack, shared.** **Save my stack** writes `own-stack.json` (each tool's version, and which services run); a teammate loads it and gets the same.
-- **Your own builds.** Add a PHP with extra extensions, or a nightly Node.js, from a folder or a zip: it becomes a version of its own, to switch to like any other.
-- **PHP's extensions, switched per version**, from the PHP card or `own ext`.
-- **A window and a command line.** `OWN DevKit.exe` for clicking, `own` for typing; they share the same stack.
+[![CI](https://github.com/zaimzamzuri/own-devkit/actions/workflows/ci.yml/badge.svg)](https://github.com/zaimzamzuri/own-devkit/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/zaimzamzuri/own-devkit?label=release&color=e4572e)](https://github.com/zaimzamzuri/own-devkit/releases/latest)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-1f2328)](LICENSE)
+![Windows 10 · 11, x64](https://img.shields.io/badge/runs%20on-Windows%2010%20%C2%B7%2011%2C%20x64-1f2328)
+![No admin rights](https://img.shields.io/badge/admin%20rights-none-1f2328)
+
+[**Website**](https://zaimzamzuri.github.io/own-devkit/) · [**Download**](https://github.com/zaimzamzuri/own-devkit/releases/latest) · [Changelog](CHANGELOG.md) · [Project OWN](https://github.com/zaimzamzuri/project-own)
+
+</div>
+
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/app-dark.webp">
+  <source media="(prefers-color-scheme: light)" srcset="docs/img/app-light.webp">
+  <img src="docs/img/app-dark.webp" alt="The OWN DevKit window, Installed page: PHP 8.3.37 (also 8.4.28), Node.js 24.22.3, MariaDB 11.8.10 running on port 3317, Mailpit running on port 1035 and Composer, each with its version in use and a PATH switch.">
+</picture>
 
 ## Install
 
-Download the latest release from the [Releases page](https://github.com/zaimzamzuri/own-devkit/releases): `OWN-DevKit-VERSION-windows-x64.zip` holds `OWN DevKit.exe` and `own.exe`. Unzip it anywhere and open **OWN DevKit**.
-
-Or, in PowerShell:
+In PowerShell:
 
 ```powershell
 irm https://github.com/zaimzamzuri/own-devkit/releases/latest/download/install.ps1 | iex
 ```
 
-It downloads the release, checks it against the release's SHA-256 list, puts it in `%LOCALAPPDATA%\Programs\OWN DevKit`, adds a Start menu entry and opens it. No admin rights.
+It downloads the latest release, checks it against the release's SHA-256 list, puts it in `%LOCALAPPDATA%\Programs\OWN DevKit`, adds a Start menu entry and opens it. **No admin rights.**
 
-**Portable:** use `OWN-DevKit-VERSION-portable.zip`, which has `portable.txt` in it. Unzip it to a USB stick or any folder; everything stays in that folder.
+Or grab a zip from [Releases](https://github.com/zaimzamzuri/own-devkit/releases/latest): `windows-x64` to unzip anywhere, or `portable` (with a `portable.txt` beside the program, so everything stays in that folder: put it on a USB stick).
 
-Needs Windows 10 or 11 (64-bit), with WebView2, which Windows 11 has and Windows 10 gets with Microsoft Edge. Without it, the window opens in your browser instead.
+Needs Windows 10 or 11, 64-bit. The window uses WebView2 (built into Windows 11, and into Windows 10 with Microsoft Edge); without it, the window opens in your browser.
 
-## The command line
+## A minute with it
+
+Real output, from a portable copy on a PC that already runs MySQL:
+
+```text
+PS> own add php 8.4
+Installing PHP 8.4.28 from windows.php.net
+  [##############################] 100%  33.7 of 33.7 MB
+PHP 8.4.28 is installed. In use: 8.4.28
+
+PS> own add php 8.3
+Installing PHP 8.3.37 from windows.php.net
+  [##############################] 100%  32.6 of 32.6 MB
+PHP 8.3.37 is installed. In use: 8.4.28
+
+PS> own use php 8.3
+Now using PHP 8.3.37
+
+PS> own start mariadb
+own: something else on this PC already uses port 3306 (another MariaDB, or a program such as MySQL, XAMPP or Herd): stop it, or give MariaDB another port
+
+PS> own port mariadb 3317
+MariaDB will use port 3317 from its next start
+
+PS> own start mariadb
+MariaDB: running. Host 127.0.0.1, port 3317, user root, no password
+```
+
+And per project, like mise or asdf: an `own.toml` puts that project's versions first in its terminal (`own shell`, or the window's **Terminal** button).
+
+```toml
+# the versions this project uses
+php = "8.4"
+node = "24"
+```
+
+## Why developers use it
+
+| | |
+|---|---|
+| **Only what you pick** | Install PHP alone, Node alone, or a whole stack. No bundled web server you'll never use. |
+| **Official builds, checked** | Every tool comes from its makers' own downloads and must match a SHA-256 pinned in the release before anything is unpacked. |
+| **Versions side by side** | Each version lives in its own folder. "In use" is a folder link; switching re-points it, so PATH never changes. |
+| **Per-project versions** | `own.toml` in a project folder (`php = "8.3"`, `node = "22"`), and that project's terminal uses them. |
+| **PATH, only if you want** | Each tool has its own switch, off by default. Off puts your PATH back exactly as it was. |
+| **Portable or installed** | Installed: your own AppData, no admin, ever. Portable: one folder, on a USB stick if you like. |
+| **Services that stay quiet** | MariaDB, PostgreSQL, Mailpit and Caddy run with no window, on 127.0.0.1 only. A port another program holds is spotted and explained. |
+| **Projects at `NAME.localhost`** | With Caddy, each folder in your projects folder is a site (from its `public` folder if it has one), with PHP. No hosts file to edit. |
+| **Mail that never leaves** | PHP's `mail()` goes to Mailpit's inbox in your browser. |
+| **Stacks for the team** | Ready-made stacks (Laravel, WordPress, Node.js + PostgreSQL, Python + PostgreSQL, Go + PostgreSQL), and `own-stack.json` to share yours. |
+| **Your own builds** | Add a PHP with extra extensions, or a nightly Node.js, from a folder or a zip. |
+| **A window and a command line** | `OWN DevKit.exe` for clicking, `own` for typing. Same stack. |
+
+## What's in it
+
+| Tool | Versions | From |
+|---|---|---|
+| **PHP** | 8.6 · 8.5 · 8.4 · 8.3 · 8.2 · 8.1 (non-thread-safe x64) | windows.php.net |
+| **Node.js** | 26 · 24 · 22 | nodejs.org |
+| **Python** | 3.15 · 3.14 · 3.13 | python.org's NuGet package |
+| **Go** | 1.27 · 1.26 | go.dev |
+| **Java** (Temurin JDK) | 25 · 21 · 17 | adoptium.net |
+| **Bun** | 1 | github.com/oven-sh/bun |
+| **Deno** | 2 | github.com/denoland/deno |
+| **Composer** | 2 | getcomposer.org |
+| **MariaDB** | 12.3 · 11.8 | mariadb.org |
+| **PostgreSQL** | 19 · 18 | EnterpriseDB, postgresql.org's Windows builds |
+| **Mailpit** | 1 | github.com/axllent/mailpit |
+| **Caddy** | 2 | github.com/caddyserver/caddy |
+
+The list is made by `tools/catalog-gen` from each project's own release list; each OWN DevKit release pins what was current when it was made.
+
+<details>
+<summary><b>How each is set up for you</b></summary>
+
+<br>
+
+| Tool | Set up for you |
+|---|---|
+| PHP | `php.ini` from `php.ini-development`, with curl, fileinfo, gd, intl, mbstring, exif, mysqli, openssl, PDO (MySQL, PostgreSQL, SQLite), sqlite3, sodium and zip on; 512 MB memory, 64 MB uploads; Mozilla's CA list so HTTPS from PHP works; `mail()` to Mailpit |
+| Composer | `composer` works anywhere PHP is on PATH |
+| Node.js | npm and npx |
+| Python | pip (`pip` works, and `python -m pip`) |
+| MariaDB | its own data folder per version line; user root, no password, 127.0.0.1 only |
+| PostgreSQL | its own data folder per major version; user postgres, no password, 127.0.0.1 only |
+| Mailpit | SMTP on 127.0.0.1:1025, the inbox at http://127.0.0.1:8025 (given another port, the inbox moves with it: 1035 and 8035) |
+| Caddy | `http://NAME.localhost` for each project, with 4 PHP workers |
+
+</details>
+
+<details>
+<summary><b>The command line</b></summary>
+
+<br>
 
 The first time OWN DevKit opens (installed, not portable), it puts the `own` command on your PATH.
 
@@ -57,33 +156,39 @@ own add-local php 8.4.14-mine D:\Builds\php    your own build, from a folder or 
 own ext                     the PHP in use's extensions (own ext on ldap, own ext off xdebug)
 ```
 
-### own.toml
+`own.toml` applies in its folder and every folder under it. A version like `8.3` means the newest 8.3 you have installed.
 
-```toml
-# the versions this project uses
-php = "8.3"
-node = "22"
+</details>
+
+<details>
+<summary><b>Stacks: ready-made, and your own</b></summary>
+
+<br>
+
+**Ready-made:** Laravel (PHP 8.4, Composer, Node.js 24 for Vite, MariaDB 11.8, Mailpit), WordPress (PHP 8.4, MariaDB 11.8, Caddy, Mailpit), Node.js + PostgreSQL, Python + PostgreSQL, Go + PostgreSQL. One click, or `own preset NAME`, installs what's missing and starts the services.
+
+**Your own:** **Save my stack** (or `own stack save`) writes this, for a teammate to `own stack load`:
+
+```json
+{
+  "kind": "own-devkit-stack",
+  "version": 1,
+  "tools": {
+    "composer": "2.11.3",
+    "mailpit": "1.34.0",
+    "mariadb": "11.8.10",
+    "node": "24.22.3",
+    "php": "8.3.37"
+  }
+}
 ```
 
-`own shell` in that folder (or any folder under it), and the window's **Terminal** button on the project, put those versions first on PATH. A version like `8.3` means the newest 8.3 you have installed.
+</details>
 
-## What's in it, and how it's set up
+<details>
+<summary><b>Where everything lives</b></summary>
 
-| Tool | Versions | Set up for you |
-|---|---|---|
-| PHP | 8.1 to 8.6 (non-thread-safe x64) | `php.ini` from `php.ini-development`, with curl, fileinfo, gd, intl, mbstring, exif, mysqli, openssl, PDO (MySQL, PostgreSQL, SQLite), sqlite3, sodium and zip on; 512 MB memory, 64 MB uploads; Mozilla's CA list so HTTPS from PHP works; `mail()` to Mailpit |
-| Composer | 2 | `composer` works anywhere PHP is on PATH |
-| Node.js | the long-term-support lines and the current one | npm and npx |
-| Python | the three newest | pip (`pip` works, and `python -m pip`) |
-| Go, Java (Temurin JDK), Bun, Deno | newest stable | |
-| MariaDB | the two newest long-term-support lines | its own data folder per version line; user root, no password, 127.0.0.1 only |
-| PostgreSQL | the two newest | its own data folder per major version; user postgres, no password, 127.0.0.1 only |
-| Mailpit | newest | SMTP on 127.0.0.1:1025, the inbox at http://127.0.0.1:8025 (given another port, the inbox moves with it: 1035 and 8035) |
-| Caddy | newest | `http://NAME.localhost` for each project, with 4 PHP workers |
-
-The list is made by `tools/catalog-gen` from each project's own release list; each release of OWN DevKit pins what was current when it was made.
-
-## Where everything lives
+<br>
 
 ```text
 %LOCALAPPDATA%\OWN DevKit\     (or the program's folder, when portable)
@@ -97,14 +202,24 @@ The list is made by `tools/catalog-gen` from each project's own release list; ea
 
 Removing a version deletes its folder; a database's data stays in `data\`. To remove OWN DevKit, stop its services, turn its tools off PATH, and delete that folder.
 
-## Privacy and safety
+</details>
+
+<details>
+<summary><b>Privacy and safety</b></summary>
+
+<br>
 
 - Downloads come only from each tool's makers, checked against SHA-256s pinned in the release. A file that doesn't match is deleted, never unpacked.
 - Nothing is sent anywhere else: no accounts, no telemetry, no update pings.
 - Nothing runs as administrator. Services listen only on 127.0.0.1.
 - The window is a small web page served by the app on 127.0.0.1, guarded by a random token, so other programs and web pages can't drive it.
 
-## Building
+</details>
+
+<details>
+<summary><b>Building it yourself</b></summary>
+
+<br>
 
 Go 1.26. On any system:
 
@@ -117,6 +232,14 @@ GOOS=windows go build -ldflags "-H windowsgui" -o "OWN DevKit.exe" ./cmd/devkit
 GOOS=windows go build -o own.exe ./cmd/own
 go run ./tools/catalog-gen        # refresh the catalogue (pins each build)
 ```
+
+The website is in [`docs/`](docs/), published with GitHub Pages.
+
+</details>
+
+## From your PC to your server
+
+OWN DevKit is part of [Project OWN (Open Web Node)](https://github.com/zaimzamzuri/project-own), a free control panel for your own Linux server. Build on your PC with OWN DevKit, then host the same PHP, Node.js, Python, Ruby and Go apps with Project OWN.
 
 ## License
 
