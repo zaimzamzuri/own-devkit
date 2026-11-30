@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.0 (2026-11-30)
+
+- **Ready-made stacks**: Laravel, WordPress, Node.js and PostgreSQL, Python and PostgreSQL, Go and PostgreSQL. One click (or `own preset NAME`) installs what's missing and starts the services, which then start with OWN DevKit.
+- **Stack files**: **Save my stack** (`own stack save`) writes `own-stack.json` with each tool's version and the services that run; **Load a stack file** (`own stack load`) installs the same versions, switches to them and starts the same services, so a team works on one stack.
+- **Your own builds**: add a tool from a folder or a zip (`own add-local`): a PHP with extra extensions, a nightly Node.js. It's checked to be that tool, becomes a version of its own, and switches like any other.
+- **PHP's extensions**: every extension a PHP version has, switched on and off from the PHP card or `own ext` (Zend extensions such as OPcache and Xdebug too).
+- A preset tool with no version line (Mailpit, Caddy) is found when any version is installed.
+
 ## v0.1.0 (2026-11-30)
 
 The first release.

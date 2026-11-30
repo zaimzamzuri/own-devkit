@@ -13,6 +13,10 @@ OWN DevKit is a free, open-source alternative to Laragon and XAMPP, from [Projec
 - **Services that stay out of the way.** MariaDB, PostgreSQL, Mailpit and Caddy run in the background with no window, listening only on 127.0.0.1, so they're never reachable from the network and Windows Firewall never asks. Each has its own port you can change (handy when MySQL, XAMPP or Herd already has 3306 or 80).
 - **Projects at NAME.localhost.** With Caddy, each folder in your projects folder is a site at `http://NAME.localhost` (from its `public` folder if it has one, as Laravel does), with PHP. Browsers send `.localhost` to your own PC, so there's no hosts file to edit.
 - **Email that never leaves your PC.** PHP's `mail()` goes to Mailpit, whose inbox shows every email your apps send.
+- **Ready-made stacks.** Laravel, WordPress, Node.js and PostgreSQL, Python and PostgreSQL, Go and PostgreSQL: one click installs what's missing and starts the services.
+- **Your stack, shared.** **Save my stack** writes `own-stack.json` (each tool's version, and which services run); a teammate loads it and gets the same.
+- **Your own builds.** Add a PHP with extra extensions, or a nightly Node.js, from a folder or a zip: it becomes a version of its own, to switch to like any other.
+- **PHP's extensions, switched per version**, from the PHP card or `own ext`.
 - **A window and a command line.** `OWN DevKit.exe` for clicking, `own` for typing; they share the same stack.
 
 ## Install
@@ -46,6 +50,11 @@ own port mariadb 3307       give a service another port
 own status                  which services are running
 own shell                   a shell with this folder's own.toml versions first on PATH
 own env                     the PATH own shell would use, for scripts
+own preset laravel          a ready-made stack: installs what's missing, starts its services
+own stack save              your stack to own-stack.json, to share
+own stack load FILE         set up a stack someone saved
+own add-local php 8.4.14-mine D:\Builds\php    your own build, from a folder or a zip
+own ext                     the PHP in use's extensions (own ext on ldap, own ext off xdebug)
 ```
 
 ### own.toml
