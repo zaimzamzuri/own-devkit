@@ -110,6 +110,9 @@ Go 1.26. On any system:
 
 ```sh
 go test ./...
+# the icon, manifest and version details (optional: without them it builds, with Windows' plain icon)
+go run ./tools/icon-gen winres
+for c in devkit own; do go run github.com/tc-hib/go-winres@v0.3.3 make --in winres/winres.json --out cmd/$c/rsrc --arch amd64; done
 GOOS=windows go build -ldflags "-H windowsgui" -o "OWN DevKit.exe" ./cmd/devkit
 GOOS=windows go build -o own.exe ./cmd/own
 go run ./tools/catalog-gen        # refresh the catalogue (pins each build)

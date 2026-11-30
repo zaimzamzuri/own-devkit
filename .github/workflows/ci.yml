@@ -23,6 +23,10 @@ jobs:
       - name: Build
         shell: bash
         run: |
+          go run ./tools/icon-gen winres
+          for c in devkit own; do
+            go run github.com/tc-hib/go-winres@v0.3.3 make --in winres/winres.json --out cmd/$c/rsrc --arch amd64
+          done
           go build -ldflags "-H windowsgui" -o "dist/OWN DevKit.exe" ./cmd/devkit
           go build -o dist/own.exe ./cmd/own
       # Real installs from the makers' sites, checked against their pins,
