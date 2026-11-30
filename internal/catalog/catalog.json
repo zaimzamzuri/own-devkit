@@ -1,0 +1,422 @@
+{
+  "generated": "2026-11-30",
+  "tools": [
+    {
+      "name": "php",
+      "title": "PHP",
+      "kind": "language",
+      "description": "For WordPress, Laravel and any PHP app. Comes with php.ini set up for development and the usual extensions on (curl, mbstring, openssl, pdo_mysql, mysqli, pdo_pgsql, sqlite3, intl, gd, zip, fileinfo, sodium).",
+      "homepage": "https://windows.php.net",
+      "license": "PHP License",
+      "bin": [
+        ""
+      ],
+      "versions": [
+        {
+          "version": "8.6.0",
+          "line": "8.6",
+          "url": "https://windows.php.net/downloads/releases/php-8.6.0-nts-Win32-vs18-x64.zip",
+          "mirrors": [
+            "https://windows.php.net/downloads/releases/archives/php-8.6.0-nts-Win32-vs18-x64.zip"
+          ],
+          "sha256": "d4783fffe1f4ab072600daff1622a7a2df936957a787a338c59e3dbd4d846d98",
+          "format": "zip"
+        },
+        {
+          "version": "8.5.13",
+          "line": "8.5",
+          "url": "https://windows.php.net/downloads/releases/php-8.5.13-nts-Win32-vs17-x64.zip",
+          "mirrors": [
+            "https://windows.php.net/downloads/releases/archives/php-8.5.13-nts-Win32-vs17-x64.zip"
+          ],
+          "sha256": "4ae6c72bc0ca4f6b8f3e9b107874bae0135699f3aabe6c26a1f6103d040eea97",
+          "format": "zip"
+        },
+        {
+          "version": "8.4.28",
+          "line": "8.4",
+          "url": "https://windows.php.net/downloads/releases/php-8.4.28-nts-Win32-vs17-x64.zip",
+          "mirrors": [
+            "https://windows.php.net/downloads/releases/archives/php-8.4.28-nts-Win32-vs17-x64.zip"
+          ],
+          "sha256": "c1f9280588b7b6ad7b518969022f0b0175f106fab9d0639ad0e4ce7cd47ac1ed",
+          "format": "zip"
+        },
+        {
+          "version": "8.3.37",
+          "line": "8.3",
+          "url": "https://windows.php.net/downloads/releases/php-8.3.37-nts-Win32-vs16-x64.zip",
+          "mirrors": [
+            "https://windows.php.net/downloads/releases/archives/php-8.3.37-nts-Win32-vs16-x64.zip"
+          ],
+          "sha256": "38808a798485e1c0938dfcce7e942131415fc6c7834f83a5a85a4c4edb5539d6",
+          "format": "zip"
+        },
+        {
+          "version": "8.2.36",
+          "line": "8.2",
+          "url": "https://windows.php.net/downloads/releases/php-8.2.36-nts-Win32-vs16-x64.zip",
+          "mirrors": [
+            "https://windows.php.net/downloads/releases/archives/php-8.2.36-nts-Win32-vs16-x64.zip"
+          ],
+          "sha256": "0b541b7e9db3c55b9324f3f1f30f084a340657d1b57ca4f7a3acaca6b2e8a799",
+          "format": "zip"
+        },
+        {
+          "version": "8.1.34",
+          "line": "8.1",
+          "url": "https://windows.php.net/downloads/releases/php-8.1.34-nts-Win32-vs16-x64.zip",
+          "mirrors": [
+            "https://windows.php.net/downloads/releases/archives/php-8.1.34-nts-Win32-vs16-x64.zip"
+          ],
+          "sha256": "9cfe246cb144076c16f5913a3ef88a474c3dd7e60f0f0c8bb95faf68674016cc",
+          "format": "zip"
+        }
+      ]
+    },
+    {
+      "name": "composer",
+      "title": "Composer",
+      "kind": "tool",
+      "description": "PHP's package manager.",
+      "homepage": "https://getcomposer.org",
+      "license": "MIT",
+      "bin": [
+        ""
+      ],
+      "needs": [
+        "php"
+      ],
+      "versions": [
+        {
+          "version": "2.11.3",
+          "line": "2",
+          "url": "https://getcomposer.org/download/2.11.3/composer.phar",
+          "sha256": "04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec",
+          "format": "file",
+          "file": "composer.phar"
+        }
+      ]
+    },
+    {
+      "name": "node",
+      "title": "Node.js",
+      "kind": "language",
+      "description": "JavaScript on the server, with npm and npx. The long-term-support lines and the current one.",
+      "homepage": "https://nodejs.org",
+      "license": "MIT",
+      "bin": [
+        ""
+      ],
+      "versions": [
+        {
+          "version": "26.13.1",
+          "line": "26",
+          "url": "https://nodejs.org/dist/v26.13.1/node-v26.13.1-win-x64.zip",
+          "sha256": "e2edda75bfb089654705cf65a13b58933bfd5f57148e8ebda916f58a2474f1f7",
+          "format": "zip",
+          "strip": 1
+        },
+        {
+          "version": "24.22.3",
+          "line": "24",
+          "url": "https://nodejs.org/dist/v24.22.3/node-v24.22.3-win-x64.zip",
+          "sha256": "e612af99f626ab415ea225af6bce5c971feb448cb5cae250bb1c3fa50c5f7d9f",
+          "format": "zip",
+          "strip": 1
+        },
+        {
+          "version": "22.23.5",
+          "line": "22",
+          "url": "https://nodejs.org/dist/v22.23.5/node-v22.23.5-win-x64.zip",
+          "sha256": "4a191082e9706866830379d577d2cc8a50c776fcd9436a8d061b063ed0d9a0e3",
+          "format": "zip",
+          "strip": 1
+        }
+      ]
+    },
+    {
+      "name": "bun",
+      "title": "Bun",
+      "kind": "language",
+      "description": "A fast JavaScript and TypeScript runtime, package manager and test runner.",
+      "homepage": "https://bun.sh",
+      "license": "MIT",
+      "bin": [
+        ""
+      ],
+      "versions": [
+        {
+          "version": "1.4.5",
+          "line": "1",
+          "url": "https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-windows-x64.zip",
+          "sha256": "815ab45ec7f549abf87e6869584b506eab088e24225683957b7e150b47d6de30",
+          "format": "zip",
+          "strip": 1,
+          "size": 54437990
+        }
+      ]
+    },
+    {
+      "name": "deno",
+      "title": "Deno",
+      "kind": "language",
+      "description": "TypeScript and JavaScript, secure by default.",
+      "homepage": "https://deno.com",
+      "license": "MIT",
+      "bin": [
+        ""
+      ],
+      "versions": [
+        {
+          "version": "2.9.8",
+          "line": "2",
+          "url": "https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-pc-windows-msvc.zip",
+          "sha256": "cba84b26e0df5ae7f74fc66b86a95b866872a86292ebd84fa1e959927edd93bf",
+          "format": "zip",
+          "size": 42917472
+        }
+      ]
+    },
+    {
+      "name": "python",
+      "title": "Python",
+      "kind": "language",
+      "description": "With pip. Each version is a full Python, from the Python project's own NuGet package.",
+      "homepage": "https://www.python.org",
+      "license": "PSF",
+      "bin": [
+        "",
+        "Scripts"
+      ],
+      "versions": [
+        {
+          "version": "3.15.2",
+          "line": "3.15",
+          "url": "https://api.nuget.org/v3-flatcontainer/python/3.15.2/python.3.15.2.nupkg",
+          "sha256": "294f5ed7ab97148fcbb57b8c06ba428f6d282c2bbaa266dbe3137284497998f0",
+          "format": "zip",
+          "prefix": "tools/",
+          "size": 16672834
+        },
+        {
+          "version": "3.14.10",
+          "line": "3.14",
+          "url": "https://api.nuget.org/v3-flatcontainer/python/3.14.10/python.3.14.10.nupkg",
+          "sha256": "f54ba67c9951c3d773ea47d2bb095150c037c399f0423a968bcda22809241784",
+          "format": "zip",
+          "prefix": "tools/",
+          "size": 15589216
+        },
+        {
+          "version": "3.13.17",
+          "line": "3.13",
+          "url": "https://api.nuget.org/v3-flatcontainer/python/3.13.17/python.3.13.17.nupkg",
+          "sha256": "dce409744b088f94c6e37ba41f8100c384c27e029e843237364c602d30d475e5",
+          "format": "zip",
+          "prefix": "tools/",
+          "size": 14826465
+        }
+      ]
+    },
+    {
+      "name": "go",
+      "title": "Go",
+      "kind": "language",
+      "description": "The Go toolchain.",
+      "homepage": "https://go.dev",
+      "license": "BSD-3-Clause",
+      "bin": [
+        "bin"
+      ],
+      "versions": [
+        {
+          "version": "1.27.4",
+          "line": "1.27",
+          "url": "https://go.dev/dl/go1.27.4.windows-amd64.zip",
+          "sha256": "178ab98950ac69ab25069307dc6ade79f3816e414cce95b4da166a115cde1e7e",
+          "format": "zip",
+          "strip": 1,
+          "size": 79077744
+        },
+        {
+          "version": "1.26.11",
+          "line": "1.26",
+          "url": "https://go.dev/dl/go1.26.11.windows-amd64.zip",
+          "sha256": "71ae086f0137e665f855a811cc119152b6a783e0bbc1b906e709f46d80141eb0",
+          "format": "zip",
+          "strip": 1,
+          "size": 75074581
+        }
+      ]
+    },
+    {
+      "name": "java",
+      "title": "Java (Temurin)",
+      "kind": "language",
+      "description": "The Eclipse Temurin JDK, long-term-support versions.",
+      "homepage": "https://adoptium.net",
+      "license": "GPL-2.0 with Classpath Exception",
+      "bin": [
+        "bin"
+      ],
+      "versions": [
+        {
+          "version": "25.0.5",
+          "line": "25",
+          "url": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_x64_windows_hotspot_25.0.5.1_2.zip",
+          "sha256": "849d380ab0a64d9098e7d3a2de28beb73841c3b255c8284f019ccd8748c5eb5b",
+          "format": "zip",
+          "strip": 1,
+          "size": 141295462
+        },
+        {
+          "version": "21.0.13",
+          "line": "21",
+          "url": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_x64_windows_hotspot_21.0.13.1_2.zip",
+          "sha256": "bbebea1469996b276683c9299c227b294f85c847039c82633218186a4ad4fbf2",
+          "format": "zip",
+          "strip": 1,
+          "size": 205447663
+        },
+        {
+          "version": "17.0.21",
+          "line": "17",
+          "url": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jdk_x64_windows_hotspot_17.0.21.1_2.zip",
+          "sha256": "eafba0944f777abdc74d5aad16049c9b5a1275b6ce99e2939ba9f7f3e6f08c87",
+          "format": "zip",
+          "strip": 1,
+          "size": 191150540
+        }
+      ]
+    },
+    {
+      "name": "mariadb",
+      "title": "MariaDB",
+      "kind": "database",
+      "description": "The MySQL-compatible database. User root, no password, on this PC only.",
+      "homepage": "https://mariadb.org",
+      "license": "GPL-2.0",
+      "bin": [
+        "bin"
+      ],
+      "service": {
+        "port": 3306,
+        "note": "Host 127.0.0.1, port {port}, user root, no password"
+      },
+      "versions": [
+        {
+          "version": "12.3.4",
+          "line": "12.3",
+          "url": "http://downloads.mariadb.org/rest-api/mariadb/12.3.4/mariadb-12.3.4-winx64.zip",
+          "sha256": "178020ae8ff7d0caf77b5a3ad7e33e574e13001352d31b02503f97224e4b1f77",
+          "format": "zip",
+          "strip": 1
+        },
+        {
+          "version": "11.8.10",
+          "line": "11.8",
+          "url": "http://downloads.mariadb.org/rest-api/mariadb/11.8.10/mariadb-11.8.10-winx64.zip",
+          "sha256": "05d04b46763ea3dc9111bfc82dc061e0a158c682a73d31ba34b13f2653c88d17",
+          "format": "zip",
+          "strip": 1
+        }
+      ]
+    },
+    {
+      "name": "postgresql",
+      "title": "PostgreSQL",
+      "kind": "database",
+      "description": "The advanced open-source database. User postgres, no password, on this PC only.",
+      "homepage": "https://www.postgresql.org",
+      "license": "PostgreSQL",
+      "bin": [
+        "bin"
+      ],
+      "service": {
+        "port": 5432,
+        "note": "Host 127.0.0.1, port {port}, user postgres, no password"
+      },
+      "versions": [
+        {
+          "version": "19.0",
+          "line": "19",
+          "url": "https://get.enterprisedb.com/postgresql/postgresql-19.0-1-windows-x64-binaries.zip",
+          "sha256": "bc397f1e58f018e364262074c2e9d960f6169e7436892dbe6e73313d1bb201ff",
+          "format": "zip",
+          "strip": 1,
+          "size": 68546993
+        },
+        {
+          "version": "18.7",
+          "line": "18",
+          "url": "https://get.enterprisedb.com/postgresql/postgresql-18.7-1-windows-x64-binaries.zip",
+          "sha256": "ead0bbc27fb678fa24dcf86b738981323042abd073c744103bf7f3aed23f9a33",
+          "format": "zip",
+          "strip": 1,
+          "size": 389515503
+        }
+      ]
+    },
+    {
+      "name": "mailpit",
+      "title": "Mailpit",
+      "kind": "server",
+      "description": "Catches every email your apps send, in an inbox in your browser, so nothing reaches real people.",
+      "homepage": "https://mailpit.axllent.org",
+      "license": "MIT",
+      "bin": [
+        ""
+      ],
+      "service": {
+        "port": 1025,
+        "ui": "http://127.0.0.1:8025",
+        "note": "SMTP on 127.0.0.1:{port}, no login; the inbox at http://127.0.0.1:8025"
+      },
+      "versions": [
+        {
+          "version": "1.34.0",
+          "line": "1",
+          "url": "https://github.com/axllent/mailpit/releases/download/v1.34.0/mailpit-windows-amd64.zip",
+          "sha256": "8f080d41374bf22686606374a0a483c8563c1bf29ae078179792392ff8c911d7",
+          "format": "zip",
+          "size": 11288840
+        }
+      ]
+    },
+    {
+      "name": "caddy",
+      "title": "Caddy",
+      "kind": "server",
+      "description": "Optional web server: serves each folder in your projects folder at http://NAME.localhost, with PHP. Skip it if you use each framework's own dev server.",
+      "homepage": "https://caddyserver.com",
+      "license": "Apache-2.0",
+      "bin": [
+        ""
+      ],
+      "service": {
+        "port": 80,
+        "ui": "http://localhost",
+        "note": "Each project at http://NAME.localhost (port {port})"
+      },
+      "versions": [
+        {
+          "version": "2.11.9",
+          "line": "2",
+          "url": "https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_windows_amd64.zip",
+          "sha256": "ad93112d335ee687100c4c9f11bced16ca590377976b7fe7883882b9e797e472",
+          "format": "zip",
+          "size": 18384117
+        }
+      ]
+    }
+  ],
+  "cacert": {
+    "version": "2026-11-30",
+    "line": "",
+    "url": "https://curl.se/ca/cacert.pem",
+    "sha256": "427c064216761a1e72a8b30f0d954d08cb6e4435a82091fb865afd20c8497285",
+    "format": "file",
+    "file": "cacert.pem"
+  }
+}

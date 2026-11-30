@@ -1,0 +1,479 @@
+// catalog-gen writes internal/catalog/catalog.json: the newest Windows
+// builds of each tool, from the projects' own release lists, each pinned to
+// a SHA-256. Most projects publish one; for those that don't (Python's
+// NuGet package, PostgreSQL's zip, Caddy's SHA-512 list), the file is
+// downloaded once here and what it was is pinned.
+//
+//	go run ./tools/catalog-gen            (GITHUB_TOKEN helps with rate limits)
+package main
+
+import (
+	"bufio"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/zaimzamzuri/own-devkit/internal/catalog"
+)
+
+var client = &http.Client{Timeout: 30 * time.Minute}
+
+func get(url string) (*http.Response, error) {
+	req, _ := http.NewRequest(http.MethodGet, url, nil)
+	req.Header.Set("User-Agent", "OWN-DevKit-catalog-gen (+https://github.com/zaimzamzuri/own-devkit)")
+	if strings.HasPrefix(url, "https://api.github.com/") {
+		if t := os.Getenv("GITHUB_TOKEN"); t != "" {
+			req.Header.Set("Authorization", "Bearer "+t)
+		}
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode != 200 {
+		resp.Body.Close()
+		return nil, fmt.Errorf("%s: %s", url, resp.Status)
+	}
+	return resp, nil
+}
+
+func getJSON(url string, v any) {
+	resp, err := get(url)
+	must(err)
+	defer resp.Body.Close()
+	must(json.NewDecoder(resp.Body).Decode(v))
+}
+
+func getText(url string) string {
+	resp, err := get(url)
+	must(err)
+	defer resp.Body.Close()
+	b, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	must(err)
+	return string(b)
+}
+
+// hashOf downloads a file once (cached by URL) and returns its SHA-256 and size.
+func hashOf(url string) (string, int64) {
+	cache := filepath.Join(os.TempDir(), "devkit-gen-cache")
+	os.MkdirAll(cache, 0o755)
+	key := sha256.Sum256([]byte(url))
+	path := filepath.Join(cache, hex.EncodeToString(key[:8]))
+	if b, err := os.ReadFile(path + ".sum"); err == nil {
+		f := strings.Fields(string(b))
+		n, _ := strconv.ParseInt(f[1], 10, 64)
+		return f[0], n
+	}
+	fmt.Fprintf(os.Stderr, "  downloading %s to pin it\n", url)
+	resp, err := get(url)
+	must(err)
+	defer resp.Body.Close()
+	h := sha256.New()
+	n, err := io.Copy(h, resp.Body)
+	must(err)
+	sum := hex.EncodeToString(h.Sum(nil))
+	os.WriteFile(path+".sum", []byte(fmt.Sprintf("%s %d\n", sum, n)), 0o644)
+	return sum, n
+}
+
+var hex64 = regexp.MustCompile(`\b[0-9A-Fa-f]{64}\b`)
+
+// sumFrom finds a file's hash in a SHA256SUMS-style list.
+func sumFrom(list, file string) string {
+	sc := bufio.NewScanner(strings.NewReader(list))
+	for sc.Scan() {
+		f := strings.Fields(sc.Text())
+		if len(f) >= 2 && strings.TrimPrefix(f[len(f)-1], "*") == file && len(f[0]) == 64 {
+			return strings.ToLower(f[0])
+		}
+	}
+	// A file with only one hash in it is that file's (Deno's are PowerShell's
+	// Get-FileHash output: "Hash : ABC...").
+	if all := hex64.FindAllString(list, -1); len(all) == 1 {
+		return strings.ToLower(all[0])
+	}
+	die("no hash for %s", file)
+	return ""
+}
+
+type ghRelease struct {
+	TagName string `json:"tag_name"`
+	Assets  []struct {
+		Name string `json:"name"`
+		URL  string `json:"browser_download_url"`
+		Size int64  `json:"size"`
+	} `json:"assets"`
+}
+
+func github(repo string) ghRelease {
+	var r ghRelease
+	getJSON("https://api.github.com/repos/"+repo+"/releases/latest", &r)
+	return r
+}
+
+func (r ghRelease) asset(name string) (string, int64) {
+	for _, a := range r.Assets {
+		if a.Name == name {
+			return a.URL, a.Size
+		}
+	}
+	die("release %s has no %s", r.TagName, name)
+	return "", 0
+}
+
+func line(v string, parts int) string {
+	p := strings.Split(v, ".")
+	if len(p) > parts {
+		p = p[:parts]
+	}
+	return strings.Join(p, ".")
+}
+
+// ---- each tool
+
+func php() []catalog.Build {
+	var rel map[string]map[string]any
+	getJSON("https://windows.php.net/downloads/releases/releases.json", &rel)
+	var out []catalog.Build
+	nts := regexp.MustCompile(`^nts-vs\d+-x64$`)
+	for minor, r := range rel {
+		v, _ := r["version"].(string)
+		if catalog.Less(minor, "8.1") || strings.ContainsAny(v, "-abRC") {
+			continue // PHP 8.1 and newer, like Project OWN; no pre-releases
+		}
+		for k, x := range r {
+			if !nts.MatchString(k) {
+				continue
+			}
+			zip := x.(map[string]any)["zip"].(map[string]any)
+			path := zip["path"].(string)
+			out = append(out, catalog.Build{Version: v, Line: minor, Format: "zip", SHA256: zip["sha256"].(string),
+				URL:     "https://windows.php.net/downloads/releases/" + path,
+				Mirrors: []string{"https://windows.php.net/downloads/releases/archives/" + path}})
+		}
+	}
+	return out
+}
+
+func node() []catalog.Build {
+	var idx []struct {
+		Version string   `json:"version"`
+		Files   []string `json:"files"`
+		LTS     any      `json:"lts"`
+	}
+	getJSON("https://nodejs.org/dist/index.json", &idx)
+	newest := map[int]string{}
+	lts := map[int]bool{}
+	for _, r := range idx {
+		maj, _ := strconv.Atoi(strings.Split(strings.TrimPrefix(r.Version, "v"), ".")[0])
+		if !contains(r.Files, "win-x64-zip") || strings.Contains(r.Version, "-") {
+			continue
+		}
+		if _, ok := newest[maj]; !ok {
+			newest[maj] = r.Version // index.json is newest first
+		}
+		if r.LTS != false {
+			lts[maj] = true
+		}
+	}
+	var majors []int
+	for m := range newest {
+		majors = append(majors, m)
+	}
+	sort.Sort(sort.Reverse(sort.IntSlice(majors)))
+	var pick []int
+	for _, m := range majors {
+		if lts[m] && len(pick) < 3 {
+			pick = append(pick, m)
+		}
+	}
+	if majors[0] > pick[0] {
+		pick = append([]int{majors[0]}, pick...) // the current release too
+	}
+	var out []catalog.Build
+	for _, m := range pick {
+		v := newest[m]
+		file := "node-" + v + "-win-x64.zip"
+		out = append(out, catalog.Build{Version: strings.TrimPrefix(v, "v"), Line: strconv.Itoa(m), Format: "zip", Strip: 1,
+			URL: "https://nodejs.org/dist/" + v + "/" + file, SHA256: sumFrom(getText("https://nodejs.org/dist/"+v+"/SHASUMS256.txt"), file)})
+	}
+	return out
+}
+
+func python() []catalog.Build {
+	var idx struct {
+		Versions []string `json:"versions"`
+	}
+	getJSON("https://api.nuget.org/v3-flatcontainer/python/index.json", &idx)
+	newest := map[string]string{}
+	for _, v := range idx.Versions {
+		if strings.Contains(v, "-") {
+			continue
+		}
+		l := line(v, 2)
+		if cur, ok := newest[l]; !ok || catalog.Less(cur, v) {
+			newest[l] = v
+		}
+	}
+	var lines []string
+	for l := range newest {
+		lines = append(lines, l)
+	}
+	catalog.SortVersions(lines)
+	var out []catalog.Build
+	for _, l := range lines[:min(3, len(lines))] {
+		v := newest[l]
+		url := "https://api.nuget.org/v3-flatcontainer/python/" + v + "/python." + v + ".nupkg"
+		sum, size := hashOf(url)
+		out = append(out, catalog.Build{Version: v, Line: l, Format: "zip", Prefix: "tools/", URL: url, SHA256: sum, Size: size})
+	}
+	return out
+}
+
+func golang() []catalog.Build {
+	var rel []struct {
+		Version string `json:"version"`
+		Stable  bool   `json:"stable"`
+		Files   []struct {
+			Filename, OS, Arch, SHA256, Kind string
+			Size                             int64
+		} `json:"files"`
+	}
+	getJSON("https://go.dev/dl/?mode=json", &rel)
+	var out []catalog.Build
+	for _, r := range rel {
+		if !r.Stable || len(out) == 2 {
+			continue
+		}
+		for _, f := range r.Files {
+			if f.OS == "windows" && f.Arch == "amd64" && f.Kind == "archive" && strings.HasSuffix(f.Filename, ".zip") {
+				v := strings.TrimPrefix(r.Version, "go")
+				out = append(out, catalog.Build{Version: v, Line: line(v, 2), Format: "zip", Strip: 1, SHA256: f.SHA256, Size: f.Size,
+					URL: "https://go.dev/dl/" + f.Filename})
+			}
+		}
+	}
+	return out
+}
+
+func java() []catalog.Build {
+	var out []catalog.Build
+	for _, maj := range []string{"25", "21", "17"} {
+		var a []struct {
+			Binary struct {
+				Package struct {
+					Link, Checksum string
+					Size           int64
+				} `json:"package"`
+			} `json:"binary"`
+			Version struct {
+				Semver string `json:"semver"`
+			} `json:"version"`
+		}
+		getJSON("https://api.adoptium.net/v3/assets/latest/"+maj+"/hotspot?architecture=x64&image_type=jdk&os=windows&vendor=eclipse", &a)
+		for _, x := range a {
+			if strings.HasSuffix(x.Binary.Package.Link, ".zip") {
+				out = append(out, catalog.Build{Version: strings.Split(x.Version.Semver, "+")[0], Line: maj, Format: "zip", Strip: 1,
+					URL: x.Binary.Package.Link, SHA256: x.Binary.Package.Checksum, Size: x.Binary.Package.Size})
+				break
+			}
+		}
+	}
+	return out
+}
+
+func mariadb() []catalog.Build {
+	var majors struct {
+		Major []struct {
+			ID      string `json:"release_id"`
+			Status  string `json:"release_status"`
+			Support string `json:"release_support_type"`
+		} `json:"major_releases"`
+	}
+	getJSON("https://downloads.mariadb.org/rest-api/mariadb/", &majors)
+	var out []catalog.Build
+	for _, m := range majors.Major {
+		if m.Status != "Stable" || !strings.Contains(m.Support, "Long Term") || len(out) == 2 {
+			continue
+		}
+		var rel struct {
+			Releases map[string]struct {
+				Files []struct {
+					Name     string `json:"file_name"`
+					OS       string `json:"os"`
+					URL      string `json:"file_download_url"`
+					Checksum struct {
+						SHA256 string `json:"sha256sum"`
+					} `json:"checksum"`
+				} `json:"files"`
+			} `json:"releases"`
+		}
+		getJSON("https://downloads.mariadb.org/rest-api/mariadb/"+m.ID+"/latest/", &rel)
+		for v, r := range rel.Releases {
+			for _, f := range r.Files {
+				if strings.HasSuffix(f.Name, "-winx64.zip") && !strings.Contains(f.Name, "debug") {
+					out = append(out, catalog.Build{Version: v, Line: m.ID, Format: "zip", Strip: 1, URL: f.URL, SHA256: f.Checksum.SHA256})
+				}
+			}
+		}
+	}
+	return out
+}
+
+func postgres() []catalog.Build {
+	var vs []struct {
+		Major       any  `json:"major"`
+		LatestMinor any  `json:"latestMinor"`
+		Supported   bool `json:"supported"`
+	}
+	getJSON("https://www.postgresql.org/versions.json", &vs)
+	sort.Slice(vs, func(i, j int) bool { return catalog.Less(fmt.Sprint(vs[j].Major), fmt.Sprint(vs[i].Major)) })
+	var out []catalog.Build
+	for _, x := range vs {
+		if !x.Supported || len(out) == 2 {
+			continue
+		}
+		v := fmt.Sprintf("%v.%v", x.Major, x.LatestMinor)
+		url := "https://get.enterprisedb.com/postgresql/postgresql-" + v + "-1-windows-x64-binaries.zip"
+		sum, size := hashOf(url)
+		out = append(out, catalog.Build{Version: v, Line: fmt.Sprint(x.Major), Format: "zip", Strip: 1, URL: url, SHA256: sum, Size: size})
+	}
+	return out
+}
+
+func composer() []catalog.Build {
+	var vs struct {
+		Stable []struct{ Version string } `json:"stable"`
+	}
+	getJSON("https://getcomposer.org/versions", &vs)
+	v := vs.Stable[0].Version
+	url := "https://getcomposer.org/download/" + v + "/composer.phar"
+	return []catalog.Build{{Version: v, Line: line(v, 1), Format: "file", File: "composer.phar", URL: url,
+		SHA256: strings.Fields(getText(url + ".sha256sum"))[0]}}
+}
+
+func bun() []catalog.Build {
+	r := github("oven-sh/bun")
+	url, size := r.asset("bun-windows-x64.zip")
+	sums, _ := r.asset("SHASUMS256.txt")
+	v := strings.TrimPrefix(r.TagName, "bun-v")
+	return []catalog.Build{{Version: v, Line: line(v, 1), Format: "zip", Strip: 1, URL: url, Size: size, SHA256: sumFrom(getText(sums), "bun-windows-x64.zip")}}
+}
+
+func deno() []catalog.Build {
+	r := github("denoland/deno")
+	url, size := r.asset("deno-x86_64-pc-windows-msvc.zip")
+	sum, _ := r.asset("deno-x86_64-pc-windows-msvc.zip.sha256sum")
+	v := strings.TrimPrefix(r.TagName, "v")
+	return []catalog.Build{{Version: v, Line: line(v, 1), Format: "zip", URL: url, Size: size, SHA256: sumFrom(getText(sum), "deno-x86_64-pc-windows-msvc.zip")}}
+}
+
+func mailpit() []catalog.Build {
+	r := github("axllent/mailpit")
+	url, _ := r.asset("mailpit-windows-amd64.zip")
+	sum, size := hashOf(url) // not every release has a checksums.txt
+	v := strings.TrimPrefix(r.TagName, "v")
+	return []catalog.Build{{Version: v, Line: line(v, 1), Format: "zip", URL: url, Size: size, SHA256: sum}}
+}
+
+func caddy() []catalog.Build {
+	r := github("caddyserver/caddy")
+	v := strings.TrimPrefix(r.TagName, "v")
+	url, _ := r.asset("caddy_" + v + "_windows_amd64.zip")
+	sum, size := hashOf(url) // Caddy publishes SHA-512 sums
+	return []catalog.Build{{Version: v, Line: line(v, 1), Format: "zip", URL: url, Size: size, SHA256: sum}}
+}
+
+// ---- the catalog
+
+func main() {
+	tools := []catalog.Tool{
+		{Name: "php", Title: "PHP", Kind: "language", License: "PHP License", Homepage: "https://windows.php.net",
+			Description: "For WordPress, Laravel and any PHP app. Comes with php.ini set up for development and the usual extensions on (curl, mbstring, openssl, pdo_mysql, mysqli, pdo_pgsql, sqlite3, intl, gd, zip, fileinfo, sodium).",
+			Bin:         []string{""}, Versions: php()},
+		{Name: "composer", Title: "Composer", Kind: "tool", License: "MIT", Homepage: "https://getcomposer.org", Needs: []string{"php"},
+			Description: "PHP's package manager.", Bin: []string{""}, Versions: composer()},
+		{Name: "node", Title: "Node.js", Kind: "language", License: "MIT", Homepage: "https://nodejs.org",
+			Description: "JavaScript on the server, with npm and npx. The long-term-support lines and the current one.",
+			Bin:         []string{""}, Versions: node()},
+		{Name: "bun", Title: "Bun", Kind: "language", License: "MIT", Homepage: "https://bun.sh",
+			Description: "A fast JavaScript and TypeScript runtime, package manager and test runner.", Bin: []string{""}, Versions: bun()},
+		{Name: "deno", Title: "Deno", Kind: "language", License: "MIT", Homepage: "https://deno.com",
+			Description: "TypeScript and JavaScript, secure by default.", Bin: []string{""}, Versions: deno()},
+		{Name: "python", Title: "Python", Kind: "language", License: "PSF", Homepage: "https://www.python.org",
+			Description: "With pip. Each version is a full Python, from the Python project's own NuGet package.",
+			Bin:         []string{"", "Scripts"}, Versions: python()},
+		{Name: "go", Title: "Go", Kind: "language", License: "BSD-3-Clause", Homepage: "https://go.dev",
+			Description: "The Go toolchain.", Bin: []string{"bin"}, Versions: golang()},
+		{Name: "java", Title: "Java (Temurin)", Kind: "language", License: "GPL-2.0 with Classpath Exception", Homepage: "https://adoptium.net",
+			Description: "The Eclipse Temurin JDK, long-term-support versions.", Bin: []string{"bin"}, Versions: java()},
+		{Name: "mariadb", Title: "MariaDB", Kind: "database", License: "GPL-2.0", Homepage: "https://mariadb.org",
+			Description: "The MySQL-compatible database. User root, no password, on this PC only.",
+			Bin:         []string{"bin"}, Service: &catalog.Service{Port: 3306, Note: "Host 127.0.0.1, port {port}, user root, no password"}, Versions: mariadb()},
+		{Name: "postgresql", Title: "PostgreSQL", Kind: "database", License: "PostgreSQL", Homepage: "https://www.postgresql.org",
+			Description: "The advanced open-source database. User postgres, no password, on this PC only.",
+			Bin:         []string{"bin"}, Service: &catalog.Service{Port: 5432, Note: "Host 127.0.0.1, port {port}, user postgres, no password"}, Versions: postgres()},
+		{Name: "mailpit", Title: "Mailpit", Kind: "server", License: "MIT", Homepage: "https://mailpit.axllent.org",
+			Description: "Catches every email your apps send, in an inbox in your browser, so nothing reaches real people.",
+			Bin:         []string{""}, Service: &catalog.Service{Port: 1025, UI: "http://127.0.0.1:8025", Note: "SMTP on 127.0.0.1:{port}, no login; the inbox at http://127.0.0.1:8025"}, Versions: mailpit()},
+		{Name: "caddy", Title: "Caddy", Kind: "server", License: "Apache-2.0", Homepage: "https://caddyserver.com",
+			Description: "Optional web server: serves each folder in your projects folder at http://NAME.localhost, with PHP. Skip it if you use each framework's own dev server.",
+			Bin:         []string{""}, Service: &catalog.Service{Port: 80, UI: "http://localhost", Note: "Each project at http://NAME.localhost (port {port})"}, Versions: caddy()},
+	}
+	ca := getText("https://curl.se/ca/cacert.pem.sha256")
+	out := catalog.Catalog{Generated: time.Now().UTC().Format("2006-01-02"), Tools: tools,
+		CACert: &catalog.Build{Version: time.Now().UTC().Format("2006-01-02"), Format: "file", File: "cacert.pem",
+			URL: "https://curl.se/ca/cacert.pem", SHA256: sumFrom(ca, "cacert.pem")}}
+	for i := range out.Tools {
+		sort.Slice(out.Tools[i].Versions, func(a, b int) bool {
+			return catalog.Less(out.Tools[i].Versions[b].Version, out.Tools[i].Versions[a].Version)
+		})
+		if len(out.Tools[i].Versions) == 0 {
+			die("%s: no versions found", out.Tools[i].Name)
+		}
+		for _, b := range out.Tools[i].Versions {
+			if len(b.SHA256) != 64 {
+				die("%s %s: no SHA-256", out.Tools[i].Name, b.Version)
+			}
+		}
+	}
+	b, _ := json.MarshalIndent(out, "", "  ")
+	must(os.WriteFile("internal/catalog/catalog.json", append(b, '\n'), 0o644))
+	for _, t := range out.Tools {
+		var vs []string
+		for _, b := range t.Versions {
+			vs = append(vs, b.Version)
+		}
+		fmt.Printf("%-11s %s\n", t.Name, strings.Join(vs, ", "))
+	}
+}
+
+func contains(l []string, s string) bool {
+	for _, x := range l {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+func must(err error) {
+	if err != nil {
+		die("%v", err)
+	}
+}
+
+func die(f string, a ...any) {
+	fmt.Fprintf(os.Stderr, "catalog-gen: "+f+"\n", a...)
+	os.Exit(1)
+}

@@ -1,0 +1,138 @@
+// Package catalog is what OWN DevKit can install: each tool's versions,
+// each an official Windows build pinned to its SHA-256, made by
+// tools/catalog-gen from the projects' own release lists.
+package catalog
+
+import (
+	_ "embed"
+	"encoding/json"
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+// Tool is something to install: a language, a database, a web server or a
+// helper such as Composer.
+type Tool struct {
+	Name        string `json:"name"` // php, node, mariadb...
+	Title       string `json:"title"`
+	Kind        string `json:"kind"` // language, database, server, tool
+	Description string `json:"description"`
+	Homepage    string `json:"homepage"`
+	License     string `json:"license"`
+	// Bin are the folders, inside a version, that go on PATH ("" is its top).
+	Bin []string `json:"bin"`
+	// Service says how it runs in the background, if it does.
+	Service *Service `json:"service,omitempty"`
+	// Needs names tools it needs (Composer needs PHP).
+	Needs    []string `json:"needs,omitempty"`
+	Versions []Build  `json:"versions"`
+}
+
+// Service is a tool that runs in the background: a database, a mail
+// catcher, a web server.
+type Service struct {
+	Port int    `json:"port"`           // where it listens, on 127.0.0.1
+	UI   string `json:"ui,omitempty"`   // a page it serves, such as Mailpit's inbox
+	Note string `json:"note,omitempty"` // how to connect, for people
+}
+
+// Build is one version's download.
+type Build struct {
+	Version string `json:"version"` // 8.4.14
+	Line    string `json:"line"`    // 8.4: what own.toml and people ask for
+	URL     string `json:"url"`
+	// Mirrors are other places with the same file (PHP moves old builds
+	// to an archive folder).
+	Mirrors []string `json:"mirrors,omitempty"`
+	SHA256  string   `json:"sha256"`
+	Format  string   `json:"format"` // zip, or file (a single file, such as composer.phar)
+	// Strip drops leading folders from the zip's paths; Prefix keeps only
+	// files under it (NuGet packages keep Python under tools/).
+	Strip  int    `json:"strip,omitempty"`
+	Prefix string `json:"prefix,omitempty"`
+	File   string `json:"file,omitempty"` // for format file: the name to save it as
+	Size   int64  `json:"size,omitempty"` // bytes, for progress
+}
+
+// Catalog is every tool, in the order they're shown.
+type Catalog struct {
+	Generated string `json:"generated"`
+	Tools     []Tool `json:"tools"`
+	// CACert is Mozilla's list of trusted certificates, from curl.se, for PHP.
+	CACert *Build `json:"cacert,omitempty"`
+}
+
+//go:embed catalog.json
+var raw []byte
+
+var cat Catalog
+
+func init() {
+	if err := json.Unmarshal(raw, &cat); err != nil {
+		panic("catalog.json: " + err.Error())
+	}
+}
+
+// All is the whole catalog.
+func All() Catalog { return cat }
+
+// Get finds a tool.
+func Get(name string) (Tool, error) {
+	for _, t := range cat.Tools {
+		if t.Name == name {
+			return t, nil
+		}
+	}
+	return Tool{}, fmt.Errorf("there's no tool called %q (see own list)", name)
+}
+
+// Find picks a tool's build: an exact version, a line such as 8.4 (its
+// newest build), or "" for the newest of all.
+func (t Tool) Find(want string) (Build, error) {
+	want = strings.TrimPrefix(strings.TrimSpace(want), "v")
+	var best *Build
+	for i := range t.Versions {
+		b := &t.Versions[i]
+		if want == "" || b.Version == want || b.Line == want || strings.HasPrefix(b.Version, want+".") {
+			if best == nil || Less(best.Version, b.Version) {
+				best = b
+			}
+		}
+	}
+	if best == nil {
+		var lines []string
+		for _, b := range t.Versions {
+			lines = append(lines, b.Line)
+		}
+		return Build{}, fmt.Errorf("%s has no version %q; there's %s", t.Title, want, strings.Join(lines, ", "))
+	}
+	return *best, nil
+}
+
+// Less compares version numbers part by part: 8.4.9 < 8.4.10.
+func Less(a, b string) bool {
+	pa, pb := strings.FieldsFunc(a, sep), strings.FieldsFunc(b, sep)
+	for i := 0; i < len(pa) && i < len(pb); i++ {
+		na, ea := strconv.Atoi(pa[i])
+		nb, eb := strconv.Atoi(pb[i])
+		if ea == nil && eb == nil {
+			if na != nb {
+				return na < nb
+			}
+			continue
+		}
+		if pa[i] != pb[i] {
+			return pa[i] < pb[i]
+		}
+	}
+	return len(pa) < len(pb)
+}
+
+func sep(r rune) bool { return r == '.' || r == '-' || r == '+' || r == '_' }
+
+// SortVersions sorts newest first.
+func SortVersions(v []string) {
+	sort.Slice(v, func(i, j int) bool { return Less(v[j], v[i]) })
+}
