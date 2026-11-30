@@ -57,8 +57,14 @@ const state = { tab: 'stack', data: null };
 const KINDS = [['language', 'Languages'], ['tool', 'Tools'], ['database', 'Databases'], ['server', 'Servers']];
 
 async function load() {
-  state.data = await api('GET', '/api/state');
+  [state.data, state.presets] = await Promise.all([api('GET', '/api/state'), api('GET', '/api/presets')]);
   render();
+}
+
+// runAndReload follows a job, then says how it went.
+async function runAndReload(promise, title, done) {
+  try { const r = await promise; await runJob(r.job, title); toast(done); } catch (e) { toast(e.message); }
+  load();
 }
 
 function act(promise, done) {
@@ -87,10 +93,75 @@ function render() {
 // ---------------------------------------------------------------- stack
 
 function stackView(d) {
-  return KINDS.map(([kind, title]) => {
+  return [presetsView(), KINDS.map(([kind, title]) => {
     const tools = d.tools.filter((t) => t.kind === kind);
     return tools.length ? [h('h2', {}, title), h('div', { class: 'grid' }, tools.map(toolCard))] : null;
+  })];
+}
+
+// presetsView: ready-made stacks, and saving or loading your own as a file.
+function presetsView() {
+  const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => {
+    const f = file.files[0];
+    if (!f) return;
+    runAndReload(api('POST', '/api/stackfile', { content: await f.text() }), 'Setting up the stack from ' + f.name, 'The stack from ' + f.name + ' is set up');
+  } });
+  const save = async () => {
+    try {
+      const st = await api('GET', '/api/stackfile');
+      const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(st, null, 2)], { type: 'application/json' })), download: 'own-stack.json' });
+      document.body.append(a); a.click(); a.remove();
+      toast('Saved own-stack.json: send it to a teammate, who loads it here');
+    } catch (e) { toast(e.message); }
+  };
+  return [h('div', { class: 'spread' }, h('h2', {}, 'Ready-made stacks'),
+      h('div', { class: 'row' }, h('button', { onclick: save }, 'Save my stack'), h('button', { onclick: () => file.click() }, 'Load a stack file'), file)),
+    h('div', { class: 'grid' }, (state.presets || []).map((p) => h('div', { class: 'card' },
+      h('div', { class: 'spread' }, h('h3', {}, p.title), p.ready ? h('span', { class: 'badge good' }, 'Installed') : null),
+      h('p', { class: 'desc' }, p.description),
+      h('div', { class: 'row' }, p.tools.map((x) => h('span', { class: 'badge' }, x.line ? x.name + ' ' + x.line : x.name))),
+      h('div', { class: 'line' }, h('button', { class: p.ready ? '' : 'primary', onclick: () => runAndReload(api('POST', '/api/presets', { id: p.id }), 'Setting up ' + p.title, p.title + ' is ready') },
+        p.ready ? 'Start its services' : 'Set it up')))))];
+}
+
+// ownBuild asks for a folder or a zip of your own build of a tool.
+function ownBuild(t) {
+  const version = h('input', { type: 'text', placeholder: t.name === 'php' ? '8.4.14-mine' : '1.0.0-mine', 'aria-label': 'Version' });
+  const path = h('input', { type: 'text', placeholder: 'D:\\Builds\\' + t.name, 'aria-label': 'Folder or zip' });
+  const err = h('div', { class: 'notice bad', hidden: true });
+  const close = modal([h('h3', {}, 'Add your own ' + t.title + ' build'),
+    h('p', { class: 'small muted' }, 'A folder or a .zip with ' + t.title + ' in it: a build with extra extensions, a nightly. It becomes a version of its own, to switch to like any other.'),
+    h('div', { class: 'field' }, h('label', {}, 'Folder or zip (full path)'), path),
+    h('div', { class: 'field' }, h('label', {}, 'Call this version'), version),
+    err,
+    h('div', { class: 'actions' }, h('button', { onclick: () => close() }, 'Cancel'), h('button', { class: 'primary', onclick: async () => {
+      try {
+        const r = await api('POST', '/api/local', { tool: t.name, version: version.value.trim(), path: path.value.trim() });
+        close();
+        await runJob(r.job, 'Adding your ' + t.title);
+        toast('Your ' + t.title + ' ' + version.value.trim() + ' is added');
+        load();
+      } catch (e) { err.textContent = e.message; err.hidden = false; }
+    } }, 'Add it'))]);
+  path.focus();
+}
+
+// extensionsView lists the PHP in use's extensions, with switches.
+function extensionsView(t) {
+  const body = h('div', { class: 'row', style: 'margin-top:8px' }, h('span', { class: 'small muted' }, 'Loading...'));
+  const box = h('details', {}, h('summary', {}, 'Extensions (PHP ' + t.active + ')'), body);
+  box.addEventListener('toggle', async () => {
+    if (!box.open) return;
+    try {
+      const exts = await api('GET', '/api/php/' + encodeURIComponent(t.active) + '/extensions');
+      body.replaceChildren(...exts.map((x) => {
+        const on = h('input', { type: 'checkbox', checked: x.on });
+        on.addEventListener('change', () => act(api('POST', '/api/php/extension', { version: t.active, name: x.name, on: on.checked }), x.name + (on.checked ? ' on' : ' off') + ' (restart Caddy to use it in sites)'));
+        return h('label', { class: 'switch', style: 'min-width:9rem' }, on, x.name);
+      }));
+    } catch (e) { body.replaceChildren(h('span', { class: 'small muted' }, e.message)); }
   });
+  return box;
 }
 
 function toolCard(t) {
@@ -149,6 +220,8 @@ function toolCard(t) {
           if (confirm(`Remove ${t.title} ${v.version}? Its files are deleted (a database's data folder stays).`)) act(api('POST', '/api/remove', { tool: t.name, version: v.version }), `${t.title} ${v.version} removed`);
         } }, '×'))))));
   }
+  if (t.name === 'php' && t.active) card.append(extensionsView(t));
+  card.append(h('div', { style: 'margin-top:6px' }, h('button', { class: 'link', onclick: () => ownBuild(t) }, 'Add your own build...')));
   return card;
 }
 

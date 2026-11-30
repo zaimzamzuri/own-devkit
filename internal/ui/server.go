@@ -121,6 +121,7 @@ func (s *Server) routes() http.Handler {
 	api("POST /api/terminal", s.terminal)
 	api("POST /api/projects", s.newProject)
 	api("POST /api/settings", s.settings)
+	s.moreRoutes(api)
 	return m
 }
 

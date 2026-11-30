@@ -13,6 +13,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -196,8 +197,130 @@ func run(args []string) error {
 		}
 	case "where", "root":
 		fmt.Println(st.Root)
+	case "preset", "presets":
+		if arg(1) == "" {
+			for _, p := range catalog.Presets {
+				fmt.Printf("%-16s %s\n", p.ID, p.Description)
+			}
+			return nil
+		}
+		p, ok := catalog.GetPreset(arg(1))
+		if !ok {
+			return fmt.Errorf("no stack called %q (own preset lists them)", arg(1))
+		}
+		var wants []want
+		for _, pt := range p.Tools {
+			t, _ := catalog.Get(pt.Name)
+			wants = append(wants, want{t, pt.Line, false})
+		}
+		return setUp(ctx, st, wants, p.Start)
+	case "stack":
+		switch arg(1) {
+		case "save":
+			out := arg(2)
+			if out == "" {
+				out = "own-stack.json"
+			}
+			b, _ := json.MarshalIndent(st.Export(), "", "  ")
+			if err := os.WriteFile(out, append(b, '\n'), 0o644); err != nil {
+				return err
+			}
+			fmt.Printf("Saved %s: a teammate loads it with own stack load %s\n", out, out)
+		case "load":
+			b, err := os.ReadFile(arg(2))
+			if err != nil {
+				return fmt.Errorf("which stack file? (own stack load own-stack.json)")
+			}
+			f, err := stack.ParseStackFile(b)
+			if err != nil {
+				return err
+			}
+			var wants []want
+			for name, v := range f.Tools {
+				t, _ := catalog.Get(name)
+				wants = append(wants, want{t, v, true})
+			}
+			return setUp(ctx, st, wants, f.Services)
+		default:
+			return fmt.Errorf("own stack save [FILE], or own stack load FILE")
+		}
+	case "add-local":
+		t, err := tool()
+		if err != nil {
+			return err
+		}
+		if arg(2) == "" || arg(3) == "" {
+			return fmt.Errorf("own add-local %s VERSION FOLDER-OR-ZIP", t.Name)
+		}
+		if err := st.AddLocal(t, arg(2), arg(3)); err != nil {
+			return err
+		}
+		fmt.Printf("Your %s %s is added. In use: %s\n", t.Title, arg(2), st.Active(t.Name))
+	case "ext":
+		v := st.Active("php")
+		if v == "" {
+			return fmt.Errorf("install PHP first")
+		}
+		if arg(1) == "on" || arg(1) == "off" {
+			if err := st.SetExtension(v, arg(2), arg(1) == "on"); err != nil {
+				return err
+			}
+			fmt.Printf("%s is %s in PHP %s\n", arg(2), arg(1), v)
+			return nil
+		}
+		exts, err := st.Extensions(v)
+		if err != nil {
+			return err
+		}
+		for _, x := range exts {
+			fmt.Printf("%s %s\n", map[bool]string{true: "on ", false: "off"}[x.On], x.Name)
+		}
 	default:
 		return fmt.Errorf("unknown command %q (own help)", args[0])
+	}
+	return nil
+}
+
+type want struct {
+	tool    catalog.Tool
+	version string
+	use     bool
+}
+
+// setUp installs what's missing and starts the services.
+func setUp(ctx context.Context, st *stack.Stack, wants []want, start []string) error {
+	for _, w := range wants {
+		v := st.Match(w.tool.Name, w.version)
+		if v == "" {
+			b, err := w.tool.Find(w.version)
+			if err != nil {
+				return err
+			}
+			fmt.Printf("Installing %s %s\n", w.tool.Title, b.Version)
+			err = st.Install(ctx, w.tool, b, bar)
+			fmt.Println()
+			if err != nil {
+				return err
+			}
+			v = b.Version
+		}
+		if w.use && st.Active(w.tool.Name) != v {
+			if err := st.Use(w.tool, v); err != nil {
+				return err
+			}
+		}
+	}
+	for _, name := range start {
+		t, _ := catalog.Get(name)
+		st.Update(func(s *stack.Settings) { s.Autostart[name] = true })
+		if st.State(t).Running {
+			continue
+		}
+		if err := st.Start(ctx, t); err != nil {
+			fmt.Printf("%s didn't start: %v\n", t.Title, err)
+		} else {
+			fmt.Printf("%s: running. %s\n", t.Title, st.State(t).Note)
+		}
 	}
 	return nil
 }
@@ -292,6 +415,11 @@ const usage = `OWN DevKit: your web dev stack on Windows. Pick only what you nee
   own shell [DIR]             a shell with the versions own.toml asks for first on PATH
   own env                     the PATH own shell would use, for scripts
   own where                   where everything lives
+  own preset [NAME]           ready-made stacks: laravel, wordpress, node-postgres...
+  own stack save [FILE]       save your stack (versions and services) to share
+  own stack load FILE         set up a stack someone saved
+  own add-local TOOL VER PATH your own build, from a folder or a zip
+  own ext [on|off NAME]       the PHP in use's extensions
 
 own.toml, in a project folder, keeps that project's versions:
 
