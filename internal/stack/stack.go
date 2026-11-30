@@ -424,7 +424,7 @@ func (s *Stack) Env(dir string) ([]string, []string, error) {
 // 8.4 or 22 or 8.4.14 means.
 func (s *Stack) Match(name, want string) string {
 	for _, v := range s.Installed(name) { // newest first
-		if v == want || strings.HasPrefix(v, want+".") {
+		if want == "" || v == want || strings.HasPrefix(v, want+".") { // "" is any
 			return v
 		}
 	}

@@ -120,7 +120,7 @@ func TestOwnTOMLAndEnv(t *testing.T) {
 	if err != nil || want["php"] != "8.3" || want["node"] != "22" {
 		t.Fatalf("own.toml = %v, %v", want, err)
 	}
-	if s.Match("php", "8.3") != "8.3.30" || s.Match("php", "8.3.9") != "8.3.9" || s.Match("php", "7") != "" {
+	if s.Match("php", "8.3") != "8.3.30" || s.Match("php", "8.3.9") != "8.3.9" || s.Match("php", "7") != "" || s.Match("php", "") != "8.4.20" {
 		t.Error("Match")
 	}
 	env, notes, err := s.Env(proj)

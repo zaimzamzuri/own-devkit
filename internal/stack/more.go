@@ -1,0 +1,257 @@
+package stack
+
+// Stack files (the versions a team uses, to set up the same elsewhere),
+// your own builds, and PHP's extensions.
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+
+	"github.com/zaimzamzuri/own-devkit/internal/catalog"
+)
+
+// ---- stack files
+
+// StackFile is a stack to share: which version of each tool, and which
+// services run. Teammates load it to get the same.
+type StackFile struct {
+	Kind     string            `json:"kind"` // own-devkit-stack
+	Version  int               `json:"version"`
+	Tools    map[string]string `json:"tools"`
+	Services []string          `json:"services,omitempty"`
+}
+
+const stackKind = "own-devkit-stack"
+
+// Export is this PC's stack: the version in use of every installed tool,
+// and the services that start with OWN DevKit.
+func (s *Stack) Export() StackFile {
+	f := StackFile{Kind: stackKind, Version: 1, Tools: map[string]string{}}
+	set := s.Settings()
+	for _, t := range catalog.All().Tools {
+		if v := s.Active(t.Name); v != "" {
+			f.Tools[t.Name] = v
+			if t.Service != nil && set.Autostart[t.Name] {
+				f.Services = append(f.Services, t.Name)
+			}
+		}
+	}
+	sort.Strings(f.Services)
+	return f
+}
+
+var versionText = regexp.MustCompile(`^[0-9][0-9A-Za-z.+_-]{0,40}$`)
+
+// ParseStackFile reads and checks a stack file.
+func ParseStackFile(b []byte) (StackFile, error) {
+	var f StackFile
+	if err := json.Unmarshal(b, &f); err != nil || f.Kind != stackKind {
+		return f, errors.New("that isn't an OWN DevKit stack file")
+	}
+	for name, v := range f.Tools {
+		if _, err := catalog.Get(name); err != nil {
+			return f, err
+		}
+		if !versionText.MatchString(v) {
+			return f, fmt.Errorf("%s: %q isn't a version", name, v)
+		}
+	}
+	for _, name := range f.Services {
+		t, err := catalog.Get(name)
+		if err != nil || t.Service == nil {
+			return f, fmt.Errorf("%s isn't a service", name)
+		}
+	}
+	return f, nil
+}
+
+// ---- your own builds
+
+// exeOf is the file a tool's build must have, relative to its top, so a
+// folder of the wrong thing is spotted.
+var exeOf = map[string][]string{
+	"php": {"php.exe"}, "node": {"node.exe"}, "python": {"python.exe"}, "go": {"bin/go.exe"}, "java": {"bin/java.exe"},
+	"bun": {"bun.exe"}, "deno": {"deno.exe"}, "mariadb": {"bin/mariadbd.exe", "bin/mysqld.exe"}, "postgresql": {"bin/postgres.exe"},
+	"mailpit": {"mailpit.exe"}, "caddy": {"caddy.exe"}, "composer": {"composer.phar"},
+}
+
+// AddLocal adds your own build of a tool, from a folder or a zip, as a
+// version of its own: a PHP with extra extensions, a nightly Node.js.
+func (s *Stack) AddLocal(t catalog.Tool, version, src string) error {
+	if !versionText.MatchString(version) {
+		return errors.New("give it a version such as 8.4.14-custom")
+	}
+	dest := s.ToolDir(t.Name, version)
+	if fileExists(dest) {
+		return fmt.Errorf("%s %s is already installed", t.Title, version)
+	}
+	st, err := os.Stat(src)
+	if err != nil {
+		return fmt.Errorf("can't read %s", src)
+	}
+	tmp := dest + ".new"
+	os.RemoveAll(tmp)
+	defer os.RemoveAll(tmp)
+	if err := os.MkdirAll(tmp, 0o755); err != nil {
+		return err
+	}
+	switch {
+	case st.IsDir():
+		err = copyTree(src, tmp)
+	case strings.EqualFold(filepath.Ext(src), ".zip"):
+		err = unzip(src, tmp, 0, "")
+		if err == nil {
+			err = liftSingleFolder(tmp)
+		}
+	case t.Name == "composer" && strings.EqualFold(filepath.Ext(src), ".phar"):
+		err = copyFile(src, filepath.Join(tmp, "composer.phar"))
+	default:
+		err = errors.New("give a folder or a .zip")
+	}
+	if err != nil {
+		return err
+	}
+	found := false
+	for _, e := range exeOf[t.Name] {
+		if fileExists(filepath.Join(tmp, filepath.FromSlash(e))) {
+			found = true
+		}
+	}
+	if !found {
+		return fmt.Errorf("that doesn't look like %s: there's no %s at its top", t.Title, strings.Join(exeOf[t.Name], " or "))
+	}
+	if err := afterInstall(nil, t, tmp); err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(tmp, ".own-build"), []byte(version+" your own build\n"), 0o644); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, dest); err != nil {
+		return err
+	}
+	if t.Name == "php" {
+		PHPIni(dest)
+	}
+	return s.useIfNone(t, version)
+}
+
+// Own says whether a version is your own build.
+func (s *Stack) Own(name, version string) bool {
+	b, _ := os.ReadFile(filepath.Join(s.ToolDir(name, version), ".own-build"))
+	return strings.Contains(string(b), "your own build")
+}
+
+// liftSingleFolder moves a zip's only top folder's contents up a level.
+func liftSingleFolder(dir string) error {
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) != 1 || !entries[0].IsDir() {
+		return err
+	}
+	inner := filepath.Join(dir, entries[0].Name())
+	kids, err := os.ReadDir(inner)
+	if err != nil {
+		return err
+	}
+	for _, k := range kids {
+		if err := os.Rename(filepath.Join(inner, k.Name()), filepath.Join(dir, k.Name())); err != nil {
+			return err
+		}
+	}
+	return os.Remove(inner)
+}
+
+func copyTree(src, dst string) error {
+	return filepath.Walk(src, func(p string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(src, p)
+		to := filepath.Join(dst, rel)
+		if info.Mode()&os.ModeSymlink != 0 {
+			return nil
+		}
+		if info.IsDir() {
+			return os.MkdirAll(to, 0o755)
+		}
+		in, err := os.Open(p)
+		if err != nil {
+			return err
+		}
+		defer in.Close()
+		out, err := os.Create(to)
+		if err != nil {
+			return err
+		}
+		if _, err := io.Copy(out, in); err != nil {
+			out.Close()
+			return err
+		}
+		return out.Close()
+	})
+}
+
+// ---- PHP's extensions
+
+// Extension is one of a PHP's extensions, and whether php.ini loads it.
+type Extension struct {
+	Name string `json:"name"`
+	On   bool   `json:"on"`
+}
+
+func extKey(name string) string {
+	if name == "opcache" || name == "xdebug" {
+		return "zend_extension"
+	}
+	return "extension"
+}
+
+// Extensions lists the extensions a PHP version has (ext\php_*.dll).
+func (s *Stack) Extensions(version string) ([]Extension, error) {
+	dir := s.ToolDir("php", version)
+	ini, err := os.ReadFile(filepath.Join(dir, "php.ini"))
+	if err != nil {
+		return nil, errors.New("that PHP has no php.ini")
+	}
+	dlls, _ := filepath.Glob(filepath.Join(dir, "ext", "php_*.dll"))
+	var out []Extension
+	for _, d := range dlls {
+		name := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(d), "php_"), ".dll")
+		on := regexp.MustCompile(`(?m)^\s*` + extKey(name) + `\s*=\s*"?(php_)?` + regexp.QuoteMeta(name) + `(\.dll)?"?\s*(;.*)?$`).Match(ini)
+		out = append(out, Extension{Name: name, On: on})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out, nil
+}
+
+// SetExtension turns an extension on or off in a PHP version's php.ini.
+func (s *Stack) SetExtension(version, name string, on bool) error {
+	dir := s.ToolDir("php", version)
+	if !regexp.MustCompile(`^[a-z0-9_]{1,40}$`).MatchString(name) || !fileExists(filepath.Join(dir, "ext", "php_"+name+".dll")) {
+		return fmt.Errorf("this PHP has no %s extension", name)
+	}
+	path := filepath.Join(dir, "php.ini")
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	text := string(b)
+	key := extKey(name)
+	line := regexp.MustCompile(`(?m)^\s*;?\s*` + key + `\s*=\s*"?(php_)?` + regexp.QuoteMeta(name) + `(\.dll)?"?`)
+	if loc := line.FindStringIndex(text); loc != nil {
+		repl := key + "=" + name
+		if !on {
+			repl = ";" + repl
+		}
+		text = text[:loc[0]] + repl + text[loc[1]:]
+	} else if on {
+		text = strings.TrimRight(text, "\r\n") + "\r\n" + key + "=" + name + "\r\n"
+	}
+	return os.WriteFile(path, []byte(text), 0o644)
+}
