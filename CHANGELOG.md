@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.18.0 (2026-12-02)
+
+**Publish to a staging copy.**
+
+- **Try it on a staging copy first.** On the Publish tab of a project linked to a site, **Or try it on a staging copy first** has the server copy the site (its files and its databases) to another domain (`staging.` and the site's, by default), and links the project to the copy (for a private repository it shows the copy's own deploy key to add first: sites keep their own keys). Publish then deploys there, from whatever branch the project is on: a staging copy deploys the branch you publish (it says so), while a live site still refuses a branch it doesn't deploy.
+- **Push to the live site.** On a project linked to a staging copy, **Push to** the live site sends the copy's files, databases or both; the server keeps a safety snapshot of the live site first, and puts it back if the push fails. When the copy deploys another branch than the live site, it says to merge it, as the live site's next deploy would go back to its own. The site list marks staging copies. Needs Project OWN v0.25.0 or newer.
+- **A new branch is pushed for you.** Publish on a branch that isn't on the remote yet pushes it, with its upstream set, instead of skipping the push; the Publish tab says it's a new branch.
+
 ## v0.17.1 (2026-12-01)
 
 **Downloads that get there on slow, lossy routes.**
