@@ -359,6 +359,29 @@
       ]
     },
     {
+      "name": "wpcli",
+      "title": "WP-CLI",
+      "kind": "tool",
+      "description": "WordPress's command line. OWN DevKit uses it to move a WordPress site's database to and from your server: it changes the site's address everywhere in the database, PHP's serialized settings included.",
+      "homepage": "https://wp-cli.org",
+      "license": "MIT",
+      "bin": [],
+      "needs": [
+        "php"
+      ],
+      "versions": [
+        {
+          "version": "2.12.0",
+          "line": "2",
+          "url": "https://github.com/wp-cli/wp-cli/releases/download/v2.12.0/wp-cli-2.12.0.phar",
+          "sha256": "ce34ddd838f7351d6759068d09793f26755463b4a4610a5a5c0a97b68220d85c",
+          "format": "file",
+          "file": "wp-cli.phar",
+          "size": 7142777
+        }
+      ]
+    },
+    {
       "name": "xdebug",
       "title": "Xdebug",
       "kind": "tool",

@@ -803,6 +803,30 @@ var extras = []struct {
 			Description: "The classic MariaDB and MySQL manager. OWN DevKit serves it at phpmyadmin.localhost, signed in to the kit's MariaDB, on the newest PHP it supports.",
 			Bin:         []string{}, Versions: phpmyadmin()}
 	}},
+	{"wpcli", func() catalog.Tool {
+		return catalog.Tool{Name: "wpcli", Title: "WP-CLI", Kind: "tool", License: "MIT", Homepage: "https://wp-cli.org", Needs: []string{"php"},
+			Description: "WordPress's command line. OWN DevKit uses it to move a WordPress site's database to and from your server: it changes the site's address everywhere in the database, PHP's serialized settings included.",
+			Bin:         []string{}, Versions: wpcli()}
+	}},
+}
+
+// wpcli is WP-CLI's phar from its GitHub releases, with the SHA-256 it
+// publishes beside it.
+func wpcli() []catalog.Build {
+	r := github("wp-cli/wp-cli")
+	v := strings.TrimPrefix(r.TagName, "v")
+	name := "wp-cli-" + v + ".phar"
+	for _, a := range r.Assets {
+		if a.Name == name {
+			sum := strings.TrimPrefix(a.Digest, "sha256:")
+			if len(sum) != 64 {
+				sum = strings.Fields(getText(a.URL + ".sha256"))[0]
+			}
+			return []catalog.Build{{Version: v, Line: line(v, 1), Format: "file", File: "wp-cli.phar", URL: a.URL, Size: a.Size, SHA256: sum}}
+		}
+	}
+	die("WP-CLI release %s has no %s", r.TagName, name)
+	return nil
 }
 
 // addExtras puts the extras (all, or the ones named) into a catalog's
