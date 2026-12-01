@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -230,7 +231,41 @@ func phpProject(dir string, in *Info, has func(string) bool) {
 			in.Dev = append(in.Dev, Command{Name: "vite", Args: runScript(pm, "dev", "--port", "{port2}"), Show: pm + " run dev"})
 		}
 	}
+	if in.Kind == "laravel" {
+		in.Dev = append(in.Dev, laravelWorkers(dir, major(c.Require["laravel/framework"]))...)
+	}
 }
+
+// laravelWorkers run beside a Laravel app, as Laravel's own dev script
+// runs them: the queue, unless jobs run as they're dispatched (sync), with
+// queue:listen, which picks up code changes (queue:work would need a
+// restart); and the scheduler, when the app schedules something (with
+// nothing scheduled, it would only say so every minute).
+func laravelWorkers(dir, major string) []Command {
+	var out []Command
+	q := dotEnv(dir)["QUEUE_CONNECTION"]
+	if q == "" { // config/queue.php's default: database since Laravel 11
+		q = "sync"
+		if n, _ := strconv.Atoi(major); n >= 11 {
+			q = "database"
+		}
+	}
+	if q != "sync" && q != "null" {
+		out = append(out, Command{Name: "queue", Args: []string{"php", "artisan", "queue:listen", "--tries=1"}, Show: "php artisan queue:listen"})
+	}
+	for _, f := range []string{"routes/console.php", "bootstrap/app.php", "app/Console/Kernel.php"} {
+		if scheduleRe.MatchString(readAll(filepath.Join(dir, filepath.FromSlash(f)))) {
+			out = append(out, Command{Name: "schedule", Args: []string{"php", "artisan", "schedule:work"}, Show: "php artisan schedule:work"})
+			break
+		}
+	}
+	return out
+}
+
+// scheduleRe finds a scheduled task: Schedule::command(...) in
+// routes/console.php, ->withSchedule(...) in bootstrap/app.php, or
+// $schedule->... in an older app's Console Kernel (not commented out).
+var scheduleRe = regexp.MustCompile(`(?m)^\s*(Schedule::|->withSchedule\(|\$schedule->)`)
 
 // dotEnv reads .env, or .env.example when there's no .env yet.
 func dotEnv(dir string) map[string]string {

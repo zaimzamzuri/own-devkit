@@ -57,8 +57,35 @@ func TestDetect(t *testing.T) {
 	if got := shows(in.Setup); got != "composer install; copy .env.example .env; php artisan key:generate; php artisan migrate; npm install" {
 		t.Errorf("laravel setup: %s", got)
 	}
-	if len(in.Dev) != 1 || strings.Join(in.Dev[0].Args, " ") != "npm run dev -- --port {port2}" {
+	// no QUEUE_CONNECTION: Laravel 12's default is the database queue
+	if len(in.Dev) != 2 || strings.Join(in.Dev[0].Args, " ") != "npm run dev -- --port {port2}" || shows(in.Dev[1:]) != "php artisan queue:listen" ||
+		strings.Join(in.Dev[1].Args, " ") != "php artisan queue:listen --tries=1" {
 		t.Errorf("laravel dev: %+v", in.Dev)
+	}
+	// jobs run as dispatched; a scheduled task in routes/console.php
+	sched := Detect(write(t, filepath.Join(t.TempDir(), "crm"), map[string]string{
+		"composer.json":      `{"require":{"laravel/framework":"^12.0"}}`,
+		".env":               "QUEUE_CONNECTION=sync\n",
+		"routes/console.php": "<?php\n\nuse Illuminate\\Support\\Facades\\Schedule;\n\nSchedule::command('reports:send')->daily();\n",
+	}))
+	if shows(sched.Dev) != "php artisan schedule:work" {
+		t.Errorf("laravel with a schedule, sync queue: %+v", sched.Dev)
+	}
+	// Laravel 10: sync by default; the Kernel's example task is commented out
+	old := Detect(write(t, filepath.Join(t.TempDir(), "legacy-app"), map[string]string{
+		"composer.json":          `{"require":{"laravel/framework":"^10.0"}}`,
+		"app/Console/Kernel.php": "<?php\n    protected function schedule(Schedule $schedule): void\n    {\n        // $schedule->command('inspire')->hourly();\n    }\n",
+	}))
+	if len(old.Dev) != 0 {
+		t.Errorf("laravel 10, nothing to work: %+v", old.Dev)
+	}
+	old10 := Detect(write(t, filepath.Join(t.TempDir(), "legacy-queue"), map[string]string{
+		"composer.json":          `{"require":{"laravel/framework":"^10.0"}}`,
+		".env":                   "QUEUE_CONNECTION=redis\n",
+		"app/Console/Kernel.php": "<?php\n        $schedule->command('backup:run')->daily();\n",
+	}))
+	if shows(old10.Dev) != "php artisan queue:listen; php artisan schedule:work" {
+		t.Errorf("laravel 10 with redis and a schedule: %+v", old10.Dev)
 	}
 
 	next := write(t, filepath.Join(root, "site"), map[string]string{
