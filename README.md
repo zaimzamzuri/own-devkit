@@ -90,7 +90,7 @@ node = "24"
 
 | | |
 |---|---|
-| **Projects first** | Every folder is a project: Laravel, Symfony, WordPress, Next.js, Nuxt, Vite, Astro, SvelteKit, Express, Django, Flask, FastAPI, Go or a static site, read from its own files. Run installs what it needs, sets it up (composer install, npm install, `.env`, migrations) and starts its dev servers behind `NAME.localhost`. |
+| **Projects first** | Every folder is a project: Laravel, Symfony, WordPress, Next.js, Nuxt, Vite, Astro, SvelteKit, Express, Django, Flask, FastAPI, Rails, Sinatra or any Rack app, Go, or a static site, read from its own files. Run installs what it needs, sets it up (composer install, npm install, `.env`, migrations) and starts its dev servers behind `NAME.localhost`. |
 | **Free, and yours** | A portable local web development environment, free and open source: no licence key, no account, no paid tier. Your stack, your way, anywhere: the kit is one folder, and it's yours. |
 | **New or existing** | Drop a project folder in, or start from a template (Laravel, Next.js, Django, Go). |
 | **Pulse** | Visits with status and time, emails caught, PHP warnings with file and line, dev servers' output, live. |
@@ -126,11 +126,13 @@ node = "24"
 | **Python** | 3.15 · 3.14 · 3.13 | python.org's NuGet package |
 | **Go** | 1.27 · 1.26 | go.dev |
 | **Java** (Temurin JDK) | 25 · 21 · 17 | adoptium.net |
+| **Ruby** | 4.0 · 3.4 | RubyInstaller (rubyinstaller.org), unpacked with 7-Zip's own `7zr` |
 | **Bun** | 1 | github.com/oven-sh/bun |
 | **Deno** | 2 | github.com/denoland/deno |
 | **Composer** | 2 | getcomposer.org |
 | **MariaDB** | 12.3 · 11.8 | mariadb.org |
 | **PostgreSQL** | 19 · 18 | EnterpriseDB, postgresql.org's Windows builds |
+| **MySQL** | 9.7 · 8.4 | dev.mysql.com |
 | **Garnet** (Redis-compatible) | 2 | github.com/microsoft/garnet, on the .NET 10 runtime from dotnet.microsoft.com |
 | **SQLite** (command line) | 3 | sqlite.org |
 | **Adminer** | 6 | github.com/vrana/adminer |
