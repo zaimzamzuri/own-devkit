@@ -1,7 +1,8 @@
 package stack
 
 // Backups: every project, and the kit's databases and settings, kept by
-// restic in a folder you pick (another drive, a USB stick, a NAS share).
+// restic in a folder you pick (another drive, a USB stick, a NAS share),
+// on S3-compatible storage or on an SFTP server (backupdest.go).
 // Every backup is complete, but a file that didn't change is never stored
 // again, so a backup where little changed costs a few kilobytes. With a
 // password (the default), all of it is encrypted with one kept in the kit
@@ -33,6 +34,12 @@ import (
 
 // BackupSettings are where backups go, how often and for how long.
 type BackupSettings struct {
+	// Kind is where they go: "" a folder (Dest), "s3" S3-compatible
+	// storage, "sftp" an SFTP server. Keys and secrets for them are kept in
+	// data\backup, never here.
+	Kind       string     `json:"kind,omitempty"`
+	S3         *S3Dest    `json:"s3,omitempty"`
+	SFTP       *SFTPDest  `json:"sftp,omitempty"`
 	Dest       string     `json:"dest,omitempty"`
 	Auto       bool       `json:"auto,omitempty"`  // on a schedule while OWN DevKit is open
 	Every      int        `json:"every,omitempty"` // minutes between them; 0 is an hour
@@ -118,13 +125,9 @@ var backupExcludes = []string{"node_modules", "vendor", ".venv", "__pycache__", 
 
 func (s *Stack) backupDir() string { return s.DataDir("backup") }
 
-// BackupRepo is the restic repository, in the destination folder.
-func (s *Stack) BackupRepo() string {
-	if d := s.Settings().Backup.Dest; d != "" {
-		return filepath.Join(d, "OWN DevKit backups")
-	}
-	return ""
-}
+// BackupRepo is the restic repository: in the destination folder, a
+// bucket, or a folder on an SFTP server.
+func (s *Stack) BackupRepo() string { return s.Settings().Backup.Repo() }
 
 // BackupPassword is the backups' password, made the first time: six
 // groups of five letters and digits, easy to write down.
@@ -168,14 +171,20 @@ func (s *Stack) resticWith(ctx context.Context, noPassword bool, args ...string)
 	if noPassword {
 		args, pw = append(args, "--insecure-no-password"), ""
 	}
-	cmd := exec.CommandContext(ctx, s.resticExe(), args...)
-	cmd.Env = withEnv(os.Environ(), []string{
-		"RESTIC_REPOSITORY=" + s.BackupRepo(),
+	set := s.Settings().Backup
+	// remote backups: S3 keys in restic's environment, never on its command
+	// line; the SFTP command as an option (an error shows when restic runs)
+	remoteEnv, opts, _ := s.resticRemote(set)
+	cmd := exec.CommandContext(ctx, s.resticExe(), append(args, opts...)...)
+	cmd.Env = withEnv(os.Environ(), append([]string{
+		"RESTIC_REPOSITORY=" + set.Repo(),
 		"RESTIC_PASSWORD_FILE=" + pw,
 		"RESTIC_PASSWORD=",
 		"RESTIC_PASSWORD_COMMAND=",
 		"RESTIC_CACHE_DIR=" + filepath.Join(s.backupDir(), "cache"),
-	})
+		"AWS_ACCESS_KEY_ID=",
+		"AWS_SECRET_ACCESS_KEY=",
+	}, remoteEnv...))
 	hide(cmd)
 	return cmd
 }
@@ -189,7 +198,7 @@ func (s *Stack) SetBackupPassword(ctx context.Context, on bool) error {
 		return nil
 	}
 	pwFile := filepath.Join(s.backupDir(), "password")
-	if s.BackupRepo() != "" && s.Active("restic") != "" && fileExists(filepath.Join(s.BackupRepo(), "config")) {
+	if s.repoReady() {
 		args := []string{"key", "passwd", "--new-insecure-no-password"}
 		if on {
 			// a new password, never one shown before it was turned off (that
@@ -228,7 +237,11 @@ func (s *Stack) restic(ctx context.Context, args ...string) ([]byte, error) {
 	cmd.Stderr = &errb
 	out, err := cmd.Output()
 	if err != nil {
-		return out, fmt.Errorf("restic %s: %s", args[0], resticErr(errb.String()+string(out)))
+		printed := errb.String() + string(out)
+		if hint := remoteHint(s.Settings().Backup, printed); hint != "" {
+			return out, fmt.Errorf("%s (restic %s: %s)", hint, args[0], resticErr(printed))
+		}
+		return out, fmt.Errorf("restic %s: %s", args[0], resticErr(printed))
 	}
 	return out, nil
 }
@@ -251,8 +264,8 @@ func resticErr(printed string) string {
 
 // readyBackups gets restic and the repository ready.
 func (s *Stack) readyBackups(ctx context.Context, progress Progress) error {
-	if s.BackupRepo() == "" {
-		return errors.New("pick where backups go first: another drive, a USB stick or a shared folder")
+	if !s.Settings().Backup.Configured() || s.BackupRepo() == "" {
+		return errors.New("pick where backups go first: a folder (another drive, a USB stick, a shared folder), S3-compatible storage or an SFTP server")
 	}
 	if s.Active("restic") == "" {
 		t, err := catalog.Get("restic")
@@ -267,6 +280,9 @@ func (s *Stack) readyBackups(ctx context.Context, progress Progress) error {
 		if _, err := s.BackupPassword(); err != nil {
 			return err
 		}
+	}
+	if s.Settings().Backup.Remote() {
+		return s.readyRemote(ctx)
 	}
 	if fileExists(filepath.Join(s.BackupRepo(), "config")) {
 		return nil
@@ -454,21 +470,34 @@ func (s *Stack) BackupNow(ctx context.Context, step func(string), progress Progr
 
 var usage struct {
 	sync.Mutex
-	repo string
-	at   time.Time
-	n    int64
+	repo    string
+	at      time.Time
+	n       int64
+	running bool
 }
 
-// BackupUsage is the room all the backups take on their drive.
+// BackupUsage is the room all the backups take on their drive, or, for
+// remote backups, what restic stores there (asked in the background: 0
+// until it has answered).
 func (s *Stack) BackupUsage() int64 {
 	repo := s.BackupRepo()
-	if repo == "" || !fileExists(filepath.Join(repo, "config")) {
+	if !s.repoReady() {
 		return 0
 	}
 	usage.Lock()
 	defer usage.Unlock()
-	if usage.repo == repo && usage.at.After(s.Settings().Backup.Last) && time.Since(usage.at) < 10*time.Minute {
+	if usage.repo == repo && usage.at.After(s.Settings().Backup.Last) && (time.Since(usage.at) < 10*time.Minute || s.Settings().Backup.Remote()) {
 		return usage.n
+	}
+	if s.Settings().Backup.Remote() {
+		if !usage.running {
+			usage.running = true
+			go s.remoteUsage(repo)
+		}
+		if usage.repo == repo {
+			return usage.n
+		}
+		return 0
 	}
 	var n int64
 	filepath.WalkDir(repo, func(_ string, d fs.DirEntry, err error) error {
@@ -481,6 +510,32 @@ func (s *Stack) BackupUsage() int64 {
 	})
 	usage.repo, usage.at, usage.n = repo, time.Now(), n
 	return n
+}
+
+// remoteUsage asks restic what remote backups store, without locking them.
+func (s *Stack) remoteUsage(repo string) {
+	at := time.Now()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	out, err := s.restic(ctx, "stats", "--mode", "raw-data", "--json", "--no-lock")
+	var st struct {
+		Size int64 `json:"total_size"`
+	}
+	usage.Lock()
+	defer usage.Unlock()
+	usage.running = false
+	if s.BackupRepo() != repo {
+		return
+	}
+	if err != nil || json.Unmarshal(out, &st) != nil {
+		// not asked again until the next backup
+		if usage.repo != repo {
+			usage.n = 0
+		}
+		usage.repo, usage.at = repo, at
+		return
+	}
+	usage.repo, usage.at, usage.n = repo, at, st.Size
 }
 
 // Snapshot is one backup of a project, or of the kit.
@@ -498,7 +553,7 @@ type Snapshot struct {
 
 // Snapshots lists the backups, newest first.
 func (s *Stack) Snapshots(ctx context.Context) ([]Snapshot, error) {
-	if s.BackupRepo() == "" || s.Active("restic") == "" || !fileExists(filepath.Join(s.BackupRepo(), "config")) {
+	if !s.repoReady() {
 		return []Snapshot{}, nil
 	}
 	out, err := s.restic(ctx, "snapshots", "--json", "--tag", "own-devkit")
