@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.12.0 (2026-12-01)
+
+**Rails, out of the box.**
+
+- **Ruby's gems compile, with nothing to set up.** Gems with C code in them (Rails' puma, bootsnap, debug and many more) are compiled when they're installed, and on Windows that takes MSYS2's compilers. OWN DevKit now keeps **MSYS2** in the kit and sets it up as RubyInstaller's `ridk install` does: MSYS2's own base system from its GitHub releases (pinned to its SHA-256, unpacked by OWN DevKit itself), a system update, then the UCRT64 GCC toolchain, make and the usual build tools, every package checked against MSYS2's signatures by pacman. Ruby finds it through `MSYS2_PATH`, in projects, terminals and editors opened from OWN DevKit; it's never put on PATH, so its programs don't shadow Windows' or the kit's. It takes about 900 MB, once.
+- **It comes when it's needed.** A Rails app, or a Ruby project whose `Gemfile.lock` lists a gem that compiles (or that has no `Gemfile.lock` yet), gets MSYS2 when you press **Run**, before `bundle install`. A small Sinatra app on WEBrick doesn't. MSYS2 is in My kit too.
+- **A Rails template.** New project, **Rails**: Ruby, MSYS2 and Git if the kit lacks them, `gem install rails`, then `rails new`, Rails' own way (SQLite, Git with its `.gitignore`, so `config/master.key` stays out of the repository; Kamal, which deploys from WSL, Linux or a Mac, is left out), and it runs at `NAME.localhost`. Gems that bring their own MSYS2 packages (`image_processing` brings libvips) get them through the kit's MSYS2 too.
+- OWN DevKit unpacks `.tar.xz` downloads itself, and refuses any file in one that would land outside its folder.
+
 ## v0.11.0 (2026-12-01)
 
 **Step debugging, WordPress, and your data in.**

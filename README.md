@@ -92,7 +92,7 @@ node = "24"
 |---|---|
 | **Projects first** | Every folder is a project: Laravel, Symfony, WordPress, Next.js, Nuxt, Vite, Astro, SvelteKit, Express, Django, Flask, FastAPI, Rails, Sinatra or any Rack app, Go, or a static site, read from its own files. Run installs what it needs, sets it up (composer install, npm install, `.env`, migrations) and starts its dev servers behind `NAME.localhost`. |
 | **Free, and yours** | A portable local web development environment, free and open source: no licence key, no account, no paid tier. Your stack, your way, anywhere: the kit is one folder, and it's yours. |
-| **New or existing** | Drop a project folder in, or start from a template (Laravel, WordPress, Next.js, Django, Go). |
+| **New or existing** | Drop a project folder in, or start from a template (Laravel, WordPress, Next.js, Django, Rails, Go). |
 | **Pulse** | Visits with status and time, emails caught, PHP warnings with file and line, dev servers' output, live. |
 | **Share it** | To your phone on the same Wi-Fi (with a QR code), to your Tailscale devices, or to anyone with a public link through a Cloudflare tunnel: no account, no router settings. |
 | **Backups, on your schedule** | Every project and its database to another drive, a USB stick or a shared folder, from every 15 minutes to once a day, kept as long as you say. Each backup is complete, yet a file that didn't change is never stored again. Restore a whole project or only the files you pick. |
@@ -129,6 +129,7 @@ node = "24"
 | **Go** | 1.27 · 1.26 | go.dev |
 | **Java** (Temurin JDK) | 25 · 21 · 17 | adoptium.net |
 | **Ruby** | 4.0 · 3.4 | RubyInstaller (rubyinstaller.org), unpacked with 7-Zip's own `7zr` |
+| **MSYS2** (Ruby's compilers) | 2026.11 | msys2.org's GitHub releases; its packages from MSYS2's own repositories, each signature-checked |
 | **Bun** | 1 | github.com/oven-sh/bun |
 | **Deno** | 2 | github.com/denoland/deno |
 | **Composer** | 2 | getcomposer.org |
@@ -164,6 +165,7 @@ The list is made by `tools/catalog-gen` from each project's own release list; ea
 | PHP | `php.ini` from `php.ini-development`, with curl, fileinfo, gd, intl, mbstring, exif, mysqli, openssl, PDO (MySQL, PostgreSQL, SQLite), sqlite3, sodium and zip on; 512 MB memory, 64 MB uploads; Mozilla's CA list so HTTPS from PHP works; `mail()` to Mailpit |
 | Xdebug | off until you switch it on for a PHP version; then step debugging on 127.0.0.1:9003 for every request, giving up within 20 ms when no debugger listens |
 | Composer | `composer` works anywhere PHP is on PATH |
+| MSYS2 | set up as RubyInstaller's `ridk install` does: a system update, then the UCRT64 GCC toolchain and build tools; Ruby finds it through `MSYS2_PATH`; never on PATH; added for the Ruby projects that compile gems |
 | Node.js | npm and npx |
 | Python | pip (`pip` works, and `python -m pip`) |
 | MariaDB | its own data folder per version line; user root, no password, 127.0.0.1 only |
