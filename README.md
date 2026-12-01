@@ -112,6 +112,7 @@ node = "24"
 | **HTTPS, locally** | Every project at `https://NAME.localhost` too, with a certificate from the kit's own authority, trusted on your PC with one click. |
 | **Your databases, in the browser** | Adminer and phpMyAdmin at `adminer.localhost` and `phpmyadmin.localhost`, already signed in to the kit's MariaDB and PostgreSQL; a project's database opens with one click. |
 | **A Redis-compatible cache** | Garnet, Microsoft's Redis-compatible store, for caches, queues and sessions; new Laravel projects are pointed at it. |
+| **.htaccess, when you need it** | Turn on Apache for PHP projects: Caddy stays in front, and Apache reads each project's `.htaccess` (WordPress permalinks, rewrite rules, older PHP apps). |
 | **Mail that never leaves** | PHP's `mail()` goes to Mailpit's inbox in your browser. |
 | **Stacks for the team** | Ready-made stacks (Laravel, WordPress, Node.js + PostgreSQL, Python + PostgreSQL, Go + PostgreSQL), and `own-stack.json` to share yours. |
 | **Your own builds** | Add a PHP with extra extensions, or a nightly Node.js, from a folder or a zip. |
@@ -139,6 +140,7 @@ node = "24"
 | **phpMyAdmin** | 5.2 | phpmyadmin.net |
 | **Mailpit** | 1 | github.com/axllent/mailpit |
 | **Caddy** | 2 | github.com/caddyserver/caddy |
+| **Apache** (for `.htaccess`) | 2.4 | Apache Lounge (apachelounge.com), the build the Apache project points Windows users to |
 | **Git** | 2 (MinGit) | gitforwindows.org |
 | **restic** (for Backups) | 0.20 | github.com/restic/restic |
 | **VS Code** | 1 | code.visualstudio.com |
