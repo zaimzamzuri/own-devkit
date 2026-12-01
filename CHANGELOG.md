@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.7.0 (2026-12-01)
+
+**In the tray, and with Windows.**
+
+- **A tray icon.** Close the window and OWN DevKit stays in the tray: backups keep their schedule and what you run keeps running, while the window's browser engine is let go, so OWN DevKit takes about 20 MB there. Click the icon, or start OWN DevKit again, to open the window. Its menu backs up, stops everything (projects, their shares and the services), starts OWN DevKit with Windows, or quits. The first time, a note says it's still there. Settings, **Tray and startup**, turns it off: closing the window then quits, as before.
+- **Start with Windows.** OWN DevKit starts in the tray when you sign in, with the services you set to start with it, and with no admin rights (it's your own sign-in entry). A portable kit on another drive letter points Windows at itself again the next time it's opened. One OWN DevKit starts with Windows: turning it on for a kit replaces another kit's.
+- Starting OWN DevKit while it runs opens its window, from the tray too.
+- The Projects page leads with your projects: cards no longer say "not in Git", and cloning from a repository is the second way in.
+- The README and the website say what OWN DevKit is: a portable local web development environment for Windows, like Laragon, but free, and you own it.
+
 ## v0.6.0 (2026-12-01)
 
 **Backups your way.**
