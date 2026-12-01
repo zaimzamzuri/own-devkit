@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SignPath artifact configuration for OWN DevKit (slug: programs), as set up
+  in SignPath. The release workflow uploads both programs as one artifact
+  (a zip); SignPath signs each with Authenticode, and checks they are what
+  this release says: OWN DevKit, at the version being released.
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="OWN DevKit.exe" product-name="OWN DevKit" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+    <pe-file path="own.exe" product-name="OWN DevKit" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

@@ -26,6 +26,34 @@ jobs:
           go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$V" -o "dist/OWN DevKit.exe" ./cmd/devkit
           go build -trimpath -ldflags "-s -w -X main.version=$V" -o dist/own.exe ./cmd/own
           echo "V=$V" >> "$GITHUB_ENV"
+      # Code signing, free for open source: SignPath.io signs both programs
+      # with SignPath Foundation's certificate, after a person approves the
+      # request. Off until it's set up: the repository variable
+      # SIGNPATH_ORGANIZATION_ID and the secret SIGNPATH_API_TOKEN turn it
+      # on. See the code signing policy in README.md.
+      - name: Upload the programs to sign
+        id: unsigned
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-programs
+          path: |
+            dist/OWN DevKit.exe
+            dist/own.exe
+      - name: Sign them (SignPath)
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: own-devkit
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: programs
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: dist
+          parameters: |
+            version: "${{ env.V }}"
       - name: Package
         shell: pwsh
         run: |
