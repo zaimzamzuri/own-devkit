@@ -29,20 +29,42 @@ type updateState struct {
 	err     string
 }
 
-// viaScoop: OWN DevKit was installed with Scoop, which keeps the program
-// in scoop\apps\own-devkit\VERSION and updates it there. Swapping the files
-// itself would leave Scoop out of step, so it says how to update instead.
-func viaScoop() bool {
+// updatedBy is the command that updates OWN DevKit when a package manager
+// installed it: Scoop keeps the program in scoop\apps\own-devkit\VERSION,
+// winget in WinGet\Packages\zaimzamzuri.OWNDevKit_... (run through a link in
+// WinGet\Links). Swapping the files itself would leave the package manager
+// out of step, so it says how to update instead. "" otherwise.
+func updatedBy() string {
 	exe, err := os.Executable()
-	return err == nil && strings.Contains(strings.ToLower(filepath.ToSlash(exe)), "/scoop/apps/own-devkit/")
+	if err != nil {
+		return ""
+	}
+	return updatedByPath(exe)
+}
+
+func updatedByPath(exe string) string {
+	paths := []string{exe}
+	if real, err := filepath.EvalSymlinks(exe); err == nil {
+		paths = append(paths, real)
+	}
+	for _, p := range paths {
+		p = strings.ToLower(strings.ReplaceAll(p, `\`, "/"))
+		switch {
+		case strings.Contains(p, "/scoop/apps/own-devkit/"):
+			return "scoop update own-devkit"
+		case strings.Contains(p, "/microsoft/winget/packages/zaimzamzuri.owndevkit_"), strings.Contains(p, "/microsoft/winget/links/"):
+			return "winget upgrade zaimzamzuri.OWNDevKit"
+		}
+	}
+	return ""
 }
 
 func (s *Server) updateView() map[string]any {
 	s.upd.mu.Lock()
 	defer s.upd.mu.Unlock()
 	v := map[string]any{"dev": update.Dev(s.version), "auto": !s.stack.Settings().NoUpdateCheck}
-	if viaScoop() {
-		v["via"] = "scoop update own-devkit"
+	if by := updatedBy(); by != "" {
+		v["via"] = by
 	}
 	if !s.upd.checked.IsZero() {
 		v["checked"] = s.upd.checked.UTC().Format(time.RFC3339)
@@ -109,8 +131,8 @@ func (s *Server) updateInstall(r *http.Request) (any, error) {
 	if rel == nil || !update.Newer(s.version, rel.Tag) {
 		return nil, errors.New("there's no newer OWN DevKit: check first")
 	}
-	if viaScoop() {
-		return nil, errors.New("OWN DevKit came through Scoop: update it with scoop update own-devkit, in a terminal")
+	if by := updatedBy(); by != "" {
+		return nil, errors.New("OWN DevKit came through a package manager: update it with " + by + ", in a terminal")
 	}
 	exe, err := os.Executable()
 	if err != nil {

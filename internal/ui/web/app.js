@@ -731,7 +731,7 @@ function settingsPage() {
         h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: () => act(api('POST', '/api/update/check', {})) }, 'Check now'),
           u.available && !u.via ? h('button', { class: 'btn sm primary', onclick: updateNow }, 'Update and restart') : null,
           toggle(u.auto, 'Check once a day', (on) => act(api('POST', '/api/settings', { updateCheck: on })))),
-        u.via ? h('p', { class: 'small' }, 'Installed with Scoop, so Scoop updates it: ', h('code', {}, u.via), '.') : null,
+        u.via ? h('p', { class: 'small' }, 'Installed with a package manager, which updates it: ', h('code', {}, u.via), '.') : null,
         h('p', { class: 'small muted' }, 'A check asks GitHub which release is the latest; nothing about you or this PC is sent. An update is checked against its SHA-256 list.')]),
     serversPanel(),
     h('section', { class: 'panel' }, h('h2', {}, 'About'),
