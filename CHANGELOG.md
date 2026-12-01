@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.6.0 (2026-12-01)
+
+**Backups your way.**
+
+- **How often, and for how long.** Back up automatically every 15 or 30 minutes, every 1, 2, 3, 6 or 12 hours, or once a day, while OWN DevKit is open (or only when you press **Back up now**). Keep every backup for as many hours as you like, then one a day, one a week, one a month and one a year for as long as you say, or keep every backup forever. A change takes effect with the next backup.
+- **Restore only what you need.** **Restore** now opens the backup: browse its folders, or see just **what changed** in it since the backup before (new, changed, gone), and pick files and folders, or nothing for the whole project. Bring them back into a new folder beside the project, or **put them back** where they were: the project is backed up first, so what's replaced stays in History, and files made since stay. A project's database can be picked too, and comes back as a `.sql` file.
+- **A password, or not.** The backups can do without a password: then anyone who has their drive can open them, and there's no password to lose. Switch either way whenever you like; restic changes the key that opens them, so the backups already made stay, and nothing is copied again.
+- **Each backup is complete, yet only changes take space**, and the window now says so: History shows how much room all the backups take on the drive next to what full copies would (the demo kit: 144 KB, where full copies would take 912 KB), and each backup what it stored (`+16 KB stored`). The projects a backup found unchanged can be restored from it too.
+- Tidying old backups no longer stalls on a lock left by a restic that was stopped halfway: such locks are cleared first, and one in use is waited for.
+- Windows close with Esc. In the dark theme with Mica, faint text reads better over a bright desktop.
+- The README and the website lead with what OWN DevKit is for: your own stack, your way, anywhere. They also say that OWN DevKit isn't Project OWN Desktop, which runs the Project OWN server in WSL.
+
 ## v0.5.1 (2026-12-01)
 
 - **Each backup says what changed.** Backups works like Time Machine for your projects: every backup is every project as it was at that moment, and History now says, for each one, which projects had changed since the one before ("2 of 5 projects changed: landing, storefront", or "No changes"). Open one for the projects that changed, each with Restore; a project's own History tab shows how many of its files were new or changed each time.
