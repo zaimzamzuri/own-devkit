@@ -361,7 +361,7 @@ func (s *Stack) ReadyDBTool(ctx context.Context, tool, dbTool, db string) (strin
 			continue
 		}
 		if d, err := catalog.Get(name); err == nil && s.Active(name) != "" && !s.ours(d) && s.takenPort(d, s.portOf(d)) == 0 {
-			if err := s.Start(ctx, d); err != nil {
+			if err := s.EnsureStarted(ctx, d); err != nil {
 				return "", err
 			}
 		}

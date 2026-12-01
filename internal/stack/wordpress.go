@@ -196,10 +196,8 @@ func (s *Stack) ImportSQL(ctx context.Context, dbTool, db, file string) error {
 	if v == "" {
 		return errors.New(t.Title + " isn't in the kit")
 	}
-	if !s.ours(t) {
-		if err := s.Start(ctx, t); err != nil {
-			return err
-		}
+	if err := s.EnsureStarted(ctx, t); err != nil {
+		return err
 	}
 	if err := s.createDatabase(ctx, dbTool, db); err != nil {
 		return err

@@ -148,14 +148,14 @@ func (s *Stack) Prepare(ctx context.Context, in project.Info, step func(string),
 	for _, n := range in.Needs {
 		if t, err := catalog.Get(n.Tool); err == nil && t.Service != nil && !s.State(t).Running {
 			step("Starting " + t.Title)
-			if err := s.Start(ctx, t); err != nil {
+			if err := s.EnsureStarted(ctx, t); err != nil {
 				return err
 			}
 		}
 	}
 	// Mail goes to Mailpit when it's here.
 	if t, err := catalog.Get("mailpit"); err == nil && s.Active("mailpit") != "" && !s.State(t).Running {
-		s.Start(ctx, t)
+		s.EnsureStarted(ctx, t)
 	}
 	if in.DBTool != "" && in.Database != "" {
 		step("Making its database, " + in.Database)

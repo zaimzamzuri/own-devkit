@@ -226,6 +226,23 @@ func (s *Stack) lineOf(t catalog.Tool, version string) string {
 
 // Start starts a service with the version in use.
 func (s *Stack) Start(ctx context.Context, t catalog.Tool) error {
+	s.svcMu.Lock()
+	defer s.svcMu.Unlock()
+	return s.start(ctx, t)
+}
+
+// EnsureStarted starts a service unless the kit's own copy runs already
+// (a project's run, while another project's run may be starting it).
+func (s *Stack) EnsureStarted(ctx context.Context, t catalog.Tool) error {
+	s.svcMu.Lock()
+	defer s.svcMu.Unlock()
+	if s.ours(t) {
+		return nil
+	}
+	return s.start(ctx, t)
+}
+
+func (s *Stack) start(ctx context.Context, t catalog.Tool) error {
 	if t.Service == nil {
 		return fmt.Errorf("%s isn't a service", t.Title)
 	}
@@ -329,6 +346,12 @@ func (s *Stack) Start(ctx context.Context, t catalog.Tool) error {
 
 // Stop stops a service.
 func (s *Stack) Stop(ctx context.Context, t catalog.Tool) error {
+	s.svcMu.Lock()
+	defer s.svcMu.Unlock()
+	return s.stop(ctx, t)
+}
+
+func (s *Stack) stop(ctx context.Context, t catalog.Tool) error {
 	if t.Service == nil {
 		return fmt.Errorf("%s isn't a service", t.Title)
 	}

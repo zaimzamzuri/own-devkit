@@ -134,12 +134,14 @@ func (s *Stack) RefreshWeb(ctx context.Context) error {
 			return err
 		}
 	}
+	s.svcMu.Lock()
+	defer s.svcMu.Unlock()
 	if s.ours(t) {
-		if err := s.Stop(ctx, t); err != nil {
+		if err := s.stop(ctx, t); err != nil {
 			return err
 		}
 	}
-	return s.Start(ctx, t)
+	return s.start(ctx, t)
 }
 
 func hostPort(name string, port int) string {

@@ -47,6 +47,11 @@ type Stack struct {
 
 	mu       sync.Mutex
 	settings Settings
+	// svcMu: one service starts or stops at a time. Two projects run at
+	// once would otherwise both start the web server: the second copy
+	// fails on the port, yet its PID file is the one kept, and the kit no
+	// longer knows the copy that runs as its own.
+	svcMu sync.Mutex
 }
 
 // Settings are what the owner chose; they're saved in settings.json.
