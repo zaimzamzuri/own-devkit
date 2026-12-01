@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.8.0 (2026-12-01)
+
+**HTTPS, and your databases in the browser.**
+
+- **HTTPS for projects.** Settings, **HTTPS**: every project also answers at `https://NAME.localhost` (on 443, or a port of your choice, such as 8443 when something else has 443), with a certificate from a certificate authority of the kit's own, made in the kit. **Trust it on this PC** once (it's for your Windows user only, and Windows asks you to confirm), and Edge and Chrome show the padlock; Node.js projects started from OWN DevKit trust it too. Secure cookies, sign-in callbacks and service workers work as they do online, and the projects' links use HTTPS. A portable kit on another PC asks again; **Stop trusting it** takes it back out.
+- **Adminer and phpMyAdmin.** Add either (or both) in My kit, and they open at `adminer.localhost` and `phpmyadmin.localhost`, already signed in to the kit's databases: Adminer for MariaDB and PostgreSQL, phpMyAdmin for MariaDB. A project's database opens from its **Run** tab, or with Ctrl+K, and the database server and web server start if they weren't running. They answer this PC only, and refuse requests other websites send that would change something; phpMyAdmin's setup pages and internals are never served, and it checks for updates or sends reports nowhere. phpMyAdmin 5.2 runs on PHP 8.3 at the newest, so the kit adds PHP 8.3 beside your others if you don't have it, and uses it for phpMyAdmin alone.
+- **Garnet**, Microsoft's Redis-compatible cache store, as a service on 127.0.0.1:6379: Redis clients, and Laravel's cache, queues and sessions (Lua scripts included), talk to it as to Redis, and new Laravel projects are pointed at it. It runs on Microsoft's **.NET runtime**, which the kit adds with it and keeps in the kit: nothing is installed on the PC.
+- **SQLite**'s command line, `sqlite3`, from sqlite.org.
+- A tool's needs are added with it even when the tool was there already (adding Garnet again brings the .NET runtime).
+- The catalogue gains these five without moving any other tool's version: `catalog-gen -only` fetches just the tools it's given.
+
 ## v0.7.0 (2026-12-01)
 
 **In the tray, and with Windows.**
