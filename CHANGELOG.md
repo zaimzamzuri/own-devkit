@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.10.0 (2026-12-01)
+
+**.htaccess, when you need it.**
+
+- **Apache for PHP projects.** Settings, Projects: **Serve PHP projects with Apache, so their .htaccess rules work**. Caddy stays in front: `NAME.localhost`, HTTPS, sharing and Pulse are as before, and Caddy hands each PHP project to Apache, which serves it on a port of its own on 127.0.0.1 with its `.htaccess` read (WordPress permalinks, rewrite rules, older PHP apps), through the kit's PHP workers, each project on the PHP version it uses. PHP is told when a visit came over HTTPS. Apache is Apache Lounge's Windows build (the one the Apache project points Windows people to), added the first time, pinned to its published SHA-256; like PHP, it needs Microsoft's Visual C++ runtime, and OWN DevKit says so if the PC lacks it. `php_value` lines in `.htaccess` are for mod_php, which Windows' PHP doesn't have: put those settings in php.ini.
+- A project's Run tab says which server serves its PHP.
+
 ## v0.9.0 (2026-12-01)
 
 **Ruby, and MySQL.**
