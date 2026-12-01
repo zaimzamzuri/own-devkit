@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.13.0 (2026-12-01)
+
+**Laravel's workers, and Scoop.**
+
+- **A Laravel project runs its queue and its scheduler**, as Laravel's own dev script does, beside the site and Vite: `php artisan queue:listen --tries=1` (it picks up code changes as you make them) unless the queue is `sync`, and `php artisan schedule:work` when the app schedules something (`Schedule::` in `routes/console.php`, `->withSchedule(` in `bootstrap/app.php`, or a Console Kernel with tasks in it). Their output is in Pulse, and they stop with the project.
+- **Install with Scoop**: `scoop bucket add own https://github.com/zaimzamzuri/scoop-bucket`, then `scoop install own/own-devkit`. Scoop keeps the programs; your tools, databases and settings stay in `%LOCALAPPDATA%\OWN DevKit`, so `scoop update own-devkit` changes nothing else. Installed this way, OWN DevKit still says when a new release is out, and leaves the update to Scoop.
+
 ## v0.12.1 (2026-12-01)
 
 - **Two projects run at once start one web server.** Running several projects together (or one while a database browser opened) could start the web server twice: the second copy failed on the port, but its process ID was the one kept, so OWN DevKit took its own web server for another program's ("port taken") and left extra PHP workers behind. Services now start and stop one at a time, and a project's run uses the one that's already up.

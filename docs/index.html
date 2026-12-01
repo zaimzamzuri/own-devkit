@@ -20,7 +20,7 @@
   "description": "A free, portable local web development environment for Windows, and you own it: official builds of PHP, Node.js, Python, Go, Java, MariaDB, PostgreSQL and more, several versions side by side, with portable editors such as VS Code, kept in one folder or on a USB stick.",
   "url": "https://zaimzamzuri.github.io/own-devkit/",
   "downloadUrl": "https://github.com/zaimzamzuri/own-devkit/releases/latest",
-  "softwareVersion": "0.12.1",
+  "softwareVersion": "0.13.0",
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "Windows 10, Windows 11",
   "isAccessibleForFree": true,
@@ -503,14 +503,14 @@ footer a { color: var(--ink-2); }
 <section class="hero" id="install">
   <div class="wrap">
     <div>
-      <div class="kicker"><span><span class="dot"></span><b>v0.12.1</b></span><span>Windows 10 · 11</span><span>Free and open source</span></div>
+      <div class="kicker"><span><span class="dot"></span><b>v0.13.0</b></span><span>Windows 10 · 11</span><span>Free and open source</span></div>
       <h1><span class="line">Portable.</span><span class="line">Free.</span><span class="line accent">And you own it.</span></h1>
       <p class="lead"><strong>OWN DevKit</strong> is a portable local web development environment for Windows. Pick the PHP, Node.js, Python, Ruby, Go, Java and database versions you want, each from its makers' official build, and keep them <strong>side by side</strong>, switched with <code>own use php 8.3</code> or a click, or per project in <code>own.toml</code>. Drop a project in and it's set up and running at <code>NAME.localhost</code>. Your editor comes along (VS Code, VSCodium, Sublime Text, Neovim or a JetBrains IDE) with its extensions and settings, so a kit on a USB stick is the same on every PC. Your stack, your way, anywhere: free and open source, with no licence key, no account, no paid tier and nothing sent home.</p>
       <div class="cmd">
         <code><span class="p">PS&gt;</span><span class="k">irm</span> https://github.com/zaimzamzuri/own-devkit/releases/latest/download/install.ps1 | <span class="k">iex</span></code>
         <button class="copy" type="button" data-copy="irm https://github.com/zaimzamzuri/own-devkit/releases/latest/download/install.ps1 | iex">Copy</button>
       </div>
-      <p class="alt">Or download the <a href="https://github.com/zaimzamzuri/own-devkit/releases/latest">zip</a>, or the <a href="https://github.com/zaimzamzuri/own-devkit/releases/latest">portable zip</a> for a USB stick.</p>
+      <p class="alt">Or download the <a href="https://github.com/zaimzamzuri/own-devkit/releases/latest">zip</a>, or the <a href="https://github.com/zaimzamzuri/own-devkit/releases/latest">portable zip</a> for a USB stick. Or with Scoop: <code>scoop bucket add own https://github.com/zaimzamzuri/scoop-bucket</code>, then <code>scoop install own/own-devkit</code>.</p>
       <ul class="meta" aria-label="At a glance">
         <li>Free, no licence key</li><li>No admin rights</li><li>Official builds, SHA-256 pinned</li><li>Portable or installed</li><li>In the tray, from sign-in</li><li>No telemetry</li><li>AGPL-3.0</li>
       </ul>
@@ -858,7 +858,8 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
       <p class="intro">Every release is built by GitHub Actions on Windows, with a SHA-256 list, and written up in the <a href="https://github.com/zaimzamzuri/own-devkit/blob/main/CHANGELOG.md">changelog</a>.</p></div>
     </div>
     <ol class="river rv" reversed>
-      <li class="latest"><span class="v">v0.12.0</span><span class="d">Dec 1</span><p>Rails out of the box: MSYS2's compilers in the kit, and a Rails template.</p></li>
+      <li class="latest"><span class="v">v0.13.0</span><span class="d">Dec 1</span><p>Laravel projects run their queue and scheduler; install with Scoop.</p></li>
+      <li><span class="v">v0.12.0</span><span class="d">Dec 1</span><p>Rails out of the box: MSYS2's compilers in the kit, and a Rails template.</p></li>
       <li><span class="v">v0.11.0</span><span class="d">Dec 1</span><p>Step debugging with Xdebug and VS Code; a WordPress template; .sql import.</p></li>
       <li><span class="v">v0.10.0</span><span class="d">Dec 1</span><p>Apache for PHP projects, behind Caddy: their .htaccess rules work.</p></li>
       <li><span class="v">v0.9.0</span><span class="d">Dec 1</span><p>Ruby: Rails, Sinatra and Rack apps run from their own files. MySQL, beside MariaDB.</p></li>

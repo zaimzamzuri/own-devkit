@@ -46,6 +46,15 @@ irm https://github.com/zaimzamzuri/own-devkit/releases/latest/download/install.p
 
 It downloads the latest release, checks it against the release's SHA-256 list, puts it in `%LOCALAPPDATA%\Programs\OWN DevKit`, adds a Start menu entry and opens it. **No admin rights.**
 
+Or with [Scoop](https://scoop.sh):
+
+```powershell
+scoop bucket add own https://github.com/zaimzamzuri/scoop-bucket
+scoop install own/own-devkit
+```
+
+Scoop keeps the programs and updates them (`scoop update own-devkit`); your tools, databases and settings stay in `%LOCALAPPDATA%\OWN DevKit` either way.
+
 Or grab a zip from [Releases](https://github.com/zaimzamzuri/own-devkit/releases/latest): `windows-x64` to unzip anywhere, or `portable` (with a `portable.txt` beside the program, so everything stays in that folder: put it on a USB stick).
 
 Needs Windows 10 or 11, 64-bit. The window uses WebView2 (built into Windows 11, and into Windows 10 with Microsoft Edge); without it, the window opens in your browser.
@@ -90,7 +99,7 @@ node = "24"
 
 | | |
 |---|---|
-| **Projects first** | Every folder is a project: Laravel, Symfony, WordPress, Next.js, Nuxt, Vite, Astro, SvelteKit, Express, Django, Flask, FastAPI, Rails, Sinatra or any Rack app, Go, or a static site, read from its own files. Run installs what it needs, sets it up (composer install, npm install, `.env`, migrations) and starts its dev servers behind `NAME.localhost`. |
+| **Projects first** | Every folder is a project: Laravel, Symfony, WordPress, Next.js, Nuxt, Vite, Astro, SvelteKit, Express, Django, Flask, FastAPI, Rails, Sinatra or any Rack app, Go, or a static site, read from its own files. Run installs what it needs, sets it up (composer install, npm install, `.env`, migrations) and starts its dev servers behind `NAME.localhost`, with a Laravel app's queue and scheduler. |
 | **Free, and yours** | A portable local web development environment, free and open source: no licence key, no account, no paid tier. Your stack, your way, anywhere: the kit is one folder, and it's yours. |
 | **New or existing** | Drop a project folder in, or start from a template (Laravel, WordPress, Next.js, Django, Rails, Go). |
 | **Pulse** | Visits with status and time, emails caught, PHP warnings with file and line, dev servers' output, live. |
