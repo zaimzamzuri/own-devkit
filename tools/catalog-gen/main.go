@@ -111,9 +111,10 @@ type ghRelease struct {
 	TagName string `json:"tag_name"`
 	Body    string `json:"body"`
 	Assets  []struct {
-		Name string `json:"name"`
-		URL  string `json:"browser_download_url"`
-		Size int64  `json:"size"`
+		Name   string `json:"name"`
+		URL    string `json:"browser_download_url"`
+		Size   int64  `json:"size"`
+		Digest string `json:"digest"` // sha256:..., which GitHub keeps for each file
 	} `json:"assets"`
 }
 
@@ -648,6 +649,34 @@ func ruby() []catalog.Build {
 	return out
 }
 
+// msys2 is MSYS2's base system, from its own releases on GitHub, with the
+// SHA-256 GitHub keeps for the file (MSYS2 publishes one beside it too).
+// It comes as .tar.xz, which OWN DevKit unpacks itself.
+func msys2() []catalog.Build {
+	var rels []ghRelease
+	getJSON("https://api.github.com/repos/msys2/msys2-installer/releases?per_page=10", &rels)
+	var r ghRelease
+	for _, x := range rels { // the newest dated release, not the nightly
+		if regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`).MatchString(x.TagName) && x.TagName > r.TagName {
+			r = x
+		}
+	}
+	day := strings.ReplaceAll(r.TagName, "-", "") // 2026-11-20
+	name := "msys2-base-x86_64-" + day + ".tar.xz"
+	for _, a := range r.Assets {
+		if a.Name == name {
+			sum := strings.TrimPrefix(a.Digest, "sha256:")
+			if len(sum) != 64 {
+				sum = strings.Fields(getText(a.URL + ".sha256"))[0]
+			}
+			v := strings.ReplaceAll(r.TagName, "-", ".")
+			return []catalog.Build{{Version: v, Line: line(v, 1), Format: "tar.xz", Strip: 1, URL: a.URL, Size: a.Size, SHA256: sum}}
+		}
+	}
+	die("MSYS2 release %s has no %s", r.TagName, name)
+	return nil
+}
+
 // mysql is Oracle's MySQL, its long-term-support lines, from its own
 // download site (the version from the server's tags on GitHub).
 func mysql() []catalog.Build {
@@ -721,8 +750,13 @@ var extras = []struct {
 }{
 	{"ruby", func() catalog.Tool {
 		return catalog.Tool{Name: "ruby", Title: "Ruby", Kind: "language", License: "Ruby or BSD-2-Clause", Homepage: "https://rubyinstaller.org",
-			Description: "Ruby from RubyInstaller, the Windows build the Ruby community uses, with gem and Bundler. For Rails, Sinatra and any Rack app. Gems that need compiling want RubyInstaller's MSYS2 toolchain: ridk install, in a terminal from OWN DevKit.",
+			Description: "Ruby from RubyInstaller, the Windows build the Ruby community uses, with gem and Bundler. For Rails, Sinatra and any Rack app. Gems with C code in them are compiled with MSYS2, which OWN DevKit adds for the Ruby projects that need it.",
 			Bin:         []string{"bin"}, Versions: ruby()}
+	}},
+	{"msys2", func() catalog.Tool {
+		return catalog.Tool{Name: "msys2", Title: "MSYS2", Kind: "tool", License: "BSD-3-Clause, and each package its own", Homepage: "https://www.msys2.org",
+			Description: "The compilers and build tools Ruby's gems with C code in them are built with (Rails' puma, bootsnap and more), set up as RubyInstaller's ridk install does: MSYS2's UCRT64 GCC, make and friends. Ruby finds it in the kit; it isn't put on PATH.",
+			Bin:         []string{}, Versions: msys2()}
 	}},
 	{"mysql", func() catalog.Tool {
 		return catalog.Tool{Name: "mysql", Title: "MySQL", Kind: "database", License: "GPL-2.0", Homepage: "https://dev.mysql.com",

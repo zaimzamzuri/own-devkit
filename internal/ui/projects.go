@@ -219,9 +219,14 @@ var templates = map[string]struct {
 	// args, run in the projects folder; NAME is the new project's name.
 	args [][]string
 }{
-	"laravel":   {"Laravel", []project.Need{{Tool: "php", Min: "8.2"}, {Tool: "composer"}}, [][]string{{"composer", "create-project", "laravel/laravel", "NAME", "--no-interaction"}}},
-	"next":      {"Next.js", []project.Need{{Tool: "node", Min: "20"}}, [][]string{{"npx", "--yes", "create-next-app@latest", "NAME", "--yes", "--use-npm"}}},
-	"django":    {"Django", []project.Need{{Tool: "python"}}, nil},
+	"laravel": {"Laravel", []project.Need{{Tool: "php", Min: "8.2"}, {Tool: "composer"}}, [][]string{{"composer", "create-project", "laravel/laravel", "NAME", "--no-interaction"}}},
+	"next":    {"Next.js", []project.Need{{Tool: "node", Min: "20"}}, [][]string{{"npx", "--yes", "create-next-app@latest", "NAME", "--yes", "--use-npm"}}},
+	"django":  {"Django", []project.Need{{Tool: "python"}}, nil},
+	// Rails' generator compiles gems (MSYS2) and starts a Git repository,
+	// whose .gitignore keeps config/master.key out of it. Kamal deploys
+	// from WSL, Linux or a Mac, and its setup fails on Windows with Ruby 4.0
+	// (net-ssh wants fiddle, no longer a default gem): left out.
+	"rails":     {"Rails", []project.Need{{Tool: "ruby"}, {Tool: "msys2"}, {Tool: "git"}}, [][]string{{"gem", "install", "rails", "--no-document"}, {"rails", "new", "NAME", "--skip-kamal"}}},
 	"go":        {"Go", []project.Need{{Tool: "go"}}, nil},
 	"wordpress": {"WordPress", []project.Need{{Tool: "php"}, {Tool: "mariadb"}}, nil},
 }

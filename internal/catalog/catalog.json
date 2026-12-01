@@ -435,7 +435,7 @@
       "name": "ruby",
       "title": "Ruby",
       "kind": "language",
-      "description": "Ruby from RubyInstaller, the Windows build the Ruby community uses, with gem and Bundler. For Rails, Sinatra and any Rack app. Gems that need compiling want RubyInstaller's MSYS2 toolchain: ridk install, in a terminal from OWN DevKit.",
+      "description": "Ruby from RubyInstaller, the Windows build the Ruby community uses, with gem and Bundler. For Rails, Sinatra and any Rack app. Gems with C code in them are compiled with MSYS2, which OWN DevKit adds for the Ruby projects that need it.",
       "homepage": "https://rubyinstaller.org",
       "license": "Ruby or BSD-2-Clause",
       "bin": [
@@ -459,6 +459,26 @@
           "format": "7z",
           "strip": 1,
           "size": 16051693
+        }
+      ]
+    },
+    {
+      "name": "msys2",
+      "title": "MSYS2",
+      "kind": "tool",
+      "description": "The compilers and build tools Ruby's gems with C code in them are built with (Rails' puma, bootsnap and more), set up as RubyInstaller's ridk install does: MSYS2's UCRT64 GCC, make and friends. Ruby finds it in the kit; it isn't put on PATH.",
+      "homepage": "https://www.msys2.org",
+      "license": "BSD-3-Clause, and each package its own",
+      "bin": [],
+      "versions": [
+        {
+          "version": "2026.11.20",
+          "line": "2026",
+          "url": "https://github.com/msys2/msys2-installer/releases/download/2026-11-20/msys2-base-x86_64-20261120.tar.xz",
+          "sha256": "bd267f65e3656706d5e3b27d4f7d6c498e8ee3a54fcc3be200b7079bfc01f74a",
+          "format": "tar.xz",
+          "strip": 1,
+          "size": 42463788
         }
       ]
     },

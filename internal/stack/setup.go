@@ -74,6 +74,10 @@ func (s *Stack) afterPlace(ctx context.Context, t catalog.Tool, dir string) erro
 				return fmt.Errorf("pip couldn't be set up: %v: %s", err, lastLines(string(out), 3))
 			}
 		}
+	case "msys2":
+		if runtime.GOOS == "windows" {
+			return s.setUpMSYS2(ctx, dir)
+		}
 	}
 	return nil
 }

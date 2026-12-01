@@ -114,7 +114,7 @@ function toggle(checked, label, onchange, title) {
 // ------------------------------------------------------------ state
 
 const S = { view: 'projects', sel: null, tab: 'run', d: null, projects: [], presets: [], pulse: [], seq: 0, log: null, share: null, kit: 'editors', open: null, ext: {}, extAll: false };
-const MARK = { php: 'php', node: 'js', python: 'py', go: 'go', java: 'jdk', bun: 'bun', deno: 'dno', composer: 'cmp', mariadb: 'mdb', postgresql: 'pg', garnet: 'kv', sqlite: 'sq3', dotnet: 'net', mysql: 'my', ruby: 'rb', apache: 'apa', '7zip': '7z', adminer: 'adm', phpmyadmin: 'pma', mailpit: '@', caddy: 'web',
+const MARK = { php: 'php', node: 'js', python: 'py', go: 'go', java: 'jdk', bun: 'bun', deno: 'dno', composer: 'cmp', mariadb: 'mdb', postgresql: 'pg', garnet: 'kv', sqlite: 'sq3', dotnet: 'net', mysql: 'my', ruby: 'rb', msys2: 'gcc', apache: 'apa', '7zip': '7z', adminer: 'adm', phpmyadmin: 'pma', mailpit: '@', caddy: 'web',
   git: 'git', cloudflared: 'cf', vscode: 'VS', vscodium: 'Vo', sublime: 'ST', notepadpp: 'N++', neovim: 'nv', phpstorm: 'PS', webstorm: 'WS', pycharm: 'PC', intellij: 'IJ', goland: 'GO' };
 const tool = (name) => S.d && S.d.tools.find((t) => t.name === name);
 const installedOf = (t) => t.versions.filter((v) => v.installed);
@@ -215,6 +215,7 @@ const LOOKS = {
   next: ['#0e1626', '#dde7f7', '#60a5fa'], nuxt: ['#0f1a14', '#d7ebdd', '#4ade80'], vite: ['#140f22', '#e4dcf7', '#c084fc'], astro: ['#1a0f1f', '#f3dcf2', '#f472b6'],
   sveltekit: ['#1f120e', '#f7dfd6', '#fb923c'], node: ['#0f1a12', '#d4ecd9', '#4ade80'], express: ['#121418', '#c7cdd5', '#a3abb6'], fastify: ['#121418', '#c7cdd5', '#a3abb6'],
   django: ['#0f1d17', '#d1ebe0', '#34d399'], flask: ['#121418', '#d1d5db', '#9ca3af'], fastapi: ['#0d1c1b', '#ccf0ea', '#2dd4bf'], python: ['#10181f', '#d4e4f0', '#38bdf8'],
+  rails: ['#1f0f10', '#f5d9da', '#f87171'], ruby: ['#1f0f12', '#f3d6dc', '#fb7185'], sinatra: ['#141414', '#e8e8e8', '#fb7185'], rack: ['#141414', '#e8e8e8', '#fb7185'],
   go: ['#0e1a24', '#d2e9f5', '#22d3ee'], static: ['#16161a', '#d4d4d8', '#f59e0b'], folder: ['#121418', '#a3abb6', '#4b5563'], empty: ['#111317', '#4b5563', '#2a3038'],
 };
 
@@ -281,7 +282,7 @@ function card(p) {
 
 const TEMPLATES = [
   ['laravel', 'Laravel', 'PHP, Composer, Vite'], ['wordpress', 'WordPress', 'PHP, its database, wp-config.php'], ['next', 'Next.js', 'React, Node.js'], ['django', 'Django', 'Python, its own .venv'],
-  ['go', 'Go', 'A small web server'], ['php', 'PHP page', 'index.php'], ['html', 'HTML page', 'index.html'], ['', 'Empty folder', 'Bring your own'],
+  ['rails', 'Rails', 'Ruby, SQLite, its compilers'], ['go', 'Go', 'A small web server'], ['php', 'PHP page', 'index.php'], ['html', 'HTML page', 'index.html'], ['', 'Empty folder', 'Bring your own'],
 ];
 
 function newProject(pick) {
@@ -293,7 +294,7 @@ function newProject(pick) {
   draw();
   const close = modal([h('h3', {}, 'New project'),
     h('div', { class: 'field' }, h('label', {}, 'Name'), name), h('div', { class: 'field' }, h('label', {}, 'Start from'), tiles),
-    h('p', { class: 'small muted' }, 'Laravel, Next.js and Django come from their makers\' own starters (composer, npx, pip); what they need is installed first.'),
+    h('p', { class: 'small muted' }, 'Laravel, Next.js, Django and Rails come from their makers\' own starters (composer, npx, pip, gem), WordPress from wordpress.org; what they need is installed first.'),
     err,
     h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: () => close() }, 'Cancel'), h('button', { class: 'btn primary', onclick: async () => {
       const n = name.value.trim();

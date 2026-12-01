@@ -26,4 +26,7 @@ func alive(pid int) bool { return syscall.Kill(pid, 0) == nil }
 
 func kill(pid int) error { return syscall.Kill(-pid, syscall.SIGTERM) }
 
+// stopProcessesIn only matters on Windows (MSYS2).
+func stopProcessesIn(dir string) {}
+
 const exeSuffix = ""

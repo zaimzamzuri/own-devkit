@@ -287,6 +287,8 @@ func (s *Stack) installBuild(ctx context.Context, t catalog.Tool, b catalog.Buil
 		err = unzip(archive, tmp, b.Strip, b.Prefix)
 	case "7z":
 		err = s.un7z(ctx, archive, tmp, b.Strip, progress)
+	case "tar.xz":
+		err = untarXZ(archive, tmp, b.Strip)
 	case "file":
 		err = copyFile(archive, filepath.Join(tmp, b.File))
 	default:

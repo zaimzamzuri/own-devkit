@@ -474,7 +474,29 @@ func rubyProject(dir string, in *Info, has func(string) bool) {
 		}
 		in.Dev = []Command{{Name: "web", Args: []string{"bundle", "exec", "rackup", "-p", "{port}", "-o", "127.0.0.1"}, Show: "bundle exec rackup", Serves: true}}
 	}
-	in.Notes = append(in.Notes, "Gems that need compiling want RubyInstaller's MSYS2 toolchain: if bundle install stops at one, run ridk install in this project's terminal.")
+	if in.Kind == "rails" || rubyCompiles(readAll(filepath.Join(dir, "Gemfile.lock"))) {
+		in.Needs = append(in.Needs, Need{Tool: "msys2"})
+		in.Notes = append(in.Notes, "Gems with C code in them are compiled with MSYS2's compilers, which OWN DevKit adds once (about 1 GB).")
+	}
+}
+
+// compiledGems have C code that's compiled on install, with no ready-made
+// Windows build (or not always one).
+var compiledGems = regexp.MustCompile(`(?m)^    (puma|nio4r|bcrypt|bootsnap|msgpack|debug|websocket-driver|eventmachine|thin|json|racc|bigdecimal|date|io-console|psych|stringio|strscan|redcarpet|hiredis|pg|mysql2|trilogy|byebug|unf_ext|oj|sassc|escape_utils|ed25519|bcrypt_pbkdf|curb|charlock_holmes) \(([^)]*)\)$`)
+
+// rubyCompiles says whether bundle install would compile something: a
+// Gemfile.lock that names a gem with C code (and not its ready-made
+// Windows build), or none yet, when there's no telling.
+func rubyCompiles(lock string) bool {
+	if lock == "" {
+		return true
+	}
+	for _, m := range compiledGems.FindAllStringSubmatch(lock, -1) {
+		if !strings.Contains(m[2], "mingw") {
+			return true
+		}
+	}
+	return false
 }
 
 // railsAdapter is the database adapter config/database.yml names first.

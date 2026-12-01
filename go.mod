@@ -4,6 +4,7 @@ go 1.26.0
 
 require (
 	github.com/jchv/go-webview2 v0.0.0-20260205173254-56598839c808
+	github.com/ulikunitz/xz v0.5.18
 	golang.org/x/sys v0.50.0
 	rsc.io/qr v0.2.0
 )

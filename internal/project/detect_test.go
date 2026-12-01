@@ -151,14 +151,14 @@ func TestRuby(t *testing.T) {
 	if rails.Kind != "rails" || rails.Title != "Rails 8" || rails.Serve != "proxy" || rails.DBTool != "mariadb" || rails.Database != "my_blog_development" {
 		t.Errorf("rails: %+v", rails)
 	}
-	if needs(rails) != "ruby>=3.4 mariadb" || rails.Env["DATABASE_URL"] != "mysql2://root@{dbhost}/my_blog_development" {
+	if needs(rails) != "ruby>=3.4 mariadb msys2" || rails.Env["DATABASE_URL"] != "mysql2://root@{dbhost}/my_blog_development" {
 		t.Errorf("rails needs %s, env %v", needs(rails), rails.Env)
 	}
 	if len(rails.Setup) != 2 || rails.Setup[0].Unless != "bundled" || rails.Setup[1].Show != "bin/rails db:prepare" || rails.Dev[0].Show != "bin/rails server" {
 		t.Errorf("rails steps: %+v / %+v", rails.Setup, rails.Dev)
 	}
 	pg := Detect(write(t, t.TempDir(), map[string]string{"Gemfile": "gem 'rails'\n", "config/database.yml": "default:\n  adapter: postgresql\n", ".ruby-version": "ruby-4.0.1\n"}))
-	if pg.DBTool != "postgresql" || !strings.HasPrefix(pg.Env["DATABASE_URL"], "postgresql://postgres@{dbhost}/") || needs(pg) != "ruby>=4.0 postgresql" {
+	if pg.DBTool != "postgresql" || !strings.HasPrefix(pg.Env["DATABASE_URL"], "postgresql://postgres@{dbhost}/") || needs(pg) != "ruby>=4.0 postgresql msys2" {
 		t.Errorf("rails on PostgreSQL: %+v", pg)
 	}
 	lite := Detect(write(t, t.TempDir(), map[string]string{"Gemfile": "gem \"rails\"\n", "config/database.yml": "default:\n  adapter: sqlite3\n"}))
@@ -172,5 +172,22 @@ func TestRuby(t *testing.T) {
 	gem := Detect(write(t, t.TempDir(), map[string]string{"Gemfile": "gemspec\n"}))
 	if gem.Kind != "ruby" || gem.Serve != "" || len(gem.Dev) != 0 {
 		t.Errorf("a gem: %+v", gem)
+	}
+	// MSYS2's compilers: for Rails, and for gems with C code to compile
+	small := Detect(write(t, t.TempDir(), map[string]string{"Gemfile": "gem \"sinatra\"\n", "config.ru": "run App\n",
+		"Gemfile.lock": "GEM\n  specs:\n    mustermann (3.0.3)\n    sinatra (4.1.1)\n    webrick (1.9.1)\n    ffi (1.17.2-x64-mingw-ucrt)\n    nokogiri (1.18.9-x64-mingw-ucrt)\n      racc (~> 1.4)\n"}))
+	if needs(small) != "ruby" {
+		t.Errorf("no gem to compile, yet it needs %s", needs(small))
+	}
+	for lock, want := range map[string]bool{
+		"":                                     true, // no telling yet
+		"GEM\n  specs:\n    puma (7.0.4)\n":    true,
+		"GEM\n  specs:\n    bcrypt (3.1.20)\n": true,
+		"GEM\n  specs:\n    rack (3.2.3)\n":    false,
+		"GEM\n  specs:\n    json (2.15.0-x64-mingw-ucrt)\n": false,
+	} {
+		if rubyCompiles(lock) != want {
+			t.Errorf("rubyCompiles(%q) = %v", lock, !want)
+		}
 	}
 }

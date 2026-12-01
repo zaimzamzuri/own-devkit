@@ -176,6 +176,8 @@ func (s *Stack) kitEnv() []string {
 	if s.Settings().HTTPS && fileExists(s.localCAFile()) {
 		env = append(env, "NODE_EXTRA_CA_CERTS="+s.localCAFile())
 	}
+	// Ruby compiles gems with the kit's MSYS2
+	env = append(env, s.msys2Env()...)
 	if !s.Portable {
 		return env
 	}
