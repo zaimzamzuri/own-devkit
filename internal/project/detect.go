@@ -52,6 +52,9 @@ type Info struct {
 	Database string   `json:"database,omitempty"`
 	DBTool   string   `json:"dbTool,omitempty"`
 	Notes    []string `json:"notes,omitempty"`
+	// Env is what its commands are told besides; {dbhost} is the
+	// database server's 127.0.0.1:port.
+	Env map[string]string `json:"env,omitempty"`
 }
 
 // Detect reads a project folder.
@@ -63,6 +66,8 @@ func Detect(dir string) Info {
 		wordpress(dir, &in)
 	case has("composer.json"):
 		phpProject(dir, &in, has)
+	case has("Gemfile"): // before package.json: Rails apps often have one too
+		rubyProject(dir, &in, has)
 	case has("package.json"):
 		nodeProject(dir, &in, has)
 	case has("manage.py") || has("requirements.txt") || has("pyproject.toml"):
@@ -424,6 +429,72 @@ func pythonMin(dir string) string {
 func readAll(path string) string {
 	b, _ := os.ReadFile(path)
 	return string(b)
+}
+
+// ---- Ruby
+
+func rubyProject(dir string, in *Info, has func(string) bool) {
+	gemfile := readAll(filepath.Join(dir, "Gemfile"))
+	gem := func(name string) bool {
+		return regexp.MustCompile(`(?m)^\s*gem\s+["']` + regexp.QuoteMeta(name) + `["']`).MatchString(gemfile)
+	}
+	in.Kind, in.Title, in.Serve = "ruby", "Ruby", ""
+	in.Needs = []Need{{Tool: "ruby", Min: rubyMin(dir, gemfile)}}
+	in.Setup = []Command{{Name: "install", Args: []string{"bundle", "install"}, Show: "bundle install", Unless: "bundled"}}
+	switch {
+	case gem("rails") || has("bin/rails"):
+		in.Kind, in.Title, in.Serve = "rails", "Rails", "proxy"
+		if m := regexp.MustCompile(`(?m)^\s*gem\s+["']rails["']\s*,\s*["'][~><=\s]*(\d+)`).FindStringSubmatch(gemfile); m != nil {
+			in.Title += " " + m[1]
+		}
+		scheme := ""
+		switch railsAdapter(dir) {
+		case "mysql2", "trilogy":
+			in.DBTool, scheme = "mariadb", railsAdapter(dir)
+		case "postgresql":
+			in.DBTool, scheme = "postgresql", "postgresql"
+		}
+		if in.DBTool != "" {
+			user := "root"
+			if in.DBTool == "postgresql" {
+				user = "postgres"
+			}
+			in.Database = dbName(in.Name) + "_development"
+			in.Needs = append(in.Needs, Need{Tool: in.DBTool})
+			// Rails takes the kit's database server from DATABASE_URL, over
+			// whatever config/database.yml says for development
+			in.Env = map[string]string{"DATABASE_URL": scheme + "://" + user + "@{dbhost}/" + in.Database}
+		}
+		in.Setup = append(in.Setup, Command{Name: "db", Args: []string{"ruby", "bin/rails", "db:prepare"}, Show: "bin/rails db:prepare", Unless: "migrated"})
+		in.Dev = []Command{{Name: "web", Args: []string{"ruby", "bin/rails", "server", "-p", "{port}", "-b", "127.0.0.1"}, Show: "bin/rails server", Serves: true}}
+	case has("config.ru"):
+		in.Kind, in.Title, in.Serve = "rack", "Rack", "proxy"
+		if gem("sinatra") {
+			in.Kind, in.Title = "sinatra", "Sinatra"
+		}
+		in.Dev = []Command{{Name: "web", Args: []string{"bundle", "exec", "rackup", "-p", "{port}", "-o", "127.0.0.1"}, Show: "bundle exec rackup", Serves: true}}
+	}
+	in.Notes = append(in.Notes, "Gems that need compiling want RubyInstaller's MSYS2 toolchain: if bundle install stops at one, run ridk install in this project's terminal.")
+}
+
+// railsAdapter is the database adapter config/database.yml names first.
+func railsAdapter(dir string) string {
+	if m := regexp.MustCompile(`(?m)^\s*adapter:\s*["']?(\w+)`).FindStringSubmatch(readAll(filepath.Join(dir, "config", "database.yml"))); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
+// rubyMin is the lowest Ruby line a project asks for: .ruby-version, or
+// the Gemfile's ruby line.
+func rubyMin(dir, gemfile string) string {
+	if v := strings.TrimPrefix(strings.TrimSpace(readAll(filepath.Join(dir, ".ruby-version"))), "ruby-"); v != "" {
+		return minLine(v)
+	}
+	if m := regexp.MustCompile(`(?m)^\s*ruby\s+["']([^"']+)["']`).FindStringSubmatch(gemfile); m != nil {
+		return minLine(m[1])
+	}
+	return ""
 }
 
 // ---- Go

@@ -47,7 +47,7 @@ type projectCard struct {
 func (s *Server) listProjects(r *http.Request) (any, error) {
 	set := s.stack.Settings()
 	out := []projectCard{}
-	for _, in := range project.Scan(set.Projects) {
+	for _, in := range s.stack.ScanProjects() {
 		c := projectCard{Info: in, State: s.stack.ProjectStatus(in), Git: s.stack.Git(in.Dir), Versions: map[string]string{},
 			Network: set.Shares[in.Name].Network, Public: set.Shares[in.Name].Public, Publish: set.Publish[in.Name].Domain}
 		if in.Serve != "" || in.Kind == "folder" {
@@ -91,7 +91,7 @@ func (s *Server) info(name string) (project.Info, error) {
 	if _, err := os.Stat(dir); err != nil {
 		return project.Info{}, fmt.Errorf("there's no project called %s", name)
 	}
-	return project.Detect(dir), nil
+	return s.stack.DetectProject(dir), nil
 }
 
 // runProject gets a project ready (tools, database, setup) and runs it.
@@ -120,7 +120,7 @@ func (s *Server) prepareAndRun(j *job, in project.Info, progress stack.Progress)
 		return err
 	}
 	step("Starting " + in.Name)
-	return s.stack.RunProject(ctx, project.Detect(in.Dir))
+	return s.stack.RunProject(ctx, s.stack.DetectProject(in.Dir))
 }
 
 func (s *Server) stopProject(r *http.Request) (any, error) {
@@ -203,7 +203,7 @@ func (s *Server) cloneProject(r *http.Request) (any, error) {
 		if err != nil {
 			return err
 		}
-		return s.prepareAndRun(j, project.Detect(dir), progress)
+		return s.prepareAndRun(j, s.stack.DetectProject(dir), progress)
 	})
 }
 
@@ -283,7 +283,7 @@ func (s *Server) templateProject(r *http.Request) (any, error) {
 				}
 			}
 		}
-		return s.prepareAndRun(j, project.Detect(dir), progress)
+		return s.prepareAndRun(j, s.stack.DetectProject(dir), progress)
 	})
 }
 

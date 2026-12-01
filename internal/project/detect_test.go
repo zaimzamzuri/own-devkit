@@ -140,3 +140,37 @@ func TestMinLine(t *testing.T) {
 		}
 	}
 }
+
+func TestRuby(t *testing.T) {
+	rails := Detect(write(t, filepath.Join(t.TempDir(), "My Blog"), map[string]string{
+		"Gemfile":             "source \"https://rubygems.org\"\nruby \"~> 3.4\"\ngem \"rails\", \"~> 8.1.0\"\ngem \"mysql2\"\n",
+		"package.json":        `{"name":"blog","dependencies":{"esbuild":"^0.25"}}`,
+		"bin/rails":           "#!/usr/bin/env ruby\n",
+		"config/database.yml": "default: &default\n  adapter: mysql2\n  encoding: utf8mb4\ndevelopment:\n  <<: *default\n",
+	}))
+	if rails.Kind != "rails" || rails.Title != "Rails 8" || rails.Serve != "proxy" || rails.DBTool != "mariadb" || rails.Database != "my_blog_development" {
+		t.Errorf("rails: %+v", rails)
+	}
+	if needs(rails) != "ruby>=3.4 mariadb" || rails.Env["DATABASE_URL"] != "mysql2://root@{dbhost}/my_blog_development" {
+		t.Errorf("rails needs %s, env %v", needs(rails), rails.Env)
+	}
+	if len(rails.Setup) != 2 || rails.Setup[0].Unless != "bundled" || rails.Setup[1].Show != "bin/rails db:prepare" || rails.Dev[0].Show != "bin/rails server" {
+		t.Errorf("rails steps: %+v / %+v", rails.Setup, rails.Dev)
+	}
+	pg := Detect(write(t, t.TempDir(), map[string]string{"Gemfile": "gem 'rails'\n", "config/database.yml": "default:\n  adapter: postgresql\n", ".ruby-version": "ruby-4.0.1\n"}))
+	if pg.DBTool != "postgresql" || !strings.HasPrefix(pg.Env["DATABASE_URL"], "postgresql://postgres@{dbhost}/") || needs(pg) != "ruby>=4.0 postgresql" {
+		t.Errorf("rails on PostgreSQL: %+v", pg)
+	}
+	lite := Detect(write(t, t.TempDir(), map[string]string{"Gemfile": "gem \"rails\"\n", "config/database.yml": "default:\n  adapter: sqlite3\n"}))
+	if lite.DBTool != "" || lite.Env != nil {
+		t.Errorf("rails on SQLite: %+v", lite)
+	}
+	sinatra := Detect(write(t, t.TempDir(), map[string]string{"Gemfile": "gem \"sinatra\"\ngem \"rackup\"\n", "config.ru": "run Sinatra::Application\n"}))
+	if sinatra.Kind != "sinatra" || sinatra.Serve != "proxy" || sinatra.Dev[0].Show != "bundle exec rackup" {
+		t.Errorf("sinatra: %+v", sinatra)
+	}
+	gem := Detect(write(t, t.TempDir(), map[string]string{"Gemfile": "gemspec\n"}))
+	if gem.Kind != "ruby" || gem.Serve != "" || len(gem.Dev) != 0 {
+		t.Errorf("a gem: %+v", gem)
+	}
+}

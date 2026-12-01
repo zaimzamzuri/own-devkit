@@ -185,8 +185,8 @@ func (s *Stack) stepDone(in project.Info, c project.Command) bool {
 		return false
 	case "app-key":
 		return regexp.MustCompile(`(?m)^APP_KEY=\S+`).MatchString(readFile(filepath.Join(in.Dir, ".env")))
-	case "migrated":
-		return fileExists(filepath.Join(s.markerDir(in.Name), "migrated"))
+	case "migrated", "bundled":
+		return fileExists(filepath.Join(s.markerDir(in.Name), c.Unless))
 	}
 	return fileExists(filepath.Join(in.Dir, filepath.FromSlash(c.Unless)))
 }
@@ -204,7 +204,18 @@ func (s *Stack) ProjectEnv(in project.Info) ([]string, error) {
 		return nil, err
 	}
 	port := s.ProjectPort(in.Name)
-	return withEnv(env, []string{"PORT=" + strconv.Itoa(port), "BROWSER=none"}), nil
+	extra := []string{"PORT=" + strconv.Itoa(port), "BROWSER=none"}
+	dbhost := ""
+	if t, err := catalog.Get(in.DBTool); err == nil && t.Service != nil {
+		dbhost = "127.0.0.1:" + strconv.Itoa(s.portOf(t))
+	}
+	for k, v := range in.Env {
+		if strings.Contains(v, "{dbhost}") && dbhost == "" {
+			continue
+		}
+		extra = append(extra, k+"="+strings.ReplaceAll(v, "{dbhost}", dbhost))
+	}
+	return withEnv(env, extra), nil
 }
 
 // expand fills a command's {port}, {port2} and {python}.
@@ -315,9 +326,9 @@ func (s *Stack) runStep(ctx context.Context, in project.Info, c project.Command)
 		return fmt.Errorf("%v: %s", err, lastLines(tail(s.projectLog(in.Name, ""), 4096), 3))
 	}
 	switch c.Unless {
-	case "migrated":
+	case "migrated", "bundled":
 		os.MkdirAll(s.markerDir(in.Name), 0o755)
-		os.WriteFile(filepath.Join(s.markerDir(in.Name), "migrated"), nil, 0o644)
+		os.WriteFile(filepath.Join(s.markerDir(in.Name), c.Unless), nil, 0o644)
 	case ".venv/.own-installed":
 		os.WriteFile(filepath.Join(in.Dir, ".venv", ".own-installed"), nil, 0o644)
 	}
@@ -401,12 +412,12 @@ func (s *Stack) createDatabase(ctx context.Context, tool, name string) error {
 	bin := filepath.Join(s.ToolDir(tool, v), "bin")
 	port := strconv.Itoa(s.portOf(t))
 	switch tool {
-	case "mariadb":
+	case "mariadb", "mysql":
 		client := filepath.Join(bin, "mariadb"+exeSuffix)
 		if !fileExists(client) {
 			client = filepath.Join(bin, "mysql"+exeSuffix)
 		}
-		return s.run(ctx, "mariadb", client, "-u", "root", "-h", "127.0.0.1", "-P", port, "-e",
+		return s.run(ctx, tool, client, "-u", "root", "-h", "127.0.0.1", "-P", port, "-e",
 			"CREATE DATABASE IF NOT EXISTS `"+name+"` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci")
 	case "postgresql":
 		out, _ := exec.CommandContext(ctx, filepath.Join(bin, "psql"+exeSuffix), "-U", "postgres", "-h", "127.0.0.1", "-p", port, "-d", "postgres", "-tAc",

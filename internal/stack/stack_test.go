@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
+	"github.com/zaimzamzuri/own-devkit/internal/project"
 )
 
 func zipOf(t *testing.T, files map[string]string) []byte {
@@ -317,5 +318,45 @@ func TestDBToolsAndHTTPS(t *testing.T) {
 	}
 	if phpString(`a\'b`) != `'a\\\'b'` {
 		t.Error(phpString(`a\'b`))
+	}
+}
+
+func TestMySQLStandsIn(t *testing.T) {
+	s, _ := OpenAt(t.TempDir(), true)
+	installed := func(tool, v string) {
+		s.Update(func(st *Settings) { st.Active[tool] = v })
+		os.MkdirAll(s.ToolDir(tool, v), 0o755)
+		os.WriteFile(filepath.Join(s.ToolDir(tool, v), ".own-build"), []byte(v), 0o644)
+	}
+	in := project.Info{Name: "shop", DBTool: "mariadb", Database: "shop", Needs: []project.Need{{Tool: "php"}, {Tool: "mariadb"}},
+		Env: map[string]string{"DATABASE_URL": "mysql2://root@{dbhost}/shop"}}
+	if got := s.withKitDB(in); got.DBTool != "mariadb" {
+		t.Error("MySQL stood in with no MySQL")
+	}
+	installed("mysql", "8.4.13")
+	s.Update(func(st *Settings) { st.Ports["mysql"] = 3316 })
+	got := s.withKitDB(in)
+	if got.DBTool != "mysql" || got.Needs[1].Tool != "mysql" || in.Needs[1].Tool != "mariadb" {
+		t.Errorf("MySQL didn't stand in: %+v (the original: %+v)", got, in)
+	}
+	env, err := s.ProjectEnv(got)
+	if err != nil || !strings.Contains(strings.Join(env, "\n"), "DATABASE_URL=mysql2://root@127.0.0.1:3316/shop") {
+		t.Errorf("DATABASE_URL: %v %v", err, env)
+	}
+	installed("mariadb", "12.3.4")
+	if s.withKitDB(in).DBTool != "mariadb" {
+		t.Error("MySQL stood in with MariaDB there")
+	}
+	// phpMyAdmin numbers the kit's servers: MariaDB 1, MySQL 2
+	installed("phpmyadmin", "5.2.3")
+	if u, _ := s.DBToolURL("phpmyadmin", "mysql", "shop"); !strings.Contains(u, "server=2") || !strings.Contains(u, "db=shop") {
+		t.Errorf("phpMyAdmin on MySQL = %s", u)
+	}
+	if u, _ := s.DBToolURL("phpmyadmin", "mariadb", ""); strings.Contains(u, "server=") {
+		t.Errorf("phpMyAdmin on MariaDB = %s", u)
+	}
+	installed("adminer", "6.3.1")
+	if u, _ := s.DBToolURL("adminer", "mysql", ""); !strings.Contains(u, "server=127.0.0.1%3A3316") {
+		t.Errorf("Adminer on MySQL = %s", u)
 	}
 }

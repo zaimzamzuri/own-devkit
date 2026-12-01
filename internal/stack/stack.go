@@ -26,6 +26,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -281,6 +282,8 @@ func (s *Stack) installBuild(ctx context.Context, t catalog.Tool, b catalog.Buil
 	switch b.Format {
 	case "zip":
 		err = unzip(archive, tmp, b.Strip, b.Prefix)
+	case "7z":
+		err = s.un7z(ctx, archive, tmp, b.Strip, progress)
 	case "file":
 		err = copyFile(archive, filepath.Join(tmp, b.File))
 	default:
@@ -631,6 +634,47 @@ func unzip(archive, dir string, strip int, prefix string) error {
 		}
 		rc.Close()
 		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// un7z unpacks a .7z download (Ruby comes as one) with 7-Zip's own small
+// extractor, fetched the first time one's needed, then drops leading
+// folders as unzip does. 7-Zip keeps every file inside the folder it's
+// given (it drops ".." and drive letters from names).
+func (s *Stack) un7z(ctx context.Context, archive, dir string, strip int, progress Progress) error {
+	t, err := catalog.Get("7zip")
+	if err != nil {
+		return err
+	}
+	v, err := s.ensureTool(ctx, t, "", progress)
+	if err != nil {
+		return fmt.Errorf("7-Zip's extractor couldn't be fetched: %w", err)
+	}
+	raw := dir + ".7z"
+	os.RemoveAll(raw)
+	defer os.RemoveAll(raw)
+	cmd := exec.CommandContext(ctx, filepath.Join(s.ToolDir("7zip", v), "7zr.exe"), "x", "-y", "-bso0", "-bsp0", "-o"+raw, archive)
+	hide(cmd)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("7zr: %v: %s", err, lastLines(string(out), 3))
+	}
+	src := raw
+	for i := 0; i < strip; i++ {
+		entries, err := os.ReadDir(src)
+		if err != nil || len(entries) != 1 || !entries[0].IsDir() {
+			return errors.New("the archive isn't laid out as expected (one folder at its top)")
+		}
+		src = filepath.Join(src, entries[0].Name())
+	}
+	entries, err := os.ReadDir(src)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if err := os.Rename(filepath.Join(src, e.Name()), filepath.Join(dir, e.Name())); err != nil {
 			return err
 		}
 	}

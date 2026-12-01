@@ -114,7 +114,7 @@ function toggle(checked, label, onchange, title) {
 // ------------------------------------------------------------ state
 
 const S = { view: 'projects', sel: null, tab: 'run', d: null, projects: [], presets: [], pulse: [], seq: 0, log: null, share: null, kit: 'editors', open: null, ext: {}, extAll: false };
-const MARK = { php: 'php', node: 'js', python: 'py', go: 'go', java: 'jdk', bun: 'bun', deno: 'dno', composer: 'cmp', mariadb: 'mdb', postgresql: 'pg', garnet: 'kv', sqlite: 'sq3', dotnet: 'net', adminer: 'adm', phpmyadmin: 'pma', mailpit: '@', caddy: 'web',
+const MARK = { php: 'php', node: 'js', python: 'py', go: 'go', java: 'jdk', bun: 'bun', deno: 'dno', composer: 'cmp', mariadb: 'mdb', postgresql: 'pg', garnet: 'kv', sqlite: 'sq3', dotnet: 'net', mysql: 'my', ruby: 'rb', '7zip': '7z', adminer: 'adm', phpmyadmin: 'pma', mailpit: '@', caddy: 'web',
   git: 'git', cloudflared: 'cf', vscode: 'VS', vscodium: 'Vo', sublime: 'ST', notepadpp: 'N++', neovim: 'nv', phpstorm: 'PS', webstorm: 'WS', pycharm: 'PC', intellij: 'IJ', goland: 'GO' };
 const tool = (name) => S.d && S.d.tools.find((t) => t.name === name);
 const installedOf = (t) => t.versions.filter((v) => v.installed);
@@ -536,7 +536,7 @@ function toolDetails(t) {
       t.service.ui && t.state.running ? h('button', { class: 'btn sm', onclick: () => act(api('POST', '/api/open', { what: 'url', name: t.name === 'caddy' ? 'http://localhost' + (t.state.port === 80 ? '' : ':' + t.state.port) : t.state.ui })) }, 'Open') : null,
       !t.state.running ? portEditor(t) : null,
       toggle(t.autostart, 'Start with OWN DevKit', (on) => act(api('POST', '/api/service', { tool: t.name, action: 'autostart', on })))));
-    if (t.name === 'mariadb' || t.name === 'postgresql') out.push(h('div', { class: 'row', style: { margin: '6px 0' } }, dbButtons(t.name, '')));
+    if (['mariadb', 'mysql', 'postgresql'].includes(t.name)) out.push(h('div', { class: 'row', style: { margin: '6px 0' } }, dbButtons(t.name, '')));
   }
   out.push(h('div', { class: 'chips', style: { margin: '6px 0' } }, inst.map((v) => h('span', { class: 'chip' }, v.version, v.sizeMb ? ` · ${v.sizeMb} MB` : '', v.active ? ' · in use' : '',
     !v.active ? h('button', { class: 'link', style: { marginLeft: '6px' }, 'aria-label': `Remove ${t.title} ${v.version}`, onclick: () => { if (confirm(`Remove ${t.title} ${v.version}?`)) act(api('POST', '/api/remove', { tool: t.name, version: v.version }), 'Removed'); } }, 'remove') : null))));
@@ -708,7 +708,7 @@ function commands() {
     if (p.state.running && p.state.procs.length) add('Stop', `Stop ${p.name}`, p.title, () => act(api('POST', '/api/projects/stop', { name: p.name }), `${p.name} stopped`));
     else if (p.serve || p.state.procs.length) add('Run', `Run ${p.name}`, p.title, () => task(api('POST', '/api/projects/run', { name: p.name }), `Running ${p.name}`, `${p.name} is running`));
     if (p.url) add('Open', `Open ${p.name} in the browser`, p.url.replace(/^https?:\/\//, ''), () => act(api('POST', '/api/open', { what: 'browser', name: p.name })));
-    if (p.database && (p.dbTool === 'mariadb' || p.dbTool === 'postgresql')) for (const name of DBTOOLS) {
+    if (p.database && ['mariadb', 'mysql', 'postgresql'].includes(p.dbTool)) for (const name of DBTOOLS) {
       const t = tool(name);
       if (t && installedOf(t).length && !(name === 'phpmyadmin' && p.dbTool === 'postgresql')) add('Open', `Open ${p.name}'s database in ${t.title}`, p.database, () => openDB(name, p.dbTool, p.database));
     }

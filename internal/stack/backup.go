@@ -29,7 +29,6 @@ import (
 	"time"
 
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
-	"github.com/zaimzamzuri/own-devkit/internal/project"
 )
 
 // BackupSettings are where backups go, how often and for how long.
@@ -285,7 +284,7 @@ func (s *Stack) dumpDatabases(ctx context.Context) (map[string]string, []string)
 	dumps, notes := map[string]string{}, []string{}
 	dir := filepath.Join(s.backupDir(), "dumps")
 	os.RemoveAll(dir)
-	for _, tool := range []string{"mariadb", "postgresql"} {
+	for _, tool := range []string{"mariadb", "mysql", "postgresql"} {
 		t, err := catalog.Get(tool)
 		if err != nil || s.Active(tool) == "" {
 			continue
@@ -300,7 +299,7 @@ func (s *Stack) dumpDatabases(ctx context.Context) (map[string]string, []string)
 		for _, db := range s.databases(ctx, tool, bin, port) {
 			file := filepath.Join(dir, tool, db+".sql")
 			var cmd *exec.Cmd
-			if tool == "mariadb" {
+			if tool == "mariadb" || tool == "mysql" {
 				dump := filepath.Join(bin, "mariadb-dump"+exeSuffix)
 				if !fileExists(dump) {
 					dump = filepath.Join(bin, "mysqldump"+exeSuffix)
@@ -323,7 +322,7 @@ func (s *Stack) dumpDatabases(ctx context.Context) (map[string]string, []string)
 // databases are a server's own databases (not its system ones).
 func (s *Stack) databases(ctx context.Context, tool, bin, port string) []string {
 	var cmd *exec.Cmd
-	if tool == "mariadb" {
+	if tool == "mariadb" || tool == "mysql" {
 		client := filepath.Join(bin, "mariadb"+exeSuffix)
 		if !fileExists(client) {
 			client = filepath.Join(bin, "mysql"+exeSuffix)
@@ -411,7 +410,7 @@ func (s *Stack) BackupNow(ctx context.Context, step func(string), progress Progr
 	step("Saving the databases")
 	dumps, notes := s.dumpDatabases(ctx)
 	res.Databases, res.Notes = len(dumps), notes
-	for _, in := range project.Scan(s.Settings().Projects) {
+	for _, in := range s.ScanProjects() {
 		if in.Kind == "empty" {
 			continue
 		}

@@ -21,6 +21,7 @@ import (
 	"strings"
 
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
+	"github.com/zaimzamzuri/own-devkit/internal/project"
 )
 
 // toolSite is a database browser the web server serves.
@@ -125,6 +126,7 @@ func (s *Stack) toolSites(sites []webSite) []toolSite {
 // kitDatabase is one of the kit's database servers, as the browsers sign
 // in to it.
 type kitDatabase struct {
+	Tool     string `json:"tool"`   // mariadb, mysql, postgresql
 	Driver   string `json:"driver"` // Adminer's: server (MariaDB, MySQL), pgsql
 	Server   string `json:"server"` // 127.0.0.1:3306
 	Username string `json:"username"`
@@ -133,15 +135,45 @@ type kitDatabase struct {
 
 func (s *Stack) kitDatabases() []kitDatabase {
 	var out []kitDatabase
-	for _, d := range []struct{ tool, driver, user string }{{"mariadb", "server", "root"}, {"postgresql", "pgsql", "postgres"}} {
+	for _, d := range []struct{ tool, driver, user string }{{"mariadb", "server", "root"}, {"mysql", "server", "root"}, {"postgresql", "pgsql", "postgres"}} {
 		t, err := catalog.Get(d.tool)
 		if err != nil || s.Active(d.tool) == "" {
 			continue
 		}
-		out = append(out, kitDatabase{Driver: d.driver, Server: "127.0.0.1:" + strconv.Itoa(s.portOf(t)), Username: d.user, Title: t.Title})
+		out = append(out, kitDatabase{Tool: d.tool, Driver: d.driver, Server: "127.0.0.1:" + strconv.Itoa(s.portOf(t)), Username: d.user, Title: t.Title})
 	}
 	return out
 }
+
+// withKitDB points a project that wants MariaDB at MySQL when the kit has
+// MySQL and no MariaDB: they speak the same protocol.
+func (s *Stack) withKitDB(in project.Info) project.Info {
+	if in.DBTool != "mariadb" || s.Active("mariadb") != "" || s.Active("mysql") == "" {
+		return in
+	}
+	in.DBTool = "mysql"
+	needs := make([]project.Need, len(in.Needs))
+	for i, n := range in.Needs {
+		if n.Tool == "mariadb" {
+			n.Tool = "mysql"
+		}
+		needs[i] = n
+	}
+	in.Needs = needs
+	return in
+}
+
+// ScanProjects reads every project, each pointed at the kit's databases.
+func (s *Stack) ScanProjects() []project.Info {
+	out := project.Scan(s.Settings().Projects)
+	for i := range out {
+		out[i] = s.withKitDB(out[i])
+	}
+	return out
+}
+
+// DetectProject reads one project, pointed at the kit's databases.
+func (s *Stack) DetectProject(dir string) project.Info { return s.withKitDB(project.Detect(dir)) }
 
 // adminerPHP signs Adminer in to the kit's databases (theirs alone, as
 // their own users), then hands over to Adminer itself.
@@ -261,7 +293,7 @@ func (s *Stack) DBToolURL(tool, dbTool, db string) (string, error) {
 	switch tool {
 	case "adminer":
 		for _, d := range s.kitDatabases() {
-			if (dbTool == "mariadb" && d.Driver == "server") || (dbTool == "postgresql" && d.Driver == "pgsql") || dbTool == "" {
+			if d.Tool == dbTool || dbTool == "" {
 				q := url.Values{d.Driver: {d.Server}, "username": {d.Username}}
 				if db != "" {
 					q.Set("db", db)
@@ -274,10 +306,28 @@ func (s *Stack) DBToolURL(tool, dbTool, db string) (string, error) {
 		if dbTool == "postgresql" {
 			return "", fmt.Errorf("phpMyAdmin is for MariaDB and MySQL: open PostgreSQL in Adminer")
 		}
-		if db != "" {
-			return base + "/index.php?" + url.Values{"route": {"/database/structure"}, "db": {db}}.Encode(), nil
+		// its servers are the kit's MariaDB and MySQL, numbered from 1
+		server, i := 0, 0
+		for _, d := range s.kitDatabases() {
+			if d.Driver == "server" {
+				i++
+				if d.Tool == dbTool || (dbTool == "" && server == 0) {
+					server = i
+				}
+			}
 		}
-		return base + "/", nil
+		q := url.Values{}
+		if server > 1 {
+			q.Set("server", strconv.Itoa(server))
+		}
+		if db != "" {
+			q.Set("route", "/database/structure")
+			q.Set("db", db)
+		}
+		if len(q) == 0 {
+			return base + "/", nil
+		}
+		return base + "/index.php?" + q.Encode(), nil
 	}
 	return "", fmt.Errorf("%s isn't a database browser", tool)
 }
@@ -302,7 +352,7 @@ func (s *Stack) ReadyDBTool(ctx context.Context, tool, dbTool, db string) (strin
 		}
 		return "", fmt.Errorf("%s needs PHP: add it in My kit", t.Title)
 	}
-	for _, name := range []string{"mariadb", "postgresql"} {
+	for _, name := range []string{"mariadb", "mysql", "postgresql"} {
 		if dbTool != "" && dbTool != name {
 			continue
 		}
@@ -320,6 +370,10 @@ func (s *Stack) ReadyDBTool(ctx context.Context, tool, dbTool, db string) (strin
 		if err := s.RefreshWeb(ctx); err != nil {
 			return "", err
 		}
+	} else {
+		// the kit's databases as they are now (one added, a port moved):
+		// PHP reads these files on each visit, so no restart is needed
+		s.toolSites(s.webPlan())
 	}
 	return u, nil
 }

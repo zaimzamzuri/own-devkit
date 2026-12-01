@@ -264,6 +264,21 @@ func (s *Stack) Start(ctx context.Context, t catalog.Tool) error {
 			"--bind-address=127.0.0.1", "--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"); err != nil {
 			return err
 		}
+	case "mysql":
+		data := filepath.Join(s.DataDir("mysql"), s.lineOf(t, v))
+		server := filepath.Join(dir, "bin", "mysqld"+exeSuffix)
+		if !fileExists(filepath.Join(data, "mysql.ibd")) {
+			os.MkdirAll(filepath.Dir(data), 0o755)
+			// root with no password, as the kit's other databases
+			if err := s.run(ctx, "mysql", server, "--no-defaults", "--initialize-insecure", "--basedir="+dir, "--datadir="+data); err != nil {
+				return fmt.Errorf("couldn't set MySQL's data folder up: %w", err)
+			}
+		}
+		if err := s.spawn("mysql", nil, server, "--no-defaults", "--basedir="+dir, "--datadir="+data, "--port="+strconv.Itoa(port),
+			"--bind-address=127.0.0.1", "--mysqlx=OFF", "--log-error="+s.logFile("mysql-server"),
+			"--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"); err != nil {
+			return err
+		}
 	case "postgresql":
 		data := filepath.Join(s.DataDir("postgresql"), s.lineOf(t, v))
 		if !fileExists(filepath.Join(data, "PG_VERSION")) {
@@ -330,15 +345,24 @@ func (s *Stack) Stop(ctx context.Context, t catalog.Tool) error {
 			data := filepath.Join(s.DataDir("postgresql"), s.lineOf(t, v))
 			s.run(ctx, "postgresql", filepath.Join(s.ToolDir(t.Name, v), "bin", "pg_ctl"+exeSuffix), "-D", data, "stop", "-m", "fast")
 		}
-	case "mariadb":
+	case "mariadb", "mysql":
 		if v := s.Active(t.Name); v != "" {
-			admin := filepath.Join(s.ToolDir(t.Name, v), "bin", "mariadb-admin"+exeSuffix)
-			if fileExists(admin) && s.run(ctx, "mariadb", admin, "-u", "root", "-h", "127.0.0.1", "-P", strconv.Itoa(s.portOf(t)), "shutdown") == nil {
-				os.Remove(filepath.Join(s.Root, "run", "mariadb.pid"))
-				return nil
+			bin := filepath.Join(s.ToolDir(t.Name, v), "bin")
+			admin := filepath.Join(bin, "mariadb-admin"+exeSuffix)
+			if !fileExists(admin) {
+				admin = filepath.Join(bin, "mysqladmin"+exeSuffix)
+			}
+			if fileExists(admin) && s.run(ctx, t.Name, admin, "-u", "root", "-h", "127.0.0.1", "-P", strconv.Itoa(s.portOf(t)), "shutdown") == nil {
+				for i := 0; i < 40 && s.ours(t); i++ { // it finishes writing first
+					time.Sleep(250 * time.Millisecond)
+				}
+				if !s.ours(t) {
+					os.Remove(filepath.Join(s.Root, "run", t.Name+".pid"))
+					return nil
+				}
 			}
 		}
-		s.stopPIDs("mariadb")
+		s.stopPIDs(t.Name)
 	case "caddy":
 		s.stopPIDs("caddy")
 		s.stopPIDs("php-cgi")
