@@ -811,8 +811,8 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
 <span class="c-key">bin</span>\own.exe         <span class="c-com"># the command line</span></pre>
       </div>
       <div class="safe rv" style="grid-template-columns:minmax(0,1fr)">
-        <div><div class="ic"><svg class="i"><use href="#i-lock"/></svg></div><h3>Checked before it runs</h3><p>Downloads come only from each tool's makers and must match a SHA-256 pinned in the release. A mismatch is deleted, never unpacked.</p></div>
-        <div><div class="ic"><svg class="i"><use href="#i-eye"/></svg></div><h3>Nothing sent home</h3><p>No accounts, no telemetry. The update check only asks GitHub for the latest release, and can be turned off. Nothing runs as administrator.</p></div>
+        <div><div class="ic"><svg class="i"><use href="#i-lock"/></svg></div><h3>Checked before it runs</h3><p>Downloads come only from each tool's makers and must match a SHA-256 pinned in the tool list. New versions arrive daily in a signed list, taken only if its signature checks out. A mismatch is deleted, never unpacked.</p></div>
+        <div><div class="ic"><svg class="i"><use href="#i-eye"/></svg></div><h3>Nothing sent home</h3><p>No accounts, no telemetry. The daily check only asks GitHub for the latest release and the signed tool list, and can be turned off. Nothing runs as administrator.</p></div>
         <div><div class="ic"><svg class="i"><use href="#i-net"/></svg></div><h3>Local means local</h3><p>Services listen only on 127.0.0.1. The window is a page served on 127.0.0.1 behind a random token, so other programs and web pages can't drive it.</p></div>
       </div>
     </div>
@@ -890,7 +890,7 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
       <div class="label"><b>&nbsp;</b>Privacy</div>
       <div class="privacy">
       <p>OWN DevKit sends nothing about you or your PC anywhere. It reaches these places, and only these:</p>
-<ul><li><b>GitHub</b>, once a day, to see whether a newer OWN DevKit is out (Settings, Updates turns that off), and to fetch it when you update.</li>
+<ul><li><b>GitHub</b>, once a day, to see whether a newer OWN DevKit is out and to fetch the signed tool list (Settings, Updates turns both off), and to fetch OWN DevKit when you update.</li>
 <li><b>The makers' own download sites</b> (windows.php.net, nodejs.org, python.org, mariadb.org and the rest in the list above), when you add a tool or a project needs one.</li>
 <li>Only when you turn them on or ask: <b>Cloudflare</b> (a project's public link), <b>your own Project OWN servers</b> (Publish), <b>wordpress.org</b> (a new WordPress site), <b>your editor's extension marketplace</b> (Set VS Code up), and the <b>backup folder</b> you pick.</li></ul>
 

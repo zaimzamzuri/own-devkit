@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.14.0 (not released yet)
+
+**New tool versions without waiting for OWN DevKit.**
+
+- **A signed tool list, every day.** A workflow on GitHub makes the tool list again each day (every build from its makers' own downloads, pinned to its SHA-256), signs it with a key only the workflow holds, and publishes it when a tool has a new version. With its daily look at GitHub, OWN DevKit fetches it and takes newer versions of its tools from it, so a PHP, Node.js or Python security release reaches you the day it's out, not with the next OWN DevKit.
+- **Taken only when it checks out.** The list's signature is checked with the public key built into OWN DevKit, and a list that isn't newer than the one in use is refused, so an old list can't be played back to hold you on old versions. Only versions of tools this OWN DevKit already knows are taken, in kinds of download it can unpack; how each tool is set up stays as this OWN DevKit knows it. Every download is still checked against its SHA-256 before it's unpacked, as always.
+- The list in use is kept in the kit, checked again each time it opens, and shared by the window and `own`. Settings, **Updates** shows its date and **Check for new tool versions**; `own catalog` shows it and `own catalog update` fetches the newest. Turning the daily check off turns this off too.
+- The README says how to check the list's signature by hand.
+- `catalog-gen` reuses the SHA-256 of any download it has pinned before (`-prev`), so a daily run downloads only what's new; with `-tolerant`, a tool whose download site is down keeps its last versions instead of holding back every other tool. Lists are dated to the second.
+
 ## v0.13.1 (2026-12-01)
 
 - **The Rails template keeps Rails' own production settings** (its SQLite databases in `storage`), so a new app is ready to publish; v0.12.0 left them commented out. Rails' Kamal setup step still reports an error on Windows with Ruby 4.0 (net-ssh wants `fiddle`): `rails new` carries on past it and the app runs.

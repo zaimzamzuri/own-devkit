@@ -109,13 +109,13 @@ node = "24"
 | **Publish** | One click from a project to its site on your [Project OWN (Open Web Node)](https://github.com/zaimzamzuri/project-own) server, and you see the deploy through to its end. |
 | **Ctrl+K** | Run, stop, share, publish, back up, switch, open, anything, by typing. |
 | **Only what you pick** | Install PHP alone, Node alone, or a whole stack. No bundled web server you'll never use. |
-| **Official builds, checked** | Every tool comes from its makers' own downloads and must match a SHA-256 pinned in the release before anything is unpacked. |
+| **Official builds, checked** | Every tool comes from its makers' own downloads and must match a SHA-256 pinned in the tool list before anything is unpacked. |
 | **Versions side by side** | Each version lives in its own folder. "In use" is a folder link; switching re-points it, so PATH never changes. |
 | **Per-project versions** | `own.toml` in a project folder (`php = "8.3"`, `node = "22"`), and that project's terminal uses them. |
 | **PATH, only if you want** | Each tool has its own switch, off by default. Off puts your PATH back exactly as it was. |
 | **Portable or installed** | Installed: your own AppData, no admin, ever. Portable: one folder on a USB stick (exFAT is fine), the same on every PC. |
 | **Your editor, in the kit** | VS Code, VSCodium, Sublime Text, Notepad++, Neovim or a JetBrains IDE, with its extensions and settings kept in the kit. Projects open in it with your tools on its PATH. |
-| **Up to date by itself** | A daily look at GitHub (switchable), and one click to update and restart. |
+| **Up to date by itself** | A daily look at GitHub (switchable): new tool versions from a signed tool list, the day they're out, and one click to update OWN DevKit and restart. |
 | **Services that stay quiet** | MariaDB, PostgreSQL, Mailpit and Caddy run with no window, on 127.0.0.1 only. A port another program holds is spotted and explained. |
 | **Projects at `NAME.localhost`** | With Caddy, each folder in your projects folder is a site (from its `public` folder if it has one), with PHP. No hosts file to edit. |
 | **HTTPS, locally** | Every project at `https://NAME.localhost` too, with a certificate from the kit's own authority, trusted on your PC with one click. |
@@ -162,7 +162,7 @@ node = "24"
 | **Neovim** | 0.12 | github.com/neovim/neovim |
 | **PhpStorm · WebStorm · PyCharm · IntelliJ IDEA · GoLand** | 2026.3 | jetbrains.com (their licences apply) |
 
-The list is made by `tools/catalog-gen` from each project's own release list; each OWN DevKit release pins what was current when it was made.
+The list is made by `tools/catalog-gen` from each project's own release list. Each OWN DevKit release pins what was current when it was made, and newer versions arrive every day through a signed tool list (see [New tool versions between releases](#new-tool-versions-between-releases)).
 
 <details>
 <summary><b>How each is set up for you</b></summary>
@@ -293,9 +293,31 @@ GOOS=windows go build -o own.exe ./cmd/own
 go run ./tools/catalog-gen        # refresh the catalogue (pins each build)
 ```
 
+`bash tools/catalog-key.sh` makes the tool list's signing key (once, or to replace one): the private half goes straight into the repository's `CATALOG_SIGNING_KEY` secret, the public half into `internal/catalog/catalog-key.pem`.
+
 The website is in [`docs/`](docs/), published with GitHub Pages.
 
 </details>
+
+## New tool versions between releases
+
+Each OWN DevKit release comes with a tool list, and a fresh one is published every day: [`.github/workflows/catalog.yml`](.github/workflows/catalog.yml) makes it again with `tools/catalog-gen` (each build from its makers' own downloads, pinned to its SHA-256), signs it with a key that only the workflow holds (the repository's `CATALOG_SIGNING_KEY` secret), and publishes `catalog.json` and its signature `catalog.json.sig` on the [`catalog` release](https://github.com/zaimzamzuri/own-devkit/releases/tag/catalog) when a tool has a new version. That release is a prerelease, never "latest".
+
+With its daily look at GitHub (Settings, Updates), OWN DevKit fetches the list and takes newer versions of the tools it knows from it, only if:
+
+- its signature checks out with the public key built into OWN DevKit ([`internal/catalog/catalog-key.pem`](internal/catalog/catalog-key.pem));
+- it's newer than the list in use (an older one is refused, so it can't be played back);
+- each build is a kind of download this OWN DevKit can unpack, from an `https://` address, with a SHA-256.
+
+Every download is still checked against its SHA-256 before it's unpacked.
+
+To check the list by hand (OpenSSL 3):
+
+```sh
+curl -LO https://github.com/zaimzamzuri/own-devkit/releases/download/catalog/catalog.json
+curl -LO https://github.com/zaimzamzuri/own-devkit/releases/download/catalog/catalog.json.sig
+openssl pkeyutl -verify -pubin -inkey internal/catalog/catalog-key.pem -rawin -in catalog.json -sigfile catalog.json.sig
+```
 
 ## Backups
 
@@ -324,7 +346,7 @@ Windows releases are signed with free code signing provided by [SignPath.io](htt
 ### Privacy
 
 OWN DevKit sends nothing about you or your PC anywhere. It reaches these places, and only these:
-- **GitHub**, once a day, to see whether a newer OWN DevKit is out (Settings, Updates turns that off), and to fetch it when you update.
+- **GitHub**, once a day, to see whether a newer OWN DevKit is out and to fetch the signed tool list (Settings, Updates turns both off), and to fetch OWN DevKit when you update.
 - **The makers' own download sites** (windows.php.net, nodejs.org, python.org, mariadb.org and the rest in the list above), when you add a tool or a project needs one.
 - Only when you turn them on or ask: **Cloudflare** (a project's public link), **your own Project OWN servers** (Publish), **wordpress.org** (a new WordPress site), **your editor's extension marketplace** (Set VS Code up), and the **backup folder** you pick.
 
