@@ -52,7 +52,7 @@ func TestRepoAddresses(t *testing.T) {
 
 func TestLaravelServerEnv(t *testing.T) {
 	local := "APP_NAME=Shop\nAPP_ENV=local\nAPP_KEY=base64:LOCALKEY\nAPP_DEBUG=true\nAPP_URL=http://shop.localhost:8088\n\n# mail\nMAIL_MAILER=smtp\nMAIL_HOST=127.0.0.1\nMAIL_PORT=1025\nDB_CONNECTION=sqlite\nCACHE_STORE=redis\nQUEUE_CONNECTION=database\nSTRIPE_KEY=pk_live_kept\n"
-	env := laravelServerEnv(local, "shop.example.com", "shop_db", "shop_db", `p@ss"w$rd`)
+	env := laravelServerEnv(local, "shop.example.com", "mariadb", "shop_db", "shop_db", `p@ss"w$rd`)
 	for _, want := range []string{"APP_NAME=Shop\n", "APP_ENV=production\n", "APP_DEBUG=false\n", "APP_URL=https://shop.example.com\n",
 		"DB_CONNECTION=mariadb\n", "DB_DATABASE=shop_db\n", "DB_USERNAME=shop_db\n", `DB_PASSWORD="p@ss\"w\$rd"` + "\n",
 		"MAIL_MAILER=log\n", "CACHE_STORE=database\n", "QUEUE_CONNECTION=database\n", "STRIPE_KEY=pk_live_kept\n", "# mail\n"} {
@@ -68,8 +68,12 @@ func TestLaravelServerEnv(t *testing.T) {
 	if !strings.Contains(env, "APP_KEY=base64:") || len(envValue(env, "APP_KEY")) < 50 {
 		t.Errorf("no new app key: %q", envValue(env, "APP_KEY"))
 	}
-	if laravelServerEnv(local, "a.example", "d", "u", "p") == env {
+	if laravelServerEnv(local, "a.example", "mariadb", "d", "u", "p") == env {
 		t.Error("two servers got the same app key")
+	}
+	pg := laravelServerEnv(local, "shop.example.com", "postgresql", "shop_db", "shop_db", "pw")
+	if !strings.Contains(pg, "DB_CONNECTION=pgsql\n") || !strings.Contains(pg, "DB_PORT=5432\n") {
+		t.Errorf("PostgreSQL .env:\n%s", pg)
 	}
 }
 
@@ -88,16 +92,21 @@ func TestWPServerConfig(t *testing.T) {
 
 func TestDatabaseURL(t *testing.T) {
 	dir := t.TempDir()
-	if u := databaseURL(project.Info{Kind: "rails", Dir: dir}, "u", "p/w", "db"); u != "mysql2://u:p%2Fw@127.0.0.1:3306/db" {
+	if u := databaseURL(project.Info{Kind: "rails", Dir: dir}, "mariadb", "u", "p/w", "db"); u != "mysql2://u:p%2Fw@127.0.0.1:3306/db" {
 		t.Errorf("rails: %s", u)
 	}
 	os.MkdirAll(filepath.Join(dir, "config"), 0o755)
 	os.WriteFile(filepath.Join(dir, "config", "database.yml"), []byte("default:\n  adapter: trilogy\n"), 0o644)
-	if u := databaseURL(project.Info{Kind: "rails", Dir: dir}, "u", "p", "db"); !strings.HasPrefix(u, "trilogy://") {
+	if u := databaseURL(project.Info{Kind: "rails", Dir: dir}, "mariadb", "u", "p", "db"); !strings.HasPrefix(u, "trilogy://") {
 		t.Errorf("trilogy: %s", u)
 	}
-	if u := databaseURL(project.Info{Kind: "django"}, "u", "p", "db"); !strings.HasPrefix(u, "mysql://") {
+	if u := databaseURL(project.Info{Kind: "django"}, "mariadb", "u", "p", "db"); !strings.HasPrefix(u, "mysql://") {
 		t.Errorf("others: %s", u)
+	}
+	for _, kind := range []string{"rails", "django", "next"} {
+		if u := databaseURL(project.Info{Kind: kind, Dir: dir}, "postgresql", "u", "p/w", "db"); u != "postgresql://u:p%2Fw@127.0.0.1:5432/db" {
+			t.Errorf("%s on PostgreSQL: %s", kind, u)
+		}
 	}
 }
 
@@ -114,5 +123,13 @@ func TestStripSandboxLine(t *testing.T) {
 	stripSandboxLine(f)
 	if b, _ := os.ReadFile(f); !strings.HasPrefix(string(b), "-- MySQL dump") {
 		t.Errorf("a dump without it changed: %q", b)
+	}
+}
+
+func TestParsePGMajor(t *testing.T) {
+	for in, want := range map[string]int{"pg_dump (PostgreSQL) 18.1\n": 18, "pg_dump (PostgreSQL) 19.0": 19, "pg_dump (PostgreSQL) 15.20 (Debian 15.20-0+deb12u1)": 15, "pg_dump (PostgreSQL) 19beta1": 0, "": 0, "nonsense": 0} {
+		if got := parsePGMajor(in); got != want {
+			t.Errorf("%q: %d, want %d", in, got, want)
+		}
 	}
 }

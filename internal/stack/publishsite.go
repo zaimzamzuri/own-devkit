@@ -35,6 +35,7 @@ type SitePlan struct {
 	Runtime    string   `json:"runtime,omitempty"`    // ruby@3.4
 	Start      string   `json:"start,omitempty"`
 	Database   bool     `json:"database"`
+	DBEngine   string   `json:"databaseEngine,omitempty"` // mariadb or postgresql, with a database
 	WebDir     string   `json:"webDir"`
 	Build      string   `json:"build"`
 	Shared     []string `json:"shared"`
@@ -75,7 +76,7 @@ func (s *Stack) PlanSite(ctx context.Context, in project.Info, srv PublishServer
 		}
 		return kind + "@" + l
 	}
-	usesDB := in.DBTool == "mariadb" || in.DBTool == "mysql"
+	usesDB := in.DBTool == "mariadb" || in.DBTool == "mysql" || in.DBTool == "postgresql"
 	switch in.Kind {
 	case "laravel":
 		p.Kind, p.WebDir, p.Database = "php", "public", true
@@ -150,8 +151,13 @@ func (s *Stack) PlanSite(ctx context.Context, in project.Info, srv PublishServer
 	if p.Runtime == "" && (p.Kind == "ruby" || p.Kind == "node" || p.Kind == "python" || p.Kind == "go") {
 		p.Notes = append(p.Notes, "The server's own "+p.Kind+" package runs it (no version of it matched).")
 	}
-	if in.DBTool == "postgresql" {
-		p.Notes = append(p.Notes, "Project OWN makes MariaDB databases: point the app at a PostgreSQL server yourself, in its settings.")
+	if p.Database {
+		// the project's own engine, as Project OWN v0.24.0 makes either;
+		// WordPress needs MariaDB
+		p.DBEngine = "mariadb"
+		if in.DBTool == "postgresql" && in.Kind != "wordpress" {
+			p.DBEngine = "postgresql"
+		}
 	}
 	return p, nil
 }
@@ -311,6 +317,9 @@ func (s *Stack) MakeSite(ctx context.Context, name, server, domain string, step 
 	domain = strings.ToLower(strings.TrimSpace(domain))
 	step("Making " + domain + " on " + strings.TrimPrefix(srv.URL, "https://"))
 	body := map[string]any{"domain": domain, "kind": plan.Kind, "database": plan.Database}
+	if plan.DBEngine == "postgresql" {
+		body["databaseEngine"] = plan.DBEngine
+	}
 	if plan.PHPVersion != "" {
 		body["phpVersion"] = plan.PHPVersion
 	}
@@ -328,6 +337,9 @@ func (s *Stack) MakeSite(ctx context.Context, name, server, domain string, step 
 		if strings.Contains(err.Error(), "owners and admins") {
 			return out, errors.New("making a site needs a token with your own access: in the panel, Settings, API tokens, make one with \"Same access as me\", and connect the server again with it")
 		}
+		if strings.Contains(err.Error(), "databaseEngine") {
+			return out, errors.New("this project's database is PostgreSQL, and the server's Project OWN makes PostgreSQL databases from v0.24.0: update it (Settings in the panel), then try again")
+		}
 		return out, err
 	}
 	result, err := waitPanelJob(ctx, srv, made.Job, step)
@@ -336,7 +348,7 @@ func (s *Stack) MakeSite(ctx context.Context, name, server, domain string, step 
 	}
 	out.Site, out.Domain = made.SiteID, domain
 	var res struct {
-		Database struct{ Name, User, Password, Host string } `json:"database"`
+		Database struct{ Name, User, Password, Host, Engine string } `json:"database"`
 	}
 	json.Unmarshal(result, &res)
 	db := res.Database
@@ -352,7 +364,7 @@ func (s *Stack) MakeSite(ctx context.Context, name, server, domain string, step 
 	}
 	for _, f := range plan.Files {
 		step("Writing its " + f + " for the server")
-		content, err := s.serverFile(in, f, domain, db.Name, db.User, db.Password)
+		content, err := s.serverFile(in, f, domain, plan.DBEngine, db.Name, db.User, db.Password)
 		if err != nil {
 			return out, err
 		}
@@ -363,7 +375,7 @@ func (s *Stack) MakeSite(ctx context.Context, name, server, domain string, step 
 	}
 	if plan.Database && db.Name != "" && plan.Kind != "php" && plan.Kind != "static" {
 		step("Giving the app its database")
-		if err := s.setAppSetting(ctx, srv, made.SiteID, "DATABASE_URL", databaseURL(in, db.User, db.Password, db.Name)); err != nil {
+		if err := s.setAppSetting(ctx, srv, made.SiteID, "DATABASE_URL", databaseURL(in, plan.DBEngine, db.User, db.Password, db.Name)); err != nil {
 			return out, err
 		}
 	}
@@ -388,8 +400,11 @@ func (s *Stack) MakeSite(ctx context.Context, name, server, domain string, step 
 	return out, err
 }
 
-// databaseURL is an app's DATABASE_URL for its MariaDB database.
-func databaseURL(in project.Info, user, pass, name string) string {
+// databaseURL is an app's DATABASE_URL for its database on the server.
+func databaseURL(in project.Info, engine, user, pass, name string) string {
+	if engine == "postgresql" {
+		return "postgresql://" + url.QueryEscape(user) + ":" + url.QueryEscape(pass) + "@127.0.0.1:5432/" + name
+	}
 	scheme := "mysql"
 	switch in.Kind {
 	case "rails":
@@ -425,10 +440,10 @@ func (s *Stack) setAppSetting(ctx context.Context, srv PublishServer, site, key,
 
 // serverFile is a kept file written for the server: the project's own,
 // with the server's database, address and fresh secrets.
-func (s *Stack) serverFile(in project.Info, name, domain, db, user, pass string) (string, error) {
+func (s *Stack) serverFile(in project.Info, name, domain, engine, db, user, pass string) (string, error) {
 	switch name {
 	case ".env":
-		return laravelServerEnv(readFile(filepath.Join(in.Dir, ".env")), domain, db, user, pass), nil
+		return laravelServerEnv(readFile(filepath.Join(in.Dir, ".env")), domain, engine, db, user, pass), nil
 	case "wp-config.php":
 		sample := readFile(filepath.Join(in.Dir, "wp-config-sample.php"))
 		if sample == "" {
@@ -442,7 +457,7 @@ func (s *Stack) serverFile(in project.Info, name, domain, db, user, pass string)
 // laravelServerEnv is a Laravel app's .env for the server: the local one's
 // settings, with production's own and the server's database, a new app key,
 // and the kit's local services (Mailpit, Garnet) taken out.
-func laravelServerEnv(local, domain, db, user, pass string) string {
+func laravelServerEnv(local, domain, engine, db, user, pass string) string {
 	key := make([]byte, 32)
 	rand.Read(key)
 	set := map[string]string{
@@ -451,6 +466,9 @@ func laravelServerEnv(local, domain, db, user, pass string) string {
 		"DB_CONNECTION": "mariadb", "DB_HOST": "127.0.0.1", "DB_PORT": "3306",
 		"DB_DATABASE": db, "DB_USERNAME": user, "DB_PASSWORD": pass,
 		"MAIL_MAILER": "log", "LOG_LEVEL": "error",
+	}
+	if engine == "postgresql" {
+		set["DB_CONNECTION"], set["DB_PORT"] = "pgsql", "5432"
 	}
 	// the kit's Redis-compatible store isn't on the server
 	for _, k := range []string{"CACHE_STORE", "CACHE_DRIVER", "QUEUE_CONNECTION", "SESSION_DRIVER"} {

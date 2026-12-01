@@ -435,7 +435,7 @@ function makeSiteBox(p) {
     const runsOn = plan.phpVersion ? `on PHP ${plan.phpVersion}` : plan.runtime ? `on ${plan.runtime.replace('@', ' ')}` : (plan.kind === 'static' ? 'its files served as they are' : `on the server's own ${plan.kind}`);
     planBox = h('div', {}, h('div', { class: 'box' }, h('dl', { class: 'kv', style: { margin: 0 } },
       h('dt', {}, 'A site for'), h('dd', {}, `${plan.framework || p.name}, ${runsOn}`),
-      h('dt', {}, 'Database'), h('dd', {}, plan.database ? 'a MariaDB database of its own' : 'none'),
+      h('dt', {}, 'Database'), h('dd', {}, plan.database ? `a ${plan.databaseEngine === 'postgresql' ? 'PostgreSQL' : 'MariaDB'} database of its own` : 'none'),
       h('dt', {}, 'From'), h('dd', {}, `${plan.repo.replace(/^https:\/\//, '').replace(/\.git$/, '')} · ${plan.branch}${plan.private ? ' (private: the server gets a key to it)' : ''}`),
       plan.build ? [h('dt', {}, 'Each deploy runs'), h('dd', { class: 'mono small', style: { whiteSpace: 'pre-wrap' } }, plan.build)] : null,
       (plan.shared || []).length ? [h('dt', {}, 'Kept between deploys'), h('dd', {}, plan.shared.join(', '))] : null,

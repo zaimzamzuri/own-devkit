@@ -33,7 +33,7 @@ const keepLocalSaves = 3
 // DBSync is what a project's database sync would move.
 type DBSync struct {
 	Local     string `json:"local,omitempty"`     // this project's database
-	Tool      string `json:"tool,omitempty"`      // mariadb or mysql
+	Tool      string `json:"tool,omitempty"`      // mariadb, mysql or postgresql
 	Server    string `json:"server,omitempty"`    // its site's database on the server
 	WordPress bool   `json:"wordpress,omitempty"` // its address is changed on the way
 	Why       string `json:"why,omitempty"`       // why it can't, when it can't
@@ -56,8 +56,8 @@ func (s *Stack) DatabaseSync(ctx context.Context, name string) (DBSync, PublishS
 	switch {
 	case d.Local == "":
 		d.Why = "this project has no database"
-	case d.Tool != "mariadb" && d.Tool != "mysql":
-		d.Why = "Project OWN's databases are MariaDB: sync works for a MariaDB or MySQL project"
+	case d.Tool != "mariadb" && d.Tool != "mysql" && d.Tool != "postgresql":
+		d.Why = "sync works for a MariaDB, MySQL or PostgreSQL project"
 	}
 	var site struct {
 		Databases []string `json:"databases"`
@@ -70,7 +70,51 @@ func (s *Stack) DatabaseSync(ctx context.Context, name string) (DBSync, PublishS
 	} else if d.Why == "" {
 		d.Why = link.Domain + " has no database on the server"
 	}
+	if d.Server != "" && d.Why == "" {
+		// the same engine on both sides: a dump doesn't cross between them
+		engine, err := serverEngine(ctx, srv, d.Server)
+		if err != nil {
+			return d, srv, link, err
+		}
+		if want := engineFor(d.Tool); engine != want {
+			d.Why = fmt.Sprintf("%s's database on the server is %s and this project's is %s, so they can't be synced", link.Domain, engineTitle(engine), engineTitle(want))
+		}
+	}
 	return d, srv, link, nil
+}
+
+// engineFor is the server engine a kit database tool syncs with: MySQL's
+// dumps load into MariaDB.
+func engineFor(tool string) string {
+	if tool == "postgresql" {
+		return "postgresql"
+	}
+	return "mariadb"
+}
+
+func engineTitle(engine string) string {
+	if engine == "postgresql" {
+		return "PostgreSQL"
+	}
+	return "MariaDB"
+}
+
+// serverEngine is a server database's engine; panels before Project OWN
+// v0.24.0 only had MariaDB, and don't say.
+func serverEngine(ctx context.Context, srv PublishServer, name string) (string, error) {
+	var dbs []struct {
+		Name   string `json:"name"`
+		Engine string `json:"engine"`
+	}
+	if err := panelCall(ctx, srv, http.MethodGet, "/api/databases", nil, &dbs); err != nil {
+		return "", err
+	}
+	for _, x := range dbs {
+		if x.Name == name && x.Engine == "postgresql" {
+			return "postgresql", nil
+		}
+	}
+	return "mariadb", nil
 }
 
 // PullDatabase replaces this project's database with its site's.
@@ -144,8 +188,10 @@ func (s *Stack) PushDatabase(ctx context.Context, name string, step func(string)
 			return "", err
 		}
 	}
-	if err := stripSandboxLine(out); err != nil {
-		return "", err
+	if d.Tool != "postgresql" {
+		if err := stripSandboxLine(out); err != nil {
+			return "", err
+		}
 	}
 	step("Sending it to " + link.Domain + " (the server keeps its database as it was first)")
 	var started struct {
@@ -202,6 +248,23 @@ func (s *Stack) dumpOne(ctx context.Context, tool, db, file string) error {
 	if err != nil {
 		return err
 	}
+	if tool == "postgresql" {
+		// plain SQL without owners or grants: it loads into a database of
+		// any name, owned by the server's own user for it
+		pgDump := filepath.Join(bin, "pg_dump"+exeSuffix)
+		args := []string{"-U", "postgres", "-h", "127.0.0.1", "-p", port, "--no-owner", "--no-privileges", "--quote-all-identifiers", "-f", file}
+		// statistics (pg_dump 18 and later) load only into a PostgreSQL as
+		// new as the kit's, and a server is usually older
+		if pgMajor(ctx, pgDump) >= 18 {
+			args = append(args, "--no-statistics")
+		}
+		cmd := exec.CommandContext(ctx, pgDump, append(args, db)...)
+		hide(cmd)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return fmt.Errorf("couldn't export %s: %s", db, lastLines(string(out), 2))
+		}
+		return nil
+	}
 	dump := filepath.Join(bin, "mariadb-dump"+exeSuffix)
 	if !fileExists(dump) {
 		dump = filepath.Join(bin, "mysqldump"+exeSuffix)
@@ -215,11 +278,41 @@ func (s *Stack) dumpOne(ctx context.Context, tool, db, file string) error {
 	return nil
 }
 
+// pgMajor is a PostgreSQL program's major version ("pg_dump (PostgreSQL)
+// 18.1" is 18), or 0 when it can't tell.
+func pgMajor(ctx context.Context, prog string) int {
+	cmd := exec.CommandContext(ctx, prog, "--version")
+	hide(cmd)
+	out, err := cmd.Output()
+	if err != nil {
+		return 0
+	}
+	return parsePGMajor(string(out))
+}
+
+func parsePGMajor(version string) int {
+	for _, f := range strings.Fields(version) {
+		if f[0] >= '0' && f[0] <= '9' {
+			n, _ := strconv.Atoi(strings.SplitN(f, ".", 2)[0])
+			return n
+		}
+	}
+	return 0
+}
+
 // replaceLocal makes a local database again and loads a dump into it.
 func (s *Stack) replaceLocal(ctx context.Context, tool, db, file string) error {
 	bin, port, err := s.dbBin(ctx, tool)
 	if err != nil {
 		return err
+	}
+	if tool == "postgresql" {
+		cmd := exec.CommandContext(ctx, filepath.Join(bin, "dropdb"+exeSuffix), "-U", "postgres", "-h", "127.0.0.1", "-p", port, "--if-exists", "--force", db)
+		hide(cmd)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return fmt.Errorf("couldn't empty %s: %s", db, lastLines(string(out), 2))
+		}
+		return s.ImportSQL(ctx, tool, db, file)
 	}
 	client := filepath.Join(bin, "mariadb"+exeSuffix)
 	if !fileExists(client) {
