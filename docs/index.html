@@ -20,7 +20,7 @@
   "description": "A free, portable local web development environment for Windows, and you own it: official builds of PHP, Node.js, Python, Go, Java, MariaDB, PostgreSQL and more, several versions side by side, with portable editors such as VS Code, kept in one folder or on a USB stick.",
   "url": "https://zaimzamzuri.github.io/own-devkit/",
   "downloadUrl": "https://github.com/zaimzamzuri/own-devkit/releases/latest",
-  "softwareVersion": "0.10.0",
+  "softwareVersion": "0.11.0",
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "Windows 10, Windows 11",
   "isAccessibleForFree": true,
@@ -121,7 +121,23 @@
       "name": "Is there phpMyAdmin, or another database browser?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Both: add Adminer (MariaDB and PostgreSQL) or phpMyAdmin (MariaDB) in My kit, and they open at adminer.localhost and phpmyadmin.localhost, already signed in to the kit's databases; a project's own database opens from its Run tab with one click. They answer this PC only, and refuse anything another website asks them to change. phpMyAdmin runs on the newest PHP it supports (8.3 today), added side by side if need be."
+        "text": "Both: add Adminer (MariaDB, MySQL and PostgreSQL) or phpMyAdmin (MariaDB and MySQL) in My kit, and they open at adminer.localhost and phpmyadmin.localhost, already signed in to the kit's databases; a project's own database opens from its Run tab with one click. They answer this PC only, and refuse anything another website asks them to change. phpMyAdmin runs on the newest PHP it supports (8.3 today), added side by side if need be."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I step through PHP code with a debugger?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes: switch on Step debugging (Xdebug) in a PHP version's details, or with Ctrl+K. OWN DevKit adds xdebug.org's build for that PHP and sets it up; it tries your editor on port 9003 on every request and gives up within 20 ms when none listens, so pages stay quick. On a PHP project's Run tab, Set VS Code up writes its launch.json and adds the PHP Debug extension: then F5, a breakpoint, and reload the page."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can it start a WordPress site, or import a database dump?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes: New project, WordPress, gets the latest WordPress from wordpress.org (checked against its published checksum), makes its database on the kit's MariaDB or MySQL and writes wp-config.php with fresh keys, so the five-minute install is next. To bring a site's data in, Import .sql on the project's Run tab loads a dump into its database (MariaDB, MySQL or PostgreSQL). Turn on Apache in Settings for .htaccess permalinks."
       }
     },
     {
@@ -315,6 +331,7 @@ section.s.tint { background: var(--paper-2); }
 h2 { font-weight: 820; font-size: clamp(2rem, 4.1vw, 3.3rem); line-height: 1.04; letter-spacing: -.02em; margin: 0 0 16px; }
 h2 .accent { color: var(--signal); }
 .intro { font-size: 1.08rem; color: var(--ink-2); max-width: 46em; margin: 0; }
+.privacy { color: var(--ink-2); max-width: 46em; } .privacy p { margin: 0 0 10px; } .privacy ul { margin: 0 0 10px; padding-left: 1.2em; } .privacy li { margin-bottom: 6px; } .privacy b { color: var(--ink); }
 h3 { font-weight: 760; font-size: 1.18rem; letter-spacing: -.015em; margin: 0 0 8px; line-height: 1.25; }
 p { margin: 0 0 12px; }
 @media (max-width: 760px) { section.s { padding: 64px 0; } .head { grid-template-columns: minmax(0, 1fr); gap: 14px; margin-bottom: 30px; } .label { justify-self: start; } }
@@ -478,7 +495,7 @@ footer a { color: var(--ink-2); }
 <section class="hero" id="install">
   <div class="wrap">
     <div>
-      <div class="kicker"><span><span class="dot"></span><b>v0.10.0</b></span><span>Windows 10 · 11</span><span>Free and open source</span></div>
+      <div class="kicker"><span><span class="dot"></span><b>v0.11.0</b></span><span>Windows 10 · 11</span><span>Free and open source</span></div>
       <h1><span class="line">Portable.</span><span class="line">Free.</span><span class="line accent">And you own it.</span></h1>
       <p class="lead"><strong>OWN DevKit</strong> is a portable local web development environment for Windows. Pick the PHP, Node.js, Python, Ruby, Go, Java and database versions you want, each from its makers' official build, and keep them <strong>side by side</strong>, switched with <code>own use php 8.3</code> or a click, or per project in <code>own.toml</code>. Drop a project in and it's set up and running at <code>NAME.localhost</code>. Your editor comes along (VS Code, VSCodium, Sublime Text, Neovim or a JetBrains IDE) with its extensions and settings, so a kit on a USB stick is the same on every PC. Your stack, your way, anywhere: free and open source, with no licence key, no account, no paid tier and nothing sent home.</p>
       <div class="cmd">
@@ -525,8 +542,9 @@ footer a { color: var(--ink-2); }
       <div class="side rv">
         <h3>What a project gets</h3>
         <ul class="ticks">
-          <li><b>New or existing:</b> drop a project folder in, or start from a template: Laravel, Next.js, Django, Go, or a plain page.</li>
-          <li><b>Its database, one click away:</b> Adminer or phpMyAdmin opens it, already signed in.</li>
+          <li><b>New or existing:</b> drop a project folder in, or start from a template: Laravel, WordPress (database made, <code>wp-config.php</code> written), Next.js, Django, Go, or a plain page.</li>
+          <li><b>Its database, one click away:</b> Adminer or phpMyAdmin opens it, already signed in, and a <code>.sql</code> dump imports into it.</li>
+          <li><b>Step debugging:</b> Xdebug on for a PHP version with one switch, and VS Code set up for the project with one click.</li>
           <li><b>HTTPS:</b> https://NAME.localhost too, with a certificate from the kit's own authority, trusted on your PC with one click.</li>
           <li><b>Share:</b> to your phone on the same Wi-Fi with a QR code, to your Tailscale devices, or to anyone with a public link (a Cloudflare tunnel: no account, no router settings).</li>
           <li><b>Backups, on your schedule:</b> the project and its database, to another drive or a USB stick. Each backup is complete, yet only what changed takes space. Restore all of it, or only the files you pick.</li>
@@ -809,7 +827,9 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
       <details><summary>Does it back up my projects and databases?</summary><div><p>Yes, once you pick where backups go (another drive, a USB stick or a shared folder): every project and its database, from every 15 minutes to once a day while OWN DevKit runs (in the tray too), or when you press <strong>Back up now</strong>, kept for as long as you say. Open any backup to bring back the whole project, or only the files and folders you pick, into a new folder or put back where they were. A database comes back as a <code>.sql</code> file. <code>node_modules</code>, <code>vendor</code> and <code>.venv</code> are left out, since a project gets them back by itself.</p></div></details>
       <details><summary>Do .htaccess files work?</summary><div><p>Yes: in Settings, Projects, turn on Serve PHP projects with Apache. Caddy stays in front (NAME.localhost, HTTPS, sharing, Pulse) and hands each PHP project to Apache, which reads its <code>.htaccess</code>: WordPress permalinks, rewrite rules and older PHP apps work as on a typical host, and PHP is told when a visit came over HTTPS. Apache is Apache Lounge's Windows build, added the first time; like PHP, it needs Microsoft's Visual C++ runtime. <code>php_value</code> lines in .htaccess are for mod_php, which Windows' PHP doesn't have: put those settings in php.ini.</p></div></details>
       <details><summary>Can my projects use HTTPS locally?</summary><div><p>Yes: turn HTTPS on in Settings, and every project also answers at <code>https://NAME.localhost</code> (on port 443, or 8443 if something else has it), with a certificate from a certificate authority of the kit's own. Trust that authority once on your PC (Windows asks you to confirm), and Edge and Chrome show the padlock; Node.js projects started from OWN DevKit trust it too. Secure cookies, sign-in callbacks and service workers then work as they do online.</p></div></details>
-      <details><summary>Is there phpMyAdmin, or another database browser?</summary><div><p>Both: add Adminer (MariaDB and PostgreSQL) or phpMyAdmin (MariaDB) in My kit, and they open at <code>adminer.localhost</code> and <code>phpmyadmin.localhost</code>, already signed in to the kit's databases; a project's own database opens from its Run tab with one click. They answer this PC only, and refuse anything another website asks them to change. phpMyAdmin runs on the newest PHP it supports (8.3 today), added side by side if need be.</p></div></details>
+      <details><summary>Is there phpMyAdmin, or another database browser?</summary><div><p>Both: add Adminer (MariaDB, MySQL and PostgreSQL) or phpMyAdmin (MariaDB and MySQL) in My kit, and they open at <code>adminer.localhost</code> and <code>phpmyadmin.localhost</code>, already signed in to the kit's databases; a project's own database opens from its Run tab with one click. They answer this PC only, and refuse anything another website asks them to change. phpMyAdmin runs on the newest PHP it supports (8.3 today), added side by side if need be.</p></div></details>
+      <details><summary>Can I step through PHP code with a debugger?</summary><div><p>Yes: switch on Step debugging (Xdebug) in a PHP version's details, or with Ctrl+K. OWN DevKit adds xdebug.org's build for that PHP and sets it up; it tries your editor on port 9003 on every request and gives up within 20 ms when none listens, so pages stay quick. On a PHP project's Run tab, Set VS Code up writes its <code>launch.json</code> and adds the PHP Debug extension: then F5, a breakpoint, and reload the page.</p></div></details>
+      <details><summary>Can it start a WordPress site, or import a database dump?</summary><div><p>Yes: New project, WordPress, gets the latest WordPress from wordpress.org (checked against its published checksum), makes its database on the kit's MariaDB or MySQL and writes <code>wp-config.php</code> with fresh keys, so the five-minute install is next. To bring a site's data in, Import .sql on the project's Run tab loads a dump into its database (MariaDB, MySQL or PostgreSQL). Turn on Apache in Settings for .htaccess permalinks.</p></div></details>
       <details><summary>Does it keep running when I close the window?</summary><div><p>Yes, in the tray (Settings can turn that off): backups keep their schedule and your projects and services keep running, while the window's browser engine is let go, so OWN DevKit takes about 20 MB there. Click the tray icon, or start OWN DevKit again, to open the window. Settings can also start it with Windows, in the tray.</p></div></details>
       <details><summary>Does every backup copy all my files again?</summary><div><p>No. Every backup is complete, so any one of them can bring everything back, but a file that didn't change since the backup before isn't stored again: the new backup points to the copy already on the drive. A backup where nothing changed adds a few kilobytes, and the Backups page shows how much room all of them take next to what full copies would.</p></div></details>
       <details><summary>Are the backups encrypted?</summary><div><p>By default, yes: everything in them, databases too, is encrypted with a password OWN DevKit makes and keeps in the kit, and shows you to write down. You can take the password off: then anyone who has the backup drive can open them, and there's no password to lose. Switch either way whenever you like; the backups already made stay.</p></div></details>
@@ -829,7 +849,8 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
       <p class="intro">Every release is built by GitHub Actions on Windows, with a SHA-256 list, and written up in the <a href="https://github.com/zaimzamzuri/own-devkit/blob/main/CHANGELOG.md">changelog</a>.</p></div>
     </div>
     <ol class="river rv" reversed>
-      <li class="latest"><span class="v">v0.10.0</span><span class="d">Dec 1</span><p>Apache for PHP projects, behind Caddy: their .htaccess rules work.</p></li>
+      <li class="latest"><span class="v">v0.11.0</span><span class="d">Dec 1</span><p>Step debugging with Xdebug and VS Code; a WordPress template; .sql import.</p></li>
+      <li><span class="v">v0.10.0</span><span class="d">Dec 1</span><p>Apache for PHP projects, behind Caddy: their .htaccess rules work.</p></li>
       <li><span class="v">v0.9.0</span><span class="d">Dec 1</span><p>Ruby: Rails, Sinatra and Rack apps run from their own files. MySQL, beside MariaDB.</p></li>
       <li><span class="v">v0.8.0</span><span class="d">Dec 1</span><p>HTTPS for projects; Adminer and phpMyAdmin, signed in; Garnet, a Redis-compatible cache; SQLite.</p></li>
       <li><span class="v">v0.7.0</span><span class="d">Dec 1</span><p>A tray icon (backups keep their schedule with the window closed) and starting with Windows.</p></li>
@@ -847,6 +868,26 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
     </ol>
   </div>
 </section>
+<section class="s" id="signing">
+  <div class="wrap">
+    <div class="head rv">
+      <div class="label"><b>&nbsp;</b>Trust</div>
+      <div><h2>Code signing policy</h2>
+      <p class="intro">Windows releases are signed with free code signing provided by <a href="https://about.signpath.io">SignPath.io</a>, certificate by <a href="https://signpath.org">SignPath Foundation</a>. (Being set up: until it is, check a download against its release's <code>SHA256SUMS</code>, as the installer and OWN DevKit's own updates do.) Every release is built by GitHub Actions on GitHub's own runners from the public source, and every signing request is approved by hand. Committers and reviewers: <a href="https://github.com/zaimzamzuri">zaimzamzuri</a>; changes from anyone else are reviewed pull requests. Approvers: <a href="https://github.com/zaimzamzuri">zaimzamzuri</a>.</p></div>
+    </div>
+    <div class="head rv" id="privacy" style="margin-bottom:0">
+      <div class="label"><b>&nbsp;</b>Privacy</div>
+      <div class="privacy">
+      <p>OWN DevKit sends nothing about you or your PC anywhere. It reaches these places, and only these:</p>
+<ul><li><b>GitHub</b>, once a day, to see whether a newer OWN DevKit is out (Settings, Updates turns that off), and to fetch it when you update.</li>
+<li><b>The makers' own download sites</b> (windows.php.net, nodejs.org, python.org, mariadb.org and the rest in the list above), when you add a tool or a project needs one.</li>
+<li>Only when you turn them on or ask: <b>Cloudflare</b> (a project's public link), <b>your own Project OWN servers</b> (Publish), <b>wordpress.org</b> (a new WordPress site), <b>your editor's extension marketplace</b> (Set VS Code up), and the <b>backup folder</b> you pick.</li></ul>
+
+<p>There's no account, no analytics and no telemetry.</p>
+      </div>
+    </div>
+  </div>
+</section>
 </main>
 
 <footer>
@@ -854,7 +895,7 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
     <nav class="own-more" aria-label="More free tools by zaimzamzuri"><b>More free tools by zaimzamzuri</b><div><a href="https://zaimzamzuri.github.io/project-own/">Project OWN<span>A free server control panel (Open Web Node)</span></a><a href="https://zaimzamzuri.github.io/riftline/">Riftline<span>Lower your game ping, free</span></a><a href="https://zaimzamzuri.github.io/oled-saver/">OLED Saver<span>Burn-in protection for just your OLED</span></a><a href="https://zaimzamzuri.github.io/dns-picker/">DNS Picker<span>The fastest DNS for your Windows PC</span></a><a href="https://zaimzamzuri.github.io/">All projects<span>Everything, in one place</span></a></div></nav>
 <style>:has(> .own-more){flex-wrap:wrap}.own-more{flex:1 0 100%;width:100%;margin:6px 0 18px;font-size:14px}.own-more b{display:block;margin-bottom:10px}.own-more div{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.own-more a{display:block;text-decoration:none;color:inherit;border:1px solid color-mix(in srgb,currentColor 18%,transparent);border-radius:12px;padding:10px 12px}.own-more a:hover{border-color:color-mix(in srgb,currentColor 40%,transparent)}.own-more span{display:block;opacity:.7;font-size:12.5px;margin-top:2px}</style>
     <div class="fam"><img src="devkit-mark.svg" alt=""><span>OWN DevKit is part of <a href="https://zaimzamzuri.github.io/project-own/">Project OWN (Open Web Node)</a>.</span></div>
-    <div><a href="https://github.com/zaimzamzuri/own-devkit">GitHub</a> · <a href="https://github.com/zaimzamzuri/own-devkit/blob/main/LICENSE">AGPL-3.0</a> · <a href="https://github.com/zaimzamzuri/own-devkit/blob/main/THIRD_PARTY_NOTICES.md">Notices</a></div>
+    <div><a href="https://github.com/zaimzamzuri/own-devkit">GitHub</a> · <a href="https://github.com/zaimzamzuri/own-devkit/blob/main/LICENSE">AGPL-3.0</a> · <a href="#signing">Code signing policy</a> · <a href="#privacy">Privacy</a> · <a href="https://github.com/zaimzamzuri/own-devkit/blob/main/THIRD_PARTY_NOTICES.md">Notices</a></div>
   </div>
 </footer>
 <div class="toast" id="toast" role="status"></div>
@@ -894,6 +935,7 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
     ['SQLite', 'Database', ['3'], 'SQLite\'s command line, sqlite3, to open and query SQLite databases.', 'sqlite.org'],
     ['Adminer', 'Tool', ['6'], 'A database browser for MariaDB and PostgreSQL, at adminer.localhost, already signed in.', 'github.com/vrana/adminer'],
     ['phpMyAdmin', 'Tool', ['5.2'], 'The classic MariaDB manager, at phpmyadmin.localhost, already signed in, on the newest PHP it supports.', 'phpmyadmin.net'],
+    ['Xdebug', 'Tool', ['3.5'], 'Step debugging for PHP 8.5 to 8.1, on with one switch per version, VS Code set up with one click.', 'xdebug.org'],
     ['Apache', 'Server', ['2.4'], 'Serves PHP projects behind Caddy when you turn it on, so their .htaccess rules work.', 'apachelounge.com'],
     ['Mailpit', 'Server', ['1'], 'Catches every email your apps send, in an inbox in your browser.', 'github.com/axllent/mailpit'],
     ['Caddy', 'Server', ['2'], 'Each project at http://NAME.localhost: PHP, static files, or forwarded to its dev server.', 'github.com/caddyserver/caddy'],

@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.11.0 (2026-12-01)
+
+**Step debugging, WordPress, and your data in.**
+
+- **Xdebug, with one switch.** A PHP version's details in My kit: **Step debugging (Xdebug)**, or Ctrl+K, **Turn Xdebug on for PHP 8.4**. OWN DevKit adds xdebug.org's own build for that PHP (PHP 8.5 to 8.1; Xdebug has none for 8.6 yet), pinned to its SHA-256 like everything else, and sets it up for step debugging: every request tries your editor on 127.0.0.1:9003, and gives up within 20 ms when nothing listens, so pages stay quick while you aren't debugging. The web server restarts by itself to pick it up. Off turns it off in php.ini again.
+- **VS Code, ready to debug.** A PHP project's Run tab, **Step debugging**: the same switch, and **Set VS Code up**, which writes the project's `.vscode/launch.json` ("Listen for Xdebug" on 9003; one that's there already is left as it is) and adds the PHP Debug extension to the kit's VS Code or VSCodium. Then F5, a breakpoint, and reload the page.
+- **Import a .sql file.** A project's Run tab: **Import .sql…** loads a dump (from phpMyAdmin, mysqldump, pg_dump, or a backup's `.sql`) into the project's own database on MariaDB, MySQL or PostgreSQL, starting the server and making the database first if need be.
+- **A WordPress template.** New project, **WordPress**: the latest WordPress from wordpress.org, checked against the SHA-1 wordpress.org publishes for it, with its database made on the kit's MariaDB (or MySQL) and `wp-config.php` written with fresh keys and salts. Open `NAME.localhost` and WordPress's five-minute install is next.
+- Adminer no longer leaves PHP session warnings in Pulse.
+- **Ready for code signing.** The release workflow can sign both programs with SignPath Foundation's free code signing for open-source projects, once OWN DevKit is accepted and it's set up; until then, releases are built as before. The README and the website have the code signing policy, and say plainly what OWN DevKit connects to (GitHub for updates, the tools' makers for downloads, and only when you ask: Cloudflare, your Project OWN servers, wordpress.org, your editor's marketplace): no account, no analytics, no telemetry.
+- A new picture for when the website is shared.
+
 ## v0.10.0 (2026-12-01)
 
 **.htaccess, when you need it.**

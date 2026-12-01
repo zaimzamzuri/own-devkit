@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>OWN DevKit social card</title>
+<!-- The 1200x630 image shown when the site is shared (img/social.png),
+     taken from this page at that size. -->
+<style>
+@font-face { font-family: "Geist"; src: url("fonts/geist.woff2") format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "JetBrains Mono"; src: url("fonts/jetbrains-mono.woff2") format("woff2"); font-weight: 100 800; }
+html, body { margin: 0; }
+body {
+  width: 1200px; height: 630px; overflow: hidden; position: relative;
+  background: #0e0e0b; color: #eeeae0; font-family: "Geist", system-ui, sans-serif;
+  background-image: linear-gradient(rgba(238,234,224,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(238,234,224,.045) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+.brand { position: absolute; left: 72px; top: 60px; display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 24px; }
+.brand img { width: 30px; height: 30px; }
+.brand small { font: 500 15px "JetBrains Mono", monospace; color: #9b968a; }
+.words { position: absolute; left: 72px; top: 190px; }
+.kicker { font: 600 16px "JetBrains Mono", monospace; letter-spacing: .08em; text-transform: uppercase; color: #9b968a; margin-bottom: 22px; }
+h1 { margin: 0; font-weight: 850; font-size: 72px; line-height: 1; letter-spacing: -.03em; }
+h1 span { display: block; }
+h1 .accent { color: #ff6a45; }
+.shot { position: absolute; left: 700px; top: 130px; width: 560px; border-radius: 12px; border: 1px solid #2c2b24; box-shadow: 0 30px 80px rgba(0,0,0,.55); }
+</style>
+</head>
+<body>
+<div class="brand"><img src="devkit-mark.svg" alt=""><span>OWN DevKit</span><small>by Project OWN</small></div>
+<div class="words">
+  <div class="kicker">Local web development · Windows</div>
+  <h1><span>Portable.</span><span>Free.</span><span class="accent">And you own it.</span></h1>
+</div>
+<img class="shot" src="img/app-projects-dark.webp" alt="">
+</body>
+</html>

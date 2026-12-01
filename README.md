@@ -92,7 +92,7 @@ node = "24"
 |---|---|
 | **Projects first** | Every folder is a project: Laravel, Symfony, WordPress, Next.js, Nuxt, Vite, Astro, SvelteKit, Express, Django, Flask, FastAPI, Rails, Sinatra or any Rack app, Go, or a static site, read from its own files. Run installs what it needs, sets it up (composer install, npm install, `.env`, migrations) and starts its dev servers behind `NAME.localhost`. |
 | **Free, and yours** | A portable local web development environment, free and open source: no licence key, no account, no paid tier. Your stack, your way, anywhere: the kit is one folder, and it's yours. |
-| **New or existing** | Drop a project folder in, or start from a template (Laravel, Next.js, Django, Go). |
+| **New or existing** | Drop a project folder in, or start from a template (Laravel, WordPress, Next.js, Django, Go). |
 | **Pulse** | Visits with status and time, emails caught, PHP warnings with file and line, dev servers' output, live. |
 | **Share it** | To your phone on the same Wi-Fi (with a QR code), to your Tailscale devices, or to anyone with a public link through a Cloudflare tunnel: no account, no router settings. |
 | **Backups, on your schedule** | Every project and its database to another drive, a USB stick or a shared folder, from every 15 minutes to once a day, kept as long as you say. Each backup is complete, yet a file that didn't change is never stored again. Restore a whole project or only the files you pick. |
@@ -110,7 +110,8 @@ node = "24"
 | **Services that stay quiet** | MariaDB, PostgreSQL, Mailpit and Caddy run with no window, on 127.0.0.1 only. A port another program holds is spotted and explained. |
 | **Projects at `NAME.localhost`** | With Caddy, each folder in your projects folder is a site (from its `public` folder if it has one), with PHP. No hosts file to edit. |
 | **HTTPS, locally** | Every project at `https://NAME.localhost` too, with a certificate from the kit's own authority, trusted on your PC with one click. |
-| **Your databases, in the browser** | Adminer and phpMyAdmin at `adminer.localhost` and `phpmyadmin.localhost`, already signed in to the kit's MariaDB and PostgreSQL; a project's database opens with one click. |
+| **Your databases, in the browser** | Adminer and phpMyAdmin at `adminer.localhost` and `phpmyadmin.localhost`, already signed in to the kit's MariaDB, MySQL and PostgreSQL; a project's database opens with one click, and a `.sql` dump imports into it. |
+| **Step debugging** | Xdebug for a PHP version with one switch, and VS Code set up for a project with one click: F5, a breakpoint, reload. No php.ini to edit. |
 | **A Redis-compatible cache** | Garnet, Microsoft's Redis-compatible store, for caches, queues and sessions; new Laravel projects are pointed at it. |
 | **.htaccess, when you need it** | Turn on Apache for PHP projects: Caddy stays in front, and Apache reads each project's `.htaccess` (WordPress permalinks, rewrite rules, older PHP apps). |
 | **Mail that never leaves** | PHP's `mail()` goes to Mailpit's inbox in your browser. |
@@ -138,6 +139,7 @@ node = "24"
 | **SQLite** (command line) | 3 | sqlite.org |
 | **Adminer** | 6 | github.com/vrana/adminer |
 | **phpMyAdmin** | 5.2 | phpmyadmin.net |
+| **Xdebug** | 3.5 (PHP 8.5 to 8.1) | xdebug.org |
 | **Mailpit** | 1 | github.com/axllent/mailpit |
 | **Caddy** | 2 | github.com/caddyserver/caddy |
 | **Apache** (for `.htaccess`) | 2.4 | Apache Lounge (apachelounge.com), the build the Apache project points Windows users to |
@@ -160,6 +162,7 @@ The list is made by `tools/catalog-gen` from each project's own release list; ea
 | Tool | Set up for you |
 |---|---|
 | PHP | `php.ini` from `php.ini-development`, with curl, fileinfo, gd, intl, mbstring, exif, mysqli, openssl, PDO (MySQL, PostgreSQL, SQLite), sqlite3, sodium and zip on; 512 MB memory, 64 MB uploads; Mozilla's CA list so HTTPS from PHP works; `mail()` to Mailpit |
+| Xdebug | off until you switch it on for a PHP version; then step debugging on 127.0.0.1:9003 for every request, giving up within 20 ms when no debugger listens |
 | Composer | `composer` works anywhere PHP is on PATH |
 | Node.js | npm and npx |
 | Python | pip (`pip` works, and `python -m pip`) |
@@ -298,6 +301,23 @@ OWN DevKit is part of [Project OWN (Open Web Node)](https://github.com/zaimzamzu
 **Publish** joins the two. In the panel, make an API token that may deploy the site (Settings, API tokens). In OWN DevKit, Settings, Project OWN servers, **Connect a server** with the panel's address and that token; a panel with its own certificate shows its fingerprint first, to trust once. Then pick the project's site in its **Publish** tab and press **Publish**: the server deploys what you've committed, and you see the deploy through to its end.
 
 OWN DevKit isn't **Project OWN Desktop** (`OwnDesktop.exe` in Project OWN's releases). That's a different program: it runs the whole Project OWN server inside WSL on Windows, to try the panel itself on your PC. OWN DevKit doesn't use it or need it. It's native Windows, with no WSL and no virtual machine.
+
+## Code signing policy
+
+Windows releases are signed with free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). *(Being set up: until it is, check a download against its release's `SHA256SUMS`, as the installer and OWN DevKit's own updates do.)*
+
+- Every release is built by GitHub Actions on GitHub's own runners, from this repository's source, and every signing request is approved by hand.
+- Committers and reviewers: [zaimzamzuri](https://github.com/zaimzamzuri). A change from anyone else comes as a pull request, reviewed by a committer before it's merged.
+- Approvers: [zaimzamzuri](https://github.com/zaimzamzuri).
+
+### Privacy
+
+OWN DevKit sends nothing about you or your PC anywhere. It reaches these places, and only these:
+- **GitHub**, once a day, to see whether a newer OWN DevKit is out (Settings, Updates turns that off), and to fetch it when you update.
+- **The makers' own download sites** (windows.php.net, nodejs.org, python.org, mariadb.org and the rest in the list above), when you add a tool or a project needs one.
+- Only when you turn them on or ask: **Cloudflare** (a project's public link), **your own Project OWN servers** (Publish), **wordpress.org** (a new WordPress site), **your editor's extension marketplace** (Set VS Code up), and the **backup folder** you pick.
+
+There's no account, no analytics and no telemetry.
 
 ## License
 
