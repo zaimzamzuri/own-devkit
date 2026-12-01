@@ -109,6 +109,9 @@ node = "24"
 | **Up to date by itself** | A daily look at GitHub (switchable), and one click to update and restart. |
 | **Services that stay quiet** | MariaDB, PostgreSQL, Mailpit and Caddy run with no window, on 127.0.0.1 only. A port another program holds is spotted and explained. |
 | **Projects at `NAME.localhost`** | With Caddy, each folder in your projects folder is a site (from its `public` folder if it has one), with PHP. No hosts file to edit. |
+| **HTTPS, locally** | Every project at `https://NAME.localhost` too, with a certificate from the kit's own authority, trusted on your PC with one click. |
+| **Your databases, in the browser** | Adminer and phpMyAdmin at `adminer.localhost` and `phpmyadmin.localhost`, already signed in to the kit's MariaDB and PostgreSQL; a project's database opens with one click. |
+| **A Redis-compatible cache** | Garnet, Microsoft's Redis-compatible store, for caches, queues and sessions; new Laravel projects are pointed at it. |
 | **Mail that never leaves** | PHP's `mail()` goes to Mailpit's inbox in your browser. |
 | **Stacks for the team** | Ready-made stacks (Laravel, WordPress, Node.js + PostgreSQL, Python + PostgreSQL, Go + PostgreSQL), and `own-stack.json` to share yours. |
 | **Your own builds** | Add a PHP with extra extensions, or a nightly Node.js, from a folder or a zip. |
@@ -128,6 +131,10 @@ node = "24"
 | **Composer** | 2 | getcomposer.org |
 | **MariaDB** | 12.3 · 11.8 | mariadb.org |
 | **PostgreSQL** | 19 · 18 | EnterpriseDB, postgresql.org's Windows builds |
+| **Garnet** (Redis-compatible) | 2 | github.com/microsoft/garnet, on the .NET 10 runtime from dotnet.microsoft.com |
+| **SQLite** (command line) | 3 | sqlite.org |
+| **Adminer** | 6 | github.com/vrana/adminer |
+| **phpMyAdmin** | 5.2 | phpmyadmin.net |
 | **Mailpit** | 1 | github.com/axllent/mailpit |
 | **Caddy** | 2 | github.com/caddyserver/caddy |
 | **Git** | 2 (MinGit) | gitforwindows.org |

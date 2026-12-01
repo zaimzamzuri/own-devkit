@@ -20,7 +20,7 @@
   "description": "A free, portable local web development environment for Windows, and you own it: official builds of PHP, Node.js, Python, Go, Java, MariaDB, PostgreSQL and more, several versions side by side, with portable editors such as VS Code, kept in one folder or on a USB stick.",
   "url": "https://zaimzamzuri.github.io/own-devkit/",
   "downloadUrl": "https://github.com/zaimzamzuri/own-devkit/releases/latest",
-  "softwareVersion": "0.7.0",
+  "softwareVersion": "0.8.0",
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "Windows 10, Windows 11",
   "isAccessibleForFree": true,
@@ -98,6 +98,22 @@
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "Yes, once you pick where backups go (another drive, a USB stick or a shared folder): every project and its database, from every 15 minutes to once a day while OWN DevKit runs (in the tray too), or when you press Back up now, kept for as long as you say. Open any backup to bring back the whole project, or only the files and folders you pick, into a new folder or put back where they were. A database comes back as a .sql file. node_modules, vendor and .venv are left out, since a project gets them back by itself."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can my projects use HTTPS locally?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes: turn HTTPS on in Settings, and every project also answers at https://NAME.localhost (on port 443, or 8443 if something else has it), with a certificate from a certificate authority of the kit's own. Trust that authority once on your PC (Windows asks you to confirm), and Edge and Chrome show the padlock; Node.js projects started from OWN DevKit trust it too. Secure cookies, sign-in callbacks and service workers then work as they do online."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Is there phpMyAdmin, or another database browser?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Both: add Adminer (MariaDB and PostgreSQL) or phpMyAdmin (MariaDB) in My kit, and they open at adminer.localhost and phpmyadmin.localhost, already signed in to the kit's databases; a project's own database opens from its Run tab with one click. They answer this PC only, and refuse anything another website asks them to change. phpMyAdmin runs on the newest PHP it supports (8.3 today), added side by side if need be."
       }
     },
     {
@@ -454,7 +470,7 @@ footer a { color: var(--ink-2); }
 <section class="hero" id="install">
   <div class="wrap">
     <div>
-      <div class="kicker"><span><span class="dot"></span><b>v0.7.0</b></span><span>Windows 10 · 11</span><span>Free and open source</span></div>
+      <div class="kicker"><span><span class="dot"></span><b>v0.8.0</b></span><span>Windows 10 · 11</span><span>Free and open source</span></div>
       <h1><span class="line">Portable.</span><span class="line">Free.</span><span class="line accent">And you own it.</span></h1>
       <p class="lead"><strong>OWN DevKit</strong> is a portable local web development environment for Windows. Pick the PHP, Node.js, Python, Go, Java and database versions you want, each from its makers' official build, and keep them <strong>side by side</strong>, switched with <code>own use php 8.3</code> or a click, or per project in <code>own.toml</code>. Drop a project in and it's set up and running at <code>NAME.localhost</code>. Your editor comes along (VS Code, VSCodium, Sublime Text, Neovim or a JetBrains IDE) with its extensions and settings, so a kit on a USB stick is the same on every PC. Your stack, your way, anywhere: free and open source, with no licence key, no account, no paid tier and nothing sent home.</p>
       <div class="cmd">
@@ -475,7 +491,7 @@ footer a { color: var(--ink-2); }
 
 <div class="facts">
   <div class="wrap">
-    <div class="fact"><b>24</b><span>tools: languages, databases, editors, mail, a web server</span></div>
+    <div class="fact"><b>29</b><span>tools: languages, databases, editors, mail, a web server</span></div>
     <div class="fact"><b>6</b><span>PHP versions you can keep side by side, 8.1 to 8.6</span></div>
     <div class="fact"><b>0</b><span>admin prompts, ever: it lives in your own AppData</span></div>
     <div class="fact"><b>0</b><span>PATH edits to switch: a folder link moves instead</span></div>
@@ -502,6 +518,8 @@ footer a { color: var(--ink-2); }
         <h3>What a project gets</h3>
         <ul class="ticks">
           <li><b>New or existing:</b> drop a project folder in, or start from a template: Laravel, Next.js, Django, Go, or a plain page.</li>
+          <li><b>Its database, one click away:</b> Adminer or phpMyAdmin opens it, already signed in.</li>
+          <li><b>HTTPS:</b> https://NAME.localhost too, with a certificate from the kit's own authority, trusted on your PC with one click.</li>
           <li><b>Share:</b> to your phone on the same Wi-Fi with a QR code, to your Tailscale devices, or to anyone with a public link (a Cloudflare tunnel: no account, no router settings).</li>
           <li><b>Backups, on your schedule:</b> the project and its database, to another drive or a USB stick. Each backup is complete, yet only what changed takes space. Restore all of it, or only the files you pick.</li>
           <li><b>Publish:</b> one click to its site on your <a href="https://zaimzamzuri.github.io/project-own/">Project OWN</a> server, and you see the deploy through to its end.</li>
@@ -781,6 +799,8 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
       <details><summary>How do I make it portable?</summary><div><p>Use the portable zip, which has an empty <code>portable.txt</code> next to the program. Everything then lives in that folder: copy it to a USB stick and carry your stack around.</p></div></details>
       <details><summary>How do I uninstall it?</summary><div><p>Stop its services, turn its tools off PATH, and delete its folder (<code>%LOCALAPPDATA%\OWN DevKit</code>, or the portable folder). Nothing else is left behind.</p></div></details>
       <details><summary>Does it back up my projects and databases?</summary><div><p>Yes, once you pick where backups go (another drive, a USB stick or a shared folder): every project and its database, from every 15 minutes to once a day while OWN DevKit runs (in the tray too), or when you press <strong>Back up now</strong>, kept for as long as you say. Open any backup to bring back the whole project, or only the files and folders you pick, into a new folder or put back where they were. A database comes back as a <code>.sql</code> file. <code>node_modules</code>, <code>vendor</code> and <code>.venv</code> are left out, since a project gets them back by itself.</p></div></details>
+      <details><summary>Can my projects use HTTPS locally?</summary><div><p>Yes: turn HTTPS on in Settings, and every project also answers at <code>https://NAME.localhost</code> (on port 443, or 8443 if something else has it), with a certificate from a certificate authority of the kit's own. Trust that authority once on your PC (Windows asks you to confirm), and Edge and Chrome show the padlock; Node.js projects started from OWN DevKit trust it too. Secure cookies, sign-in callbacks and service workers then work as they do online.</p></div></details>
+      <details><summary>Is there phpMyAdmin, or another database browser?</summary><div><p>Both: add Adminer (MariaDB and PostgreSQL) or phpMyAdmin (MariaDB) in My kit, and they open at <code>adminer.localhost</code> and <code>phpmyadmin.localhost</code>, already signed in to the kit's databases; a project's own database opens from its Run tab with one click. They answer this PC only, and refuse anything another website asks them to change. phpMyAdmin runs on the newest PHP it supports (8.3 today), added side by side if need be.</p></div></details>
       <details><summary>Does it keep running when I close the window?</summary><div><p>Yes, in the tray (Settings can turn that off): backups keep their schedule and your projects and services keep running, while the window's browser engine is let go, so OWN DevKit takes about 20 MB there. Click the tray icon, or start OWN DevKit again, to open the window. Settings can also start it with Windows, in the tray.</p></div></details>
       <details><summary>Does every backup copy all my files again?</summary><div><p>No. Every backup is complete, so any one of them can bring everything back, but a file that didn't change since the backup before isn't stored again: the new backup points to the copy already on the drive. A backup where nothing changed adds a few kilobytes, and the Backups page shows how much room all of them take next to what full copies would.</p></div></details>
       <details><summary>Are the backups encrypted?</summary><div><p>By default, yes: everything in them, databases too, is encrypted with a password OWN DevKit makes and keeps in the kit, and shows you to write down. You can take the password off: then anyone who has the backup drive can open them, and there's no password to lose. Switch either way whenever you like; the backups already made stay.</p></div></details>
@@ -800,7 +820,8 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
       <p class="intro">Every release is built by GitHub Actions on Windows, with a SHA-256 list, and written up in the <a href="https://github.com/zaimzamzuri/own-devkit/blob/main/CHANGELOG.md">changelog</a>.</p></div>
     </div>
     <ol class="river rv" reversed>
-      <li class="latest"><span class="v">v0.7.0</span><span class="d">Dec 1</span><p>A tray icon (backups keep their schedule with the window closed) and starting with Windows.</p></li>
+      <li class="latest"><span class="v">v0.8.0</span><span class="d">Dec 1</span><p>HTTPS for projects; Adminer and phpMyAdmin, signed in; Garnet, a Redis-compatible cache; SQLite.</p></li>
+      <li><span class="v">v0.7.0</span><span class="d">Dec 1</span><p>A tray icon (backups keep their schedule with the window closed) and starting with Windows.</p></li>
       <li><span class="v">v0.6.0</span><span class="d">Dec 1</span><p>Backups on your schedule, kept as long as you say; restore only the files you pick; a password, or not.</p></li>
       <li><span class="v">v0.5.1</span><span class="d">Dec 1</span><p>Each backup in History says which projects changed; backups are told apart exactly.</p></li>
       <li><span class="v">v0.5.0</span><span class="d">Dec 1</span><p>Hourly backups of every project and database (incremental, encrypted), restore beside, and one-click Publish to your Project OWN server.</p></li>
@@ -856,6 +877,10 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
     ['Composer', 'Tool', ['2'], 'PHP\'s package manager: composer works anywhere PHP is on PATH.', 'getcomposer.org'],
     ['MariaDB', 'Database', ['12.3', '11.8'], 'The MySQL-compatible database: the two newest long-term-support lines.', 'mariadb.org'],
     ['PostgreSQL', 'Database', ['19', '18'], 'The advanced open-source database: the two newest major versions.', 'EnterpriseDB (postgresql.org\'s Windows builds)'],
+    ['Garnet', 'Database', ['2'], 'Microsoft\'s Redis-compatible cache store, for caches, queues and sessions. It runs on the .NET runtime, which the kit adds with it.', 'github.com/microsoft/garnet'],
+    ['SQLite', 'Database', ['3'], 'SQLite\'s command line, sqlite3, to open and query SQLite databases.', 'sqlite.org'],
+    ['Adminer', 'Tool', ['6'], 'A database browser for MariaDB and PostgreSQL, at adminer.localhost, already signed in.', 'github.com/vrana/adminer'],
+    ['phpMyAdmin', 'Tool', ['5.2'], 'The classic MariaDB manager, at phpmyadmin.localhost, already signed in, on the newest PHP it supports.', 'phpmyadmin.net'],
     ['Mailpit', 'Server', ['1'], 'Catches every email your apps send, in an inbox in your browser.', 'github.com/axllent/mailpit'],
     ['Caddy', 'Server', ['2'], 'Each project at http://NAME.localhost: PHP, static files, or forwarded to its dev server.', 'github.com/caddyserver/caddy'],
     ['Git', 'Tool', ['2'], 'Git for Windows (MinGit).', 'gitforwindows.org'],
