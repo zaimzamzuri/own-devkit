@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.17.0 (not released yet)
+## v0.17.0 (2026-12-01)
 
 **Publish with PostgreSQL.**
 
