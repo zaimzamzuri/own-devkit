@@ -280,7 +280,7 @@ function card(p) {
 }
 
 const TEMPLATES = [
-  ['laravel', 'Laravel', 'PHP, Composer, Vite'], ['next', 'Next.js', 'React, Node.js'], ['django', 'Django', 'Python, its own .venv'],
+  ['laravel', 'Laravel', 'PHP, Composer, Vite'], ['wordpress', 'WordPress', 'PHP, its database, wp-config.php'], ['next', 'Next.js', 'React, Node.js'], ['django', 'Django', 'Python, its own .venv'],
   ['go', 'Go', 'A small web server'], ['php', 'PHP page', 'index.php'], ['html', 'HTML page', 'index.html'], ['', 'Empty folder', 'Bring your own'],
 ];
 
@@ -372,8 +372,9 @@ function runTab(p) {
     const db = tool(p.dbTool) || { title: p.dbTool };
     out.push(h('div', { class: 'box proc' }, h('span', { class: db.state && db.state.running ? 'dot ok' : 'dot' }),
       h('div', { class: 'what' }, h('code', {}, p.database), h('span', { class: 'small muted' }, `its database, in ${db.title}`)),
-      h('div', { class: 'row' }, dbButtons(p.dbTool, p.database))));
+      h('div', { class: 'row' }, dbButtons(p.dbTool, p.database), h('button', { class: 'btn sm', onclick: () => importSQL(p) }, 'Import .sql…'))));
   }
+  if (p.serve === 'php') out.push(debugRow(p));
   if (p.state.pending && p.state.pending.length) out.push(h('div', { class: 'notice soft' }, 'The first run sets it up: ', h('code', {}, p.state.pending.join(' · '))));
   for (const pr of p.state.procs) {
     out.push(h('div', { class: 'box proc' }, h('span', { class: pr.running ? 'dot ok' : 'dot' }),
@@ -506,7 +507,7 @@ function addCard(t) {
 function install(t, version) { task(api('POST', '/api/install', { tool: t.name, version }), `Getting ${t.title} ${version}`, `${t.title} ${version} is in your kit`); }
 
 function toolsTab() {
-  const tools = S.d.tools.filter((t) => t.kind !== 'editor');
+  const tools = S.d.tools.filter((t) => t.kind !== 'editor' && t.name !== 'xdebug'); // Xdebug goes with PHP
   const have = tools.filter((t) => installedOf(t).length), rest = tools.filter((t) => !installedOf(t).length);
   return [have.length ? h('div', { class: 'list' }, have.map(toolRow)) : h('div', { class: 'notice soft' }, 'Nothing yet: running a project installs what it needs, or add tools below.'),
     h('h2', { class: 'sec' }, 'Add tools'), h('div', { class: 'addgrid' }, rest.map(addCard))];
@@ -544,6 +545,9 @@ function toolDetails(t) {
     const add = h('select', { 'aria-label': `${t.title} version to add` }, avail.map((v) => h('option', { value: v.version }, v.version)));
     out.push(h('div', { class: 'row' }, add, h('button', { class: 'btn sm', disabled: t.busy, onclick: () => install(t, add.value) }, 'Add this version'), h('button', { class: 'link', onclick: () => ownBuild(t) }, 'or your own build')));
   } else out.push(h('button', { class: 'link', onclick: () => ownBuild(t) }, 'Add your own build'));
+  if (t.name === 'php') out.push(h('div', { class: 'row', style: { margin: '6px 0' } }, h('b', { class: 'small' }, 'Step debugging (Xdebug)'),
+    inst.map((v) => toggle(!!(S.d.xdebug || {})[v.version], `PHP ${v.version}`, (on) => setXdebug(v.version, on))),
+    h('span', { class: 'small muted' }, 'listens on port 9003, as VS Code\'s PHP Debug does')));
   if (t.name === 'php' && t.active) out.push(extensionsBlock(t));
   return out;
 }
@@ -616,6 +620,39 @@ function youTab() {
 }
 
 // ------------------------------------------------------------ settings
+
+// ---- debugging
+
+function setXdebug(version, on) {
+  task(api('POST', '/api/xdebug', { version, on }), `${on ? 'Turning Xdebug on' : 'Turning Xdebug off'} for PHP ${version}`,
+    on ? `Xdebug is on for PHP ${version}: start listening in your editor, then load a page` : `Xdebug is off for PHP ${version}`);
+}
+
+// debugRow: step debugging for a PHP project, on the PHP version it uses.
+function debugRow(p) {
+  const v = (p.versions || {}).php;
+  if (!v) return null;
+  const on = !!(S.d.xdebug || {})[v];
+  return h('div', { class: 'box proc' }, h('span', { class: on ? 'dot ok' : 'dot' }),
+    h('div', { class: 'what' }, h('b', { class: 'small' }, 'Step debugging'), h('span', { class: 'small muted' }, on ? `Xdebug is on for PHP ${v}: every page stops at your breakpoints while your editor listens on port 9003` : `Xdebug, for PHP ${v}`)),
+    h('div', { class: 'row' }, toggle(on, 'Xdebug', (o) => setXdebug(v, o)),
+      h('button', { class: 'btn sm', onclick: () => follow(api('POST', '/api/projects/vscode-debug', { name: p.name }), 'Setting VS Code up').then((j) => toast((j.result || {}).did || 'Done')).catch((e) => toast(e.message)) }, 'Set VS Code up')));
+}
+
+// importSQL loads a .sql file the person picks into a project's database.
+function importSQL(p) {
+  const input = h('input', { type: 'file', accept: '.sql,text/plain', style: { display: 'none' } });
+  input.addEventListener('change', () => {
+    const f = input.files[0];
+    input.remove();
+    if (!f || !confirm(`Load ${f.name} into ${p.database}? Tables it has replace the ones there now.`)) return;
+    const up = fetch(`/api/db/import?project=${encodeURIComponent(p.name)}`, { method: 'POST', body: f, headers: { 'Content-Type': 'application/sql' } })
+      .then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || r.statusText); return d; });
+    task(up, `Loading ${f.name} into ${p.database}`, `${f.name} is in ${p.database}`);
+  });
+  document.body.append(input);
+  input.click();
+}
 
 // ---- the database browsers, and HTTPS
 
@@ -729,7 +766,8 @@ function commands() {
   for (const t of S.d.tools) {
     if (t.service && t.active) add(t.state.running ? 'Stop' : 'Start', `${t.state.running ? 'Stop' : 'Start'} ${t.title}`, t.state.running ? `:${t.state.port}` : '', () => task(api('POST', '/api/service', { tool: t.name, action: t.state.running ? 'stop' : 'start' }), t.title));
     for (const v of installedOf(t)) if (!v.active) add('Switch', `Use ${t.title} ${v.version}`, '', () => act(api('POST', '/api/use', { tool: t.name, version: v.version }), `Now using ${t.title} ${v.version}`));
-    if (!installedOf(t).length) add('Add', `Add ${t.title}`, t.kind, () => install(t, (t.versions.find((v) => v.line) || t.versions[0]).version));
+    if (!installedOf(t).length && t.name !== 'xdebug') add('Add', `Add ${t.title}`, t.kind, () => install(t, (t.versions.find((v) => v.line) || t.versions[0]).version));
+    if (t.name === 'php') for (const v of installedOf(t)) add('Debug', `${(S.d.xdebug || {})[v.version] ? 'Turn Xdebug off' : 'Turn Xdebug on'} for PHP ${v.version}`, 'step debugging', () => setXdebug(v.version, !(S.d.xdebug || {})[v.version]));
     if (t.kind === 'editor' && t.active && t.name !== S.d.editor) add('Kit', `Open projects in ${t.title}`, '', () => act(api('POST', '/api/settings', { editor: t.name }), `Projects open in ${t.title}`));
   }
   for (const [v, t] of [['projects', 'Projects'], ['pulse', 'Pulse'], ['kit', 'My kit'], ['backups', 'Backups'], ['settings', 'Settings']]) add('Go', t, '', () => go(v));

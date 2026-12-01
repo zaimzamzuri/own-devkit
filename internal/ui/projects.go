@@ -219,10 +219,11 @@ var templates = map[string]struct {
 	// args, run in the projects folder; NAME is the new project's name.
 	args [][]string
 }{
-	"laravel": {"Laravel", []project.Need{{Tool: "php", Min: "8.2"}, {Tool: "composer"}}, [][]string{{"composer", "create-project", "laravel/laravel", "NAME", "--no-interaction"}}},
-	"next":    {"Next.js", []project.Need{{Tool: "node", Min: "20"}}, [][]string{{"npx", "--yes", "create-next-app@latest", "NAME", "--yes", "--use-npm"}}},
-	"django":  {"Django", []project.Need{{Tool: "python"}}, nil},
-	"go":      {"Go", []project.Need{{Tool: "go"}}, nil},
+	"laravel":   {"Laravel", []project.Need{{Tool: "php", Min: "8.2"}, {Tool: "composer"}}, [][]string{{"composer", "create-project", "laravel/laravel", "NAME", "--no-interaction"}}},
+	"next":      {"Next.js", []project.Need{{Tool: "node", Min: "20"}}, [][]string{{"npx", "--yes", "create-next-app@latest", "NAME", "--yes", "--use-npm"}}},
+	"django":    {"Django", []project.Need{{Tool: "python"}}, nil},
+	"go":        {"Go", []project.Need{{Tool: "go"}}, nil},
+	"wordpress": {"WordPress", []project.Need{{Tool: "php"}, {Tool: "mariadb"}}, nil},
 }
 
 func (s *Server) templateProject(r *http.Request) (any, error) {
@@ -266,6 +267,16 @@ func (s *Server) templateProject(r *http.Request) (any, error) {
 				}
 			}
 			os.WriteFile(filepath.Join(dir, "requirements.txt"), []byte("django\n"), 0o644)
+		case "wordpress":
+			j.Step = "Getting WordPress from wordpress.org"
+			dbTool := "mariadb"
+			if s.stack.Active("mariadb") == "" && s.stack.Active("mysql") != "" {
+				dbTool = "mysql"
+			}
+			if err := s.stack.NewWordPress(ctx, dir, dbTool, project.DBName(name), progress); err != nil {
+				os.RemoveAll(dir)
+				return err
+			}
 		case "go":
 			os.MkdirAll(dir, 0o755)
 			mod := "example.com/" + siteModule(name)

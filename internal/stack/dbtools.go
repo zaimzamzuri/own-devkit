@@ -211,6 +211,10 @@ if ($driver !== null && !isset($_POST['auth']) && !isset($_POST['logout'])) {
 			$_POST['auth'] = ['driver' => $driver, 'server' => $o['server'], 'username' => $o['username'], 'password' => '', 'db' => $_GET['db'] ?? ''];
 		}
 	}
+	// Adminer sets its session up itself, and opens this same one again
+	if (session_status() === PHP_SESSION_ACTIVE) {
+		session_write_close();
+	}
 }
 function adminer_object() {
 	return new class extends \Adminer\Adminer {

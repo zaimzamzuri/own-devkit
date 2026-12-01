@@ -525,3 +525,6 @@ func Scan(root string) []Info {
 	sort.Slice(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })
 	return out
 }
+
+// DBName is the database name a project folder gets: My Shop → my_shop.
+func DBName(folder string) string { return dbName(folder) }

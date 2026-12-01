@@ -388,3 +388,40 @@ func TestApache(t *testing.T) {
 		t.Error("Apache serves PHP without being in the kit")
 	}
 }
+
+func TestWordPressAndXdebug(t *testing.T) {
+	sample := "<?php\ndefine( 'DB_NAME', 'database_name_here' );\ndefine( 'DB_USER', 'username_here' );\ndefine( 'DB_PASSWORD', 'password_here' );\ndefine( 'DB_HOST', 'localhost' );\n" +
+		"define( 'AUTH_KEY',         'put your unique phrase here' );\ndefine( 'NONCE_SALT',       'put your unique phrase here' );\n"
+	c := wpConfig(sample, "my_shop", "127.0.0.1:3317")
+	for _, want := range []string{"define( 'DB_NAME', 'my_shop' );", "define( 'DB_USER', 'root' );", "define( 'DB_PASSWORD', '' );", "define( 'DB_HOST', '127.0.0.1:3317' );"} {
+		if !strings.Contains(c, want) {
+			t.Errorf("wp-config lacks %q:\n%s", want, c)
+		}
+	}
+	if strings.Contains(c, "put your unique phrase here") || strings.ContainsAny(wpSalt(), `'\`) || len(wpSalt()) != 64 {
+		t.Errorf("keys: %s", c)
+	}
+	s, _ := OpenAt(t.TempDir(), true)
+	dir := s.ToolDir("php", "8.4.28")
+	os.MkdirAll(filepath.Join(dir, "ext"), 0o755)
+	os.WriteFile(filepath.Join(dir, "php.ini"), []byte("[PHP]\r\n;zend_extension=xdebug\r\n"), 0o644)
+	if s.XdebugOn("8.4.28") {
+		t.Error("Xdebug on in a commented line")
+	}
+	os.WriteFile(filepath.Join(dir, "php.ini"), []byte("[PHP]\r\nzend_extension=xdebug\r\n"), 0o644)
+	if !s.XdebugOn("8.4.28") {
+		t.Error("Xdebug off")
+	}
+	if err := s.SetXdebug(context.Background(), "8.6.0", true, nil); err == nil {
+		t.Error("Xdebug on a PHP that isn't there")
+	}
+	proj := t.TempDir()
+	did, _ := s.SetUpVSCodeDebug(context.Background(), proj)
+	b, _ := os.ReadFile(filepath.Join(proj, ".vscode", "launch.json"))
+	if !strings.Contains(string(b), `"port": 9003`) || !strings.Contains(did, "wrote .vscode/launch.json") {
+		t.Errorf("launch.json: %s / %s", did, b)
+	}
+	if did, _ := s.SetUpVSCodeDebug(context.Background(), proj); !strings.Contains(did, "already listens") {
+		t.Errorf("a second time: %s", did)
+	}
+}

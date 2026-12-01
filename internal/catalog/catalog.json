@@ -359,6 +359,60 @@
       ]
     },
     {
+      "name": "xdebug",
+      "title": "Xdebug",
+      "kind": "tool",
+      "description": "PHP's step debugger. Turned on for a PHP version (in My kit, or a project's Run tab), every request stops at your breakpoints in whatever listens on port 9003, such as VS Code's PHP Debug.",
+      "homepage": "https://xdebug.org",
+      "license": "Xdebug License",
+      "bin": [],
+      "needs": [
+        "php"
+      ],
+      "versions": [
+        {
+          "version": "3.5.3-php8.5",
+          "line": "8.5",
+          "url": "https://xdebug.org/files/php_xdebug-3.5.3-8.5-nts-vs17-x86_64.dll",
+          "sha256": "0a0d52bf276dad7e5f90ac30a5110b3119d291b20c118be0cb7f5752064f1811",
+          "format": "file",
+          "file": "php_xdebug.dll"
+        },
+        {
+          "version": "3.5.3-php8.4",
+          "line": "8.4",
+          "url": "https://xdebug.org/files/php_xdebug-3.5.3-8.4-nts-vs17-x86_64.dll",
+          "sha256": "a94d4fcfe4086a300b2decaf7c04e59f4981aa5e56992d48b55c5e49dfd9b9ee",
+          "format": "file",
+          "file": "php_xdebug.dll"
+        },
+        {
+          "version": "3.5.3-php8.3",
+          "line": "8.3",
+          "url": "https://xdebug.org/files/php_xdebug-3.5.3-8.3-nts-vs16-x86_64.dll",
+          "sha256": "4c80487592484c36d21a7006a53738dfc07884fc6867720ddc5c11559371cdce",
+          "format": "file",
+          "file": "php_xdebug.dll"
+        },
+        {
+          "version": "3.5.3-php8.2",
+          "line": "8.2",
+          "url": "https://xdebug.org/files/php_xdebug-3.5.3-8.2-nts-vs16-x86_64.dll",
+          "sha256": "b449eda7eeefc80c651fac334582c5f0877cd72cfe55fc1c5f0f98bf6a4edb94",
+          "format": "file",
+          "file": "php_xdebug.dll"
+        },
+        {
+          "version": "3.5.3-php8.1",
+          "line": "8.1",
+          "url": "https://xdebug.org/files/php_xdebug-3.5.3-8.1-nts-vs16-x86_64.dll",
+          "sha256": "15bb3abcd0755af8378550793bcf7603636add31dc4a04d24bfd2a1f764399b4",
+          "format": "file",
+          "file": "php_xdebug.dll"
+        }
+      ]
+    },
+    {
       "name": "apache",
       "title": "Apache",
       "kind": "server",

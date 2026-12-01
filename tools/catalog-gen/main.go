@@ -674,6 +674,28 @@ func mysql() []catalog.Build {
 	return out
 }
 
+var xdebugRe = regexp.MustCompile(`SHA256:&nbsp;([0-9a-f]{64})" href='/files/(php_xdebug-(\d+\.\d+\.\d+)-(\d+\.\d+)-nts-vs\d+-x86_64\.dll)'`)
+
+// xdebug is Xdebug's own Windows builds, one per PHP line (non-thread-safe,
+// x64, as the kit's PHP), the newest stable release each, with the
+// SHA-256 xdebug.org publishes beside it.
+func xdebug() []catalog.Build {
+	best := map[string][]string{} // PHP line: version, file, sum
+	for _, m := range xdebugRe.FindAllStringSubmatch(getText("https://xdebug.org/download"), -1) {
+		if cur, ok := best[m[4]]; !ok || catalog.Less(cur[0], m[3]) {
+			best[m[4]] = []string{m[3], m[2], m[1]}
+		}
+	}
+	var out []catalog.Build
+	for l, b := range best {
+		if catalog.Less(l, "8.1") {
+			continue
+		}
+		out = append(out, catalog.Build{Version: b[0] + "-php" + l, Line: l, Format: "file", File: "php_xdebug.dll", URL: "https://xdebug.org/files/" + b[1], SHA256: b[2]})
+	}
+	return out
+}
+
 var apacheRe = regexp.MustCompile(`/download/(VS\d+)/binaries/(httpd-(2\.4\.\d+)-\d+-[Ww]in64-VS\d+\.zip)"`)
 
 // apache is Apache Lounge's Windows build of the Apache HTTP Server, the
@@ -706,6 +728,11 @@ var extras = []struct {
 		return catalog.Tool{Name: "mysql", Title: "MySQL", Kind: "database", License: "GPL-2.0", Homepage: "https://dev.mysql.com",
 			Description: "Oracle's MySQL, for apps that need MySQL itself rather than MariaDB. User root, no password, on this PC only. On 3306 like MariaDB: give one of them another port to run both.",
 			Bin:         []string{"bin"}, Service: &catalog.Service{Port: 3306, Note: "Host 127.0.0.1, port {port}, user root, no password"}, Versions: mysql()}
+	}},
+	{"xdebug", func() catalog.Tool {
+		return catalog.Tool{Name: "xdebug", Title: "Xdebug", Kind: "tool", License: "Xdebug License", Homepage: "https://xdebug.org", Needs: []string{"php"},
+			Description: "PHP's step debugger. Turned on for a PHP version (in My kit, or a project's Run tab), every request stops at your breakpoints in whatever listens on port 9003, such as VS Code's PHP Debug.",
+			Bin:         []string{}, Versions: xdebug()}
 	}},
 	{"apache", func() catalog.Tool {
 		return catalog.Tool{Name: "apache", Title: "Apache", Kind: "server", License: "Apache-2.0", Homepage: "https://httpd.apache.org",
