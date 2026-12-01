@@ -674,6 +674,23 @@ func mysql() []catalog.Build {
 	return out
 }
 
+var apacheRe = regexp.MustCompile(`/download/(VS\d+)/binaries/(httpd-(2\.4\.\d+)-\d+-[Ww]in64-VS\d+\.zip)"`)
+
+// apache is Apache Lounge's Windows build of the Apache HTTP Server, the
+// one the Apache project points Windows people to, with its SHA-256.
+func apache() []catalog.Build {
+	m := apacheRe.FindStringSubmatch(getText("https://www.apachelounge.com/download/"))
+	if m == nil {
+		die("apachelounge.com: no Win64 httpd zip on the download page")
+	}
+	url := "https://www.apachelounge.com/download/" + m[1] + "/binaries/" + m[2]
+	sum := regexp.MustCompile(`SHA256-Checksum for: ` + regexp.QuoteMeta(m[2]) + `:\s*([0-9A-Fa-f]{64})`).FindStringSubmatch(getText(url + ".txt"))
+	if sum == nil {
+		die("apachelounge.com: no SHA-256 for %s", m[2])
+	}
+	return []catalog.Build{{Version: m[3], Line: "2.4", Format: "zip", Strip: 1, URL: url, SHA256: strings.ToLower(sum[1])}}
+}
+
 // extras are the tools added since v0.7, in order, after PostgreSQL; with
 // -only they're fetched alone and put into the catalog there is.
 var extras = []struct {
@@ -689,6 +706,11 @@ var extras = []struct {
 		return catalog.Tool{Name: "mysql", Title: "MySQL", Kind: "database", License: "GPL-2.0", Homepage: "https://dev.mysql.com",
 			Description: "Oracle's MySQL, for apps that need MySQL itself rather than MariaDB. User root, no password, on this PC only. On 3306 like MariaDB: give one of them another port to run both.",
 			Bin:         []string{"bin"}, Service: &catalog.Service{Port: 3306, Note: "Host 127.0.0.1, port {port}, user root, no password"}, Versions: mysql()}
+	}},
+	{"apache", func() catalog.Tool {
+		return catalog.Tool{Name: "apache", Title: "Apache", Kind: "server", License: "Apache-2.0", Homepage: "https://httpd.apache.org",
+			Description: "The Apache HTTP Server, Apache Lounge's Windows build. Turned on in Settings, it serves PHP projects so their .htaccess rules work (WordPress permalinks, older PHP apps), with Caddy still in front for NAME.localhost, HTTPS and sharing. Needs Microsoft's Visual C++ runtime, as PHP does.",
+			Bin:         []string{}, Versions: apache()}
 	}},
 	{"7zip", func() catalog.Tool {
 		return catalog.Tool{Name: "7zip", Title: "7-Zip extractor", Kind: "tool", License: "LGPL-2.1", Homepage: "https://7-zip.org",
