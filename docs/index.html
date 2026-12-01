@@ -20,7 +20,7 @@
   "description": "A free, portable local web development environment for Windows, and you own it: official builds of PHP, Node.js, Python, Go, Java, MariaDB, PostgreSQL and more, several versions side by side, with portable editors such as VS Code, kept in one folder or on a USB stick.",
   "url": "https://zaimzamzuri.github.io/own-devkit/",
   "downloadUrl": "https://github.com/zaimzamzuri/own-devkit/releases/latest",
-  "softwareVersion": "0.15.0",
+  "softwareVersion": "0.16.0",
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "Windows 10, Windows 11",
   "isAccessibleForFree": true,
@@ -97,7 +97,7 @@
       "name": "Does it back up my projects and databases?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes, once you pick where backups go (another drive, a USB stick or a shared folder): every project and its database, from every 15 minutes to once a day while OWN DevKit runs (in the tray too), or when you press Back up now, kept for as long as you say. Open any backup to bring back the whole project, or only the files and folders you pick, into a new folder or put back where they were. A database comes back as a .sql file. node_modules, vendor and .venv are left out, since a project gets them back by itself."
+        "text": "Yes, once you pick where backups go (another drive, a USB stick, a shared folder, S3-compatible storage or an SFTP server): every project and its database, from every 15 minutes to once a day while OWN DevKit runs (in the tray too), or when you press Back up now, kept for as long as you say. Open any backup to bring back the whole project, or only the files and folders you pick, into a new folder or put back where they were. A database comes back as a .sql file. node_modules, vendor and .venv are left out, since a project gets them back by itself."
       }
     },
     {
@@ -555,7 +555,7 @@ footer a { color: var(--ink-2); }
           <li><b>Step debugging:</b> Xdebug on for a PHP version with one switch, and VS Code set up for the project with one click.</li>
           <li><b>HTTPS:</b> https://NAME.localhost too, with a certificate from the kit's own authority, trusted on your PC with one click.</li>
           <li><b>Share:</b> to your phone on the same Wi-Fi with a QR code, to your Tailscale devices, or to anyone with a public link (a Cloudflare tunnel: no account, no router settings).</li>
-          <li><b>Backups, on your schedule:</b> the project and its database, to another drive or a USB stick. Each backup is complete, yet only what changed takes space. Restore all of it, or only the files you pick.</li>
+          <li><b>Backups, on your schedule:</b> the project and its database, to another drive, a USB stick, S3-compatible storage or an SFTP server. Each backup is complete, yet only what changed takes space. Restore all of it, or only the files you pick.</li>
           <li><b>Publish:</b> one click to its site on your <a href="https://zaimzamzuri.github.io/project-own/">Project OWN</a> server, and you see the deploy through to its end. No site yet? OWN DevKit makes it, database and <code>.env</code> included. Pull the live database down, or push yours up.</li>
           <li><b>Ctrl+K:</b> run, stop, share, publish, back up, switch a version or open anything by typing.</li>
           <li><b>Your editor</b>, with the project's tools on its PATH.</li>
@@ -580,7 +580,7 @@ footer a { color: var(--ink-2); }
     <div class="head rv">
       <div class="label"><b>02</b>Backups &amp; Publish</div>
       <div><h2>Backed up your way. <span class="accent">Published in one click.</span></h2>
-      <p class="intro">Like Time Machine, for your projects: each project and its database is saved to another drive, a USB stick or a shared folder, from every 15 minutes to once a day, even while OWN DevKit sits in the tray, and kept for as long as you say. Every backup is complete, yet a file that didn't change is never stored again, so a backup where little changed costs a few kilobytes. Open any backup to bring back the whole project, or only the files and folders you pick, into a new folder or right where they were. Lock them with a password, or don't. When a project is ready, Publish sends it to its site on your <a href="https://zaimzamzuri.github.io/project-own/">Project OWN (Open Web Node)</a> server, and makes that site first if there isn't one; its database goes up or comes down with one click.</p></div>
+      <p class="intro">Each project and its database is saved to another drive, a USB stick, a shared folder, S3-compatible storage (AWS S3, Backblaze B2, Cloudflare R2, Wasabi, MinIO) or your own SFTP server, from every 15 minutes to once a day, even while OWN DevKit sits in the tray, and kept for as long as you say. Every backup is complete, yet a file that didn't change is never stored again, so a backup where little changed costs a few kilobytes. Open any backup to bring back the whole project, or only the files and folders you pick, into a new folder or right where they were. Lock them with a password, or don't. When a project is ready, Publish sends it to its site on your <a href="https://zaimzamzuri.github.io/project-own/">Project OWN (Open Web Node)</a> server, and makes that site first if there isn't one; its database goes up or comes down with one click.</p></div>
     </div>
     <div class="pair">
       <figure class="shot rv" style="margin:0">
@@ -832,7 +832,7 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
       <details><summary>Can I use my own PHP build, or a nightly Node.js?</summary><div><p>Yes: <strong>add your own build</strong> under a tool's row, or <code>own add-local php 8.4.14-mine D:\Builds\php</code>. It's checked to really be that tool, becomes a version of its own, and switches like any other.</p></div></details>
       <details><summary>How do I make it portable?</summary><div><p>Use the portable zip, which has an empty <code>portable.txt</code> next to the program. Everything then lives in that folder: copy it to a USB stick and carry your stack around.</p></div></details>
       <details><summary>How do I uninstall it?</summary><div><p>Stop its services, turn its tools off PATH, and delete its folder (<code>%LOCALAPPDATA%\OWN DevKit</code>, or the portable folder). Nothing else is left behind.</p></div></details>
-      <details><summary>Does it back up my projects and databases?</summary><div><p>Yes, once you pick where backups go (another drive, a USB stick or a shared folder): every project and its database, from every 15 minutes to once a day while OWN DevKit runs (in the tray too), or when you press <strong>Back up now</strong>, kept for as long as you say. Open any backup to bring back the whole project, or only the files and folders you pick, into a new folder or put back where they were. A database comes back as a <code>.sql</code> file. <code>node_modules</code>, <code>vendor</code> and <code>.venv</code> are left out, since a project gets them back by itself.</p></div></details>
+      <details><summary>Does it back up my projects and databases?</summary><div><p>Yes, once you pick where backups go (another drive, a USB stick, a shared folder, S3-compatible storage or an SFTP server): every project and its database, from every 15 minutes to once a day while OWN DevKit runs (in the tray too), or when you press <strong>Back up now</strong>, kept for as long as you say. Open any backup to bring back the whole project, or only the files and folders you pick, into a new folder or put back where they were. A database comes back as a <code>.sql</code> file. <code>node_modules</code>, <code>vendor</code> and <code>.venv</code> are left out, since a project gets them back by itself.</p></div></details>
       <details><summary>Do .htaccess files work?</summary><div><p>Yes: in Settings, Projects, turn on Serve PHP projects with Apache. Caddy stays in front (NAME.localhost, HTTPS, sharing, Pulse) and hands each PHP project to Apache, which reads its <code>.htaccess</code>: WordPress permalinks, rewrite rules and older PHP apps work as on a typical host, and PHP is told when a visit came over HTTPS. Apache is Apache Lounge's Windows build, added the first time; like PHP, it needs Microsoft's Visual C++ runtime. <code>php_value</code> lines in .htaccess are for mod_php, which Windows' PHP doesn't have: put those settings in php.ini.</p></div></details>
       <details><summary>Can my projects use HTTPS locally?</summary><div><p>Yes: turn HTTPS on in Settings, and every project also answers at <code>https://NAME.localhost</code> (on port 443, or 8443 if something else has it), with a certificate from a certificate authority of the kit's own. Trust that authority once on your PC (Windows asks you to confirm), and Edge and Chrome show the padlock; Node.js projects started from OWN DevKit trust it too. Secure cookies, sign-in callbacks and service workers then work as they do online.</p></div></details>
       <details><summary>Is there phpMyAdmin, or another database browser?</summary><div><p>Both: add Adminer (MariaDB, MySQL and PostgreSQL) or phpMyAdmin (MariaDB and MySQL) in My kit, and they open at <code>adminer.localhost</code> and <code>phpmyadmin.localhost</code>, already signed in to the kit's databases; a project's own database opens from its Run tab with one click. They answer this PC only, and refuse anything another website asks them to change. phpMyAdmin runs on the newest PHP it supports (8.3 today), added side by side if need be.</p></div></details>
@@ -858,7 +858,8 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
       <p class="intro">Every release is built by GitHub Actions on Windows, with a SHA-256 list, and written up in the <a href="https://github.com/zaimzamzuri/own-devkit/blob/main/CHANGELOG.md">changelog</a>.</p></div>
     </div>
     <ol class="river rv" reversed>
-      <li class="latest"><span class="v">v0.15.0</span><span class="d">Dec 1</span><p>New tool versions between releases, from a signed list checked by OWN DevKit.</p></li>
+      <li class="latest"><span class="v">v0.16.0</span><span class="d">Dec 1</span><p>Backups off this PC: to S3-compatible storage or an SFTP server, keys kept in the kit.</p></li>
+      <li><span class="v">v0.15.0</span><span class="d">Dec 1</span><p>New tool versions between releases, from a signed list checked by OWN DevKit.</p></li>
       <li><span class="v">v0.14.0</span><span class="d">Dec 1</span><p>Publish makes the site on your server (database, build, .env); the database goes up and comes down, WordPress's address kept right.</p></li>
       <li><span class="v">v0.13.0</span><span class="d">Dec 1</span><p>Laravel projects run their queue and scheduler; install with Scoop.</p></li>
       <li><span class="v">v0.12.0</span><span class="d">Dec 1</span><p>Rails out of the box: MSYS2's compilers in the kit, and a Rails template.</p></li>
@@ -894,7 +895,7 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
       <p>OWN DevKit sends nothing about you or your PC anywhere. It reaches these places, and only these:</p>
 <ul><li><b>GitHub</b>, once a day, to see whether a newer OWN DevKit is out and to fetch the signed tool list (Settings, Updates turns both off), and to fetch OWN DevKit when you update.</li>
 <li><b>The makers' own download sites</b> (windows.php.net, nodejs.org, python.org, mariadb.org and the rest in the list above), when you add a tool or a project needs one.</li>
-<li>Only when you turn them on or ask: <b>Cloudflare</b> (a project's public link), <b>your own Project OWN servers</b> (Publish), <b>wordpress.org</b> (a new WordPress site), <b>your editor's extension marketplace</b> (Set VS Code up), and the <b>backup folder</b> you pick.</li></ul>
+<li>Only when you turn them on or ask: <b>Cloudflare</b> (a project's public link), <b>your own Project OWN servers</b> (Publish), <b>wordpress.org</b> (a new WordPress site), <b>your editor's extension marketplace</b> (Set VS Code up), and <b>where your backups go</b> (the folder you pick, or your own S3-compatible storage or SFTP server).</li></ul>
 
 <p>There's no account, no analytics and no telemetry.</p>
       </div>
@@ -956,7 +957,7 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
     ['Caddy', 'Server', ['2'], 'Each project at http://NAME.localhost: PHP, static files, or forwarded to its dev server.', 'github.com/caddyserver/caddy'],
     ['Git', 'Tool', ['2'], 'Git for Windows (MinGit).', 'gitforwindows.org'],
     ['cloudflared', 'Tool', ['2026'], 'For a project\'s public link: a Cloudflare tunnel, no account needed.', 'github.com/cloudflare/cloudflared'],
-    ['restic', 'Tool', ['0.20'], 'Backups: incremental, deduplicated and encrypted, to another drive or a USB stick.', 'github.com/restic/restic'],
+    ['restic', 'Tool', ['0.20'], 'Backups: incremental, deduplicated and encrypted, to another drive, a USB stick, S3-compatible storage or an SFTP server.', 'github.com/restic/restic'],
     ['VS Code', 'Editor', ['1'], 'In portable mode: your extensions and settings stay in the kit.', 'code.visualstudio.com'],
     ['VSCodium', 'Editor', ['1'], 'VS Code without the telemetry, portable the same way.', 'github.com/VSCodium'],
     ['Sublime Text', 'Editor', ['4'], 'The portable build, packages and settings in the kit.', 'sublimetext.com'],

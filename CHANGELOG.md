@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.16.0 (2026-12-01)
+
+**Backups off this PC.**
+
+- **S3-compatible storage.** Backups, **Where they go**, now has three choices: a folder (as before), **S3-compatible storage** or **an SFTP server**. For S3 (AWS S3, Backblaze B2, Cloudflare R2, Wasabi, MinIO and others), give the endpoint, the bucket, a folder in it, the region if the storage needs one, and an access key. The first backup makes the bucket if it isn't there.
+- **An SFTP server.** Give the user, the server, the port and a folder (in that user's home folder, or a full path). OWN DevKit signs in with an SSH key of its own, made in the kit, and shows its public half with **Copy**, to add to that user's `authorized_keys` on the server, so no password is kept. The server's own key is pinned the first time it connects, and shown; a server that answers with another key gets nothing, with **Forget it** for a server you know was set up again. A Project OWN (Open Web Node) site's SFTP takes the key too (**Sign in with an SSH key instead**, then **Add key**): give a folder beside `public`, such as `backups`, so the backups are never on the web. It uses Windows' own OpenSSH, or the one that comes with Git in My kit.
+- **Test it** reaches where the backups go and opens them there, or makes them the first time, and says plainly what's wrong when it can't: a key the storage refused, the kit's key missing on the server, or a server whose key changed.
+- **Secrets stay in the kit.** The access key's secret is kept in the kit's `data\backup`, like the backups' password: never in `settings.json`, never shown again, and never on a command line, where other programs could read it (restic gets it in its environment). The kit's SSH key, the pinned server key and the ssh settings OWN DevKit uses are kept there too, so your own ssh config isn't used or changed.
+- **Everything else works the same wherever they go:** the schedule, how long they're kept, browsing and restoring, the password or none. How much room the backups take is asked of restic for remote ones. Folder backups set up before keep working as they are.
+- Scheduled backups to a server that's out of reach try again after a while (at most every 15 minutes), not every minute.
+- The README and the website's privacy list name the new places backups can go.
+
 ## v0.15.0 (2026-12-01)
 
 **New tool versions without waiting for OWN DevKit.**
