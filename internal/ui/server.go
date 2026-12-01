@@ -136,6 +136,7 @@ func (s *Server) routes() http.Handler {
 	s.projectRoutes(api)
 	s.kitRoutes(api)
 	s.backupRoutes(api)
+	s.publishSiteRoutes(api)
 	s.desktopRoutes(api)
 	s.httpsRoutes(api)
 	s.debugRoutes(api)
@@ -402,6 +403,11 @@ func (s *Server) open(r *http.Request) (any, error) {
 			return nil, errors.New("it doesn't publish anywhere yet")
 		}
 		target = "https://" + link.Domain
+	case "deploykey": // GitHub's page for adding a deploy key to the project's own repository
+		target = s.stack.DeployKeyURL(r.Context(), a.Name)
+		if target == "" {
+			return nil, errors.New("add the key in your Git host's settings for the repository")
+		}
 	case "backups":
 		target = filepath.Join(s.stack.Root, "data", "backup")
 		if set.Backup.Dest != "" {

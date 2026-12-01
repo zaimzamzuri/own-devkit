@@ -106,7 +106,7 @@ node = "24"
 | **Share it** | To your phone on the same Wi-Fi (with a QR code), to your Tailscale devices, or to anyone with a public link through a Cloudflare tunnel: no account, no router settings. |
 | **Backups, on your schedule** | Every project and its database to another drive, a USB stick or a shared folder, from every 15 minutes to once a day, kept as long as you say. Each backup is complete, yet a file that didn't change is never stored again. Restore a whole project or only the files you pick. |
 | **In the tray, from sign-in** | Close the window and OWN DevKit stays in the tray, at about 20 MB: backups keep their schedule, and what you run keeps running. It can start with Windows too. |
-| **Publish** | One click from a project to its site on your [Project OWN (Open Web Node)](https://github.com/zaimzamzuri/project-own) server, and you see the deploy through to its end. |
+| **Publish** | One click from a project to its site on your [Project OWN (Open Web Node)](https://github.com/zaimzamzuri/project-own) server, and you see the deploy through to its end. No site yet? OWN DevKit makes it, database, build and `.env` included. Pull the live database down, or push yours up. |
 | **Ctrl+K** | Run, stop, share, publish, back up, switch, open, anything, by typing. |
 | **Only what you pick** | Install PHP alone, Node alone, or a whole stack. No bundled web server you'll never use. |
 | **Official builds, checked** | Every tool comes from its makers' own downloads and must match a SHA-256 pinned in the tool list before anything is unpacked. |
@@ -149,6 +149,7 @@ node = "24"
 | **SQLite** (command line) | 3 | sqlite.org |
 | **Adminer** | 6 | github.com/vrana/adminer |
 | **phpMyAdmin** | 5.2 | phpmyadmin.net |
+| **WP-CLI** | 2 | github.com/wp-cli/wp-cli |
 | **Xdebug** | 3.5 (PHP 8.5 to 8.1) | xdebug.org |
 | **Mailpit** | 1 | github.com/axllent/mailpit |
 | **Caddy** | 2 | github.com/caddyserver/caddy |
@@ -331,7 +332,11 @@ openssl pkeyutl -verify -pubin -inkey internal/catalog/catalog-key.pem -rawin -i
 
 OWN DevKit is part of [Project OWN (Open Web Node)](https://github.com/zaimzamzuri/project-own), a free control panel for your own Linux server. Build on your PC with OWN DevKit, then host the same PHP, Node.js, Python, Ruby and Go apps with Project OWN.
 
-**Publish** joins the two. In the panel, make an API token that may deploy the site (Settings, API tokens). In OWN DevKit, Settings, Project OWN servers, **Connect a server** with the panel's address and that token; a panel with its own certificate shows its fingerprint first, to trust once. Then pick the project's site in its **Publish** tab and press **Publish**: the server deploys what you've committed, and you see the deploy through to its end.
+**Publish** joins the two. In the panel, make an API token (Settings, API tokens): one that may deploy the site, or one with your own access ("Same access as me") so OWN DevKit can make sites too. In OWN DevKit, Settings, Project OWN servers, **Connect a server** with the panel's address and that token; a panel with its own certificate shows its fingerprint first, to trust once. Then, in the project's **Publish** tab:
+
+- **Pick its site** and press **Publish**: the server deploys what you've committed, and you see the deploy through to its end.
+- **Or make its site on your server**: give it a domain, and OWN DevKit makes the site the project needs (the PHP or app version, its own database, its repository with the build its framework needs, and its `.env` or `wp-config.php` written for the server), then publishes. A private repository needs the server's key added to it first; OWN DevKit shows it.
+- **Pull from the server** brings the live database here; **Push to the server** sends yours there. Each side being replaced is saved first, and a WordPress site's address is changed on the way (with WP-CLI). Needs Project OWN v0.23.0 or newer.
 
 OWN DevKit isn't **Project OWN Desktop** (`OwnDesktop.exe` in Project OWN's releases). That's a different program: it runs the whole Project OWN server inside WSL on Windows, to try the panel itself on your PC. OWN DevKit doesn't use it or need it. It's native Windows, with no WSL and no virtual machine.
 

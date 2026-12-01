@@ -277,8 +277,16 @@ function historyTab(p) {
 async function loadPublish(name) {
   try { B.pub[name] = await api('GET', `/api/publish/${encodeURIComponent(name)}`); } catch (e) { B.pub[name] = { error: e.message }; }
   try { if (!B.servers) B.servers = await api('GET', '/api/publish/servers'); } catch (_) { B.servers = []; }
+  // the database's sync asks the server, so once when the tab opens
+  if (B.pub[name] && B.pub[name].link) {
+    try { B.pub[name].db = await api('GET', `/api/publish/${encodeURIComponent(name)}/database`); } catch (e) { B.pub[name].db = { why: e.message }; }
+  }
   if (S.sel === name && S.tab === 'publish') drawSheet();
 }
+
+// The form that makes a project's site keeps what was typed and found
+// across the page's refreshes.
+B.make = {};
 
 function publishTab(p) {
   const st = B.pub[p.name];
@@ -297,6 +305,7 @@ function publishTab(p) {
     act(api('POST', '/api/publish/link', { project: p.name, server, site }), site ? 'Linked' : 'Unlinked').then(() => loadPublish(p.name));
   });
   out.push(h('div', { class: 'field' }, h('label', {}, 'Publishes to'), sel));
+  if (!st.link) out.push(makeSiteBox(p));
   const g = st.git || {};
   if (st.link) {
     const d = st.deploy;
@@ -307,6 +316,7 @@ function publishTab(p) {
     if (st.error) out.push(h('div', { class: 'notice bad' }, st.error));
     out.push(h('div', { class: 'row' }, h('button', { class: 'btn primary', disabled: !g.repo || p.busy || p.publishing, onclick: () => publish(p.name) }, ico('upload', 15), p.publishing ? 'Publishing…' : 'Publish'),
       h('a', { class: 'link', href: '#', onclick: (e) => { e.preventDefault(); act(api('POST', '/api/open', { what: 'site', name: p.name })); } }, `https://${st.link.domain}`)));
+    out.push(databaseBox(p, st.link));
     if (d && d.history && d.history.length) {
       out.push(h('div', { class: 'small dim' }, 'Recent deploys'), h('div', { class: 'list' }, d.history.map((r) => h('div', { class: 'trow', style: { gridTemplateColumns: '14px minmax(0,1fr) auto' } },
         h('span', { class: r.ok ? 'dot ok' : 'dot bad' }), h('div', { class: 'nm' }, h('b', {}, r.message || r.error || r.release || 'deploy'), h('span', {}, `${r.commit ? r.commit.slice(0, 7) + ' · ' : ''}${r.by || ''}`)),
@@ -314,6 +324,87 @@ function publishTab(p) {
     }
   }
   return out;
+}
+
+// makeSiteBox makes the project's site on a server: a domain, then what it
+// makes (kind, version, database, build, kept files), then Make it.
+function makeSiteBox(p) {
+  const servers = B.servers || [];
+  const m = B.make[p.name] || (B.make[p.name] = { open: false, domain: '', server: (servers[0] || {}).url || '', plan: null, err: '', looking: false });
+  const srv = h('select', { 'aria-label': 'The server' }, servers.map((s) => h('option', { value: s.url, selected: s.url === m.server }, s.url.replace('https://', ''))));
+  srv.addEventListener('change', () => { m.server = srv.value; m.plan = null; });
+  const domain = h('input', { type: 'text', placeholder: 'shop.example.com', 'aria-label': 'Its domain', value: m.domain });
+  domain.addEventListener('input', () => { m.domain = domain.value.trim(); });
+  const show = async () => {
+    m.err = ''; m.looking = true; m.plan = null; drawSheet();
+    try { m.plan = await api('GET', `/api/publish/plan?project=${encodeURIComponent(p.name)}&server=${encodeURIComponent(m.server)}`); } catch (e) { m.err = e.message; }
+    m.looking = false; drawSheet();
+  };
+  let planBox = null;
+  const plan = m.plan;
+  if (m.looking) planBox = h('p', { class: 'small muted' }, 'Looking…');
+  else if (plan) {
+    const version = plan.phpVersion ? `PHP ${plan.phpVersion}` : plan.runtime ? plan.runtime.replace('@', ' ') : (plan.kind === 'static' ? 'static files' : `the server's own ${plan.kind}`);
+    planBox = h('div', {}, h('div', { class: 'box' }, h('dl', { class: 'kv', style: { margin: 0 } },
+      h('dt', {}, 'A site for'), h('dd', {}, `${plan.framework || p.name}, on ${version}`),
+      h('dt', {}, 'Database'), h('dd', {}, plan.database ? 'a MariaDB database of its own' : 'none'),
+      h('dt', {}, 'From'), h('dd', {}, `${plan.repo.replace(/^https:\/\//, '').replace(/\.git$/, '')} · ${plan.branch}${plan.private ? ' (private: the server gets a key to it)' : ''}`),
+      plan.build ? [h('dt', {}, 'Each deploy runs'), h('dd', { class: 'mono small', style: { whiteSpace: 'pre-wrap' } }, plan.build)] : null,
+      (plan.shared || []).length ? [h('dt', {}, 'Kept between deploys'), h('dd', {}, plan.shared.join(', '))] : null,
+      (plan.files || []).length ? [h('dt', {}, 'Written for the server'), h('dd', {}, `${plan.files.join(', ')} (with the server's settings and new secret keys)`)] : null)),
+      (plan.notes || []).map((n) => h('p', { class: 'small muted', style: { margin: '6px 0 0' } }, n)),
+      h('div', { class: 'row', style: { marginTop: '10px' } }, h('button', { class: 'btn primary', disabled: p.publishing, onclick: () => makeSite(p, m.server, m.domain) }, `Make ${m.domain || 'it'}`)));
+  }
+  const box = h('details', { class: 'box', open: m.open }, h('summary', {}, 'Or make its site on your server'),
+    h('p', { class: 'small muted' }, 'OWN DevKit makes the site for this project on a Project OWN server: the kind and version it runs on, its database, its repository with the build its framework needs, and the files a deploy keeps, written for the server. Then it publishes. It needs a token with your own access ("Same access as me").'),
+    servers.length > 1 ? h('div', { class: 'field' }, h('label', {}, 'Server'), srv) : null,
+    h('div', { class: 'field' }, h('label', {}, 'Its domain'), domain),
+    h('div', { class: 'row' }, h('button', { class: 'btn', disabled: m.looking, onclick: show }, 'See what it makes')),
+    m.err ? h('div', { class: 'notice bad' }, m.err) : null, planBox);
+  box.addEventListener('toggle', () => { m.open = box.open; });
+  return box;
+}
+
+function makeSite(p, server, domain) {
+  if (!domain) { toast('Give its domain first'); return; }
+  follow(api('POST', '/api/publish/make', { project: p.name, server, domain }), `Making ${domain}`)
+    .then((j) => {
+      const m = j.result || {};
+      delete B.make[p.name];
+      B.servers = null; loadPublish(p.name);
+      if (m.publicKey) deployKeyWindow(p, m); else toast(m.published ? `Published: ${m.published}` : `Made ${domain}`);
+    })
+    .catch((e) => { toast(e.message); B.servers = null; loadPublish(p.name); });
+}
+
+// deployKeyWindow shows the key a private repository needs before the
+// first deploy, then publishes.
+function deployKeyWindow(p, m) {
+  const close = modal([h('h3', {}, `${m.domain} is made`),
+    h('p', { class: 'small' }, 'The repository is private, so the server needs this key to read it. Add it to the repository as a deploy key (read access only is enough), then publish.'),
+    h('div', { class: 'box mono small', style: { wordBreak: 'break-all' } }, m.publicKey),
+    h('div', { class: 'actions' },
+      h('button', { class: 'btn', onclick: () => { navigator.clipboard.writeText(m.publicKey); toast('Key copied'); } }, 'Copy the key'),
+      m.keyUrl ? h('button', { class: 'btn', onclick: () => act(api('POST', '/api/open', { what: 'deploykey', name: p.name })) }, 'Open GitHub\'s deploy keys') : null,
+      h('button', { class: 'btn primary', onclick: () => { close(); publish(p.name); } }, 'Added: publish'))]);
+}
+
+// databaseBox pulls the site's database here, or pushes this one there.
+function databaseBox(p, link) {
+  const d = (B.pub[p.name] || {}).db;
+  if (!d) return h('div', { class: 'box' }, h('p', { class: 'small muted', style: { margin: 0 } }, 'Database: looking…'));
+  if (d.why) return h('div', { class: 'box' }, h('p', { class: 'small muted', style: { margin: 0 } }, `Database sync: ${d.why}.`));
+  const run = async (direction) => {
+    const pull = direction === 'pull';
+    const ok = confirm(pull
+      ? `Replace ${d.local} here with ${link.domain}'s database (${d.server})? This project's database is saved first, in the kit.`
+      : `Replace ${link.domain}'s live database (${d.server}) with ${d.local} from here? The server keeps its database as it is now first.`);
+    if (!ok) return;
+    try { const j = await follow(api('POST', '/api/publish/database', { project: p.name, direction }), pull ? `Pulling ${d.server}` : `Pushing ${d.local}`); toast((j.result || {}).note || 'Done'); } catch (e) { toast(e.message); }
+  };
+  return h('div', { class: 'box' }, h('div', { class: 'row', style: { justifyContent: 'space-between' } },
+    h('div', { class: 'small' }, h('b', {}, 'Database'), ` ${d.local} here, ${d.server} on the server${d.wordpress ? '; WordPress\'s address is changed on the way' : ''}`),
+    h('div', { class: 'row' }, h('button', { class: 'btn sm', disabled: p.publishing, onclick: () => run('pull') }, 'Pull from the server'), h('button', { class: 'btn sm', disabled: p.publishing, onclick: () => run('push') }, 'Push to the server'))));
 }
 
 function publish(name) {

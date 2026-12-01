@@ -20,7 +20,7 @@
   "description": "A free, portable local web development environment for Windows, and you own it: official builds of PHP, Node.js, Python, Go, Java, MariaDB, PostgreSQL and more, several versions side by side, with portable editors such as VS Code, kept in one folder or on a USB stick.",
   "url": "https://zaimzamzuri.github.io/own-devkit/",
   "downloadUrl": "https://github.com/zaimzamzuri/own-devkit/releases/latest",
-  "softwareVersion": "0.13.1",
+  "softwareVersion": "0.15.0",
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "Windows 10, Windows 11",
   "isAccessibleForFree": true,
@@ -177,7 +177,7 @@
       "name": "How do I put a project online?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "With Project OWN (Open Web Node), the free control panel for your own Linux server. Make an API token in the panel that may deploy the site, connect the server in OWN DevKit with it, pick the project's site and press Publish: the server deploys what you've committed, and you see the deploy through to its end. A public link (a Cloudflare tunnel) is there too, for showing work in progress without a server."
+        "text": "With Project OWN (Open Web Node), the free control panel for your own Linux server. Make an API token in the panel and connect the server in OWN DevKit with it. Then pick the project's site and press Publish, or let OWN DevKit make the site: the PHP or app version, its own database, its repository with the build its framework needs, and its .env or wp-config.php written for the server. Pull the live database down, or push yours up, a WordPress site's address changed on the way. A public link (a Cloudflare tunnel) is there too, for showing work in progress without a server."
       }
     },
     {
@@ -503,7 +503,7 @@ footer a { color: var(--ink-2); }
 <section class="hero" id="install">
   <div class="wrap">
     <div>
-      <div class="kicker"><span><span class="dot"></span><b>v0.13.1</b></span><span>Windows 10 · 11</span><span>Free and open source</span></div>
+      <div class="kicker"><span><span class="dot"></span><b>v0.15.0</b></span><span>Windows 10 · 11</span><span>Free and open source</span></div>
       <h1><span class="line">Portable.</span><span class="line">Free.</span><span class="line accent">And you own it.</span></h1>
       <p class="lead"><strong>OWN DevKit</strong> is a portable local web development environment for Windows. Pick the PHP, Node.js, Python, Ruby, Go, Java and database versions you want, each from its makers' official build, and keep them <strong>side by side</strong>, switched with <code>own use php 8.3</code> or a click, or per project in <code>own.toml</code>. Drop a project in and it's set up and running at <code>NAME.localhost</code>. Your editor comes along (VS Code, VSCodium, Sublime Text, Neovim or a JetBrains IDE) with its extensions and settings, so a kit on a USB stick is the same on every PC. Your stack, your way, anywhere: free and open source, with no licence key, no account, no paid tier and nothing sent home.</p>
       <div class="cmd">
@@ -556,7 +556,7 @@ footer a { color: var(--ink-2); }
           <li><b>HTTPS:</b> https://NAME.localhost too, with a certificate from the kit's own authority, trusted on your PC with one click.</li>
           <li><b>Share:</b> to your phone on the same Wi-Fi with a QR code, to your Tailscale devices, or to anyone with a public link (a Cloudflare tunnel: no account, no router settings).</li>
           <li><b>Backups, on your schedule:</b> the project and its database, to another drive or a USB stick. Each backup is complete, yet only what changed takes space. Restore all of it, or only the files you pick.</li>
-          <li><b>Publish:</b> one click to its site on your <a href="https://zaimzamzuri.github.io/project-own/">Project OWN</a> server, and you see the deploy through to its end.</li>
+          <li><b>Publish:</b> one click to its site on your <a href="https://zaimzamzuri.github.io/project-own/">Project OWN</a> server, and you see the deploy through to its end. No site yet? OWN DevKit makes it, database and <code>.env</code> included. Pull the live database down, or push yours up.</li>
           <li><b>Ctrl+K:</b> run, stop, share, publish, back up, switch a version or open anything by typing.</li>
           <li><b>Your editor</b>, with the project's tools on its PATH.</li>
         </ul>
@@ -580,7 +580,7 @@ footer a { color: var(--ink-2); }
     <div class="head rv">
       <div class="label"><b>02</b>Backups &amp; Publish</div>
       <div><h2>Backed up your way. <span class="accent">Published in one click.</span></h2>
-      <p class="intro">Like Time Machine, for your projects: each project and its database is saved to another drive, a USB stick or a shared folder, from every 15 minutes to once a day, even while OWN DevKit sits in the tray, and kept for as long as you say. Every backup is complete, yet a file that didn't change is never stored again, so a backup where little changed costs a few kilobytes. Open any backup to bring back the whole project, or only the files and folders you pick, into a new folder or right where they were. Lock them with a password, or don't. When a project is ready, Publish sends it to its site on your <a href="https://zaimzamzuri.github.io/project-own/">Project OWN (Open Web Node)</a> server.</p></div>
+      <p class="intro">Like Time Machine, for your projects: each project and its database is saved to another drive, a USB stick or a shared folder, from every 15 minutes to once a day, even while OWN DevKit sits in the tray, and kept for as long as you say. Every backup is complete, yet a file that didn't change is never stored again, so a backup where little changed costs a few kilobytes. Open any backup to bring back the whole project, or only the files and folders you pick, into a new folder or right where they were. Lock them with a password, or don't. When a project is ready, Publish sends it to its site on your <a href="https://zaimzamzuri.github.io/project-own/">Project OWN (Open Web Node)</a> server, and makes that site first if there isn't one; its database goes up or comes down with one click.</p></div>
     </div>
     <div class="pair">
       <figure class="shot rv" style="margin:0">
@@ -842,7 +842,7 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
       <details><summary>Does it keep running when I close the window?</summary><div><p>Yes, in the tray (Settings can turn that off): backups keep their schedule and your projects and services keep running, while the window's browser engine is let go, so OWN DevKit takes about 20 MB there. Click the tray icon, or start OWN DevKit again, to open the window. Settings can also start it with Windows, in the tray.</p></div></details>
       <details><summary>Does every backup copy all my files again?</summary><div><p>No. Every backup is complete, so any one of them can bring everything back, but a file that didn't change since the backup before isn't stored again: the new backup points to the copy already on the drive. A backup where nothing changed adds a few kilobytes, and the Backups page shows how much room all of them take next to what full copies would.</p></div></details>
       <details><summary>Are the backups encrypted?</summary><div><p>By default, yes: everything in them, databases too, is encrypted with a password OWN DevKit makes and keeps in the kit, and shows you to write down. You can take the password off: then anyone who has the backup drive can open them, and there's no password to lose. Switch either way whenever you like; the backups already made stay.</p></div></details>
-      <details><summary>How do I put a project online?</summary><div><p>With <a href="https://zaimzamzuri.github.io/project-own/">Project OWN (Open Web Node)</a>, the free control panel for your own Linux server. Make an API token in the panel that may deploy the site, connect the server in OWN DevKit with it, pick the project's site and press <strong>Publish</strong>: the server deploys what you've committed, and you see the deploy through to its end. A public link (a Cloudflare tunnel) is there too, for showing work in progress without a server.</p></div></details>
+      <details><summary>How do I put a project online?</summary><div><p>With <a href="https://zaimzamzuri.github.io/project-own/">Project OWN (Open Web Node)</a>, the free control panel for your own Linux server. Make an API token in the panel and connect the server in OWN DevKit with it. Then pick the project's site and press <strong>Publish</strong>, or let OWN DevKit <strong>make the site</strong>: the PHP or app version, its own database, its repository with the build its framework needs, and its <code>.env</code> or <code>wp-config.php</code> written for the server. <strong>Pull</strong> the live database down, or <strong>push</strong> yours up, a WordPress site's address changed on the way. A public link (a Cloudflare tunnel) is there too, for showing work in progress without a server.</p></div></details>
       <details><summary>Is OWN DevKit the same as Project OWN Desktop?</summary><div><p>No. Project OWN Desktop (<code>OwnDesktop.exe</code>, in Project OWN's releases) runs the whole Project OWN server inside WSL, to try the panel itself on your PC. OWN DevKit is a separate, native Windows program for developing: no WSL, no virtual machine, no admin rights.</p></div></details>
       <details><summary>Is it really free? What's Project OWN?</summary><div><p>Yes: AGPL-3.0, no paid tier, no account. Each tool it installs keeps its own licence. OWN DevKit comes from <a href="https://zaimzamzuri.github.io/project-own/">Project OWN (Open Web Node)</a>, a free control panel for your own Linux server: develop with OWN DevKit on your PC, then host with Project OWN.</p></div></details>
       <details><summary>Mac or Linux?</summary><div><p>Windows only, for now. On a Linux server, Project OWN installs and runs the same kinds of runtimes for your sites and apps.</p></div></details>
@@ -858,7 +858,9 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
       <p class="intro">Every release is built by GitHub Actions on Windows, with a SHA-256 list, and written up in the <a href="https://github.com/zaimzamzuri/own-devkit/blob/main/CHANGELOG.md">changelog</a>.</p></div>
     </div>
     <ol class="river rv" reversed>
-      <li class="latest"><span class="v">v0.13.0</span><span class="d">Dec 1</span><p>Laravel projects run their queue and scheduler; install with Scoop.</p></li>
+      <li class="latest"><span class="v">v0.15.0</span><span class="d">Dec 1</span><p>New tool versions between releases, from a signed list checked by OWN DevKit.</p></li>
+      <li><span class="v">v0.14.0</span><span class="d">Dec 1</span><p>Publish makes the site on your server (database, build, .env); the database goes up and comes down, WordPress's address kept right.</p></li>
+      <li><span class="v">v0.13.0</span><span class="d">Dec 1</span><p>Laravel projects run their queue and scheduler; install with Scoop.</p></li>
       <li><span class="v">v0.12.0</span><span class="d">Dec 1</span><p>Rails out of the box: MSYS2's compilers in the kit, and a Rails template.</p></li>
       <li><span class="v">v0.11.0</span><span class="d">Dec 1</span><p>Step debugging with Xdebug and VS Code; a WordPress template; .sql import.</p></li>
       <li><span class="v">v0.10.0</span><span class="d">Dec 1</span><p>Apache for PHP projects, behind Caddy: their .htaccess rules work.</p></li>
@@ -884,7 +886,7 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
     <div class="head rv">
       <div class="label"><b>&nbsp;</b>Trust</div>
       <div><h2>Code signing</h2>
-      <p class="intro">OWN DevKit's releases aren't code-signed yet, so Windows SmartScreen may warn the first time you start it ("Windows protected your PC": <b>More info</b>, then <b>Run anyway</b>). What you can check instead: every release is built by GitHub Actions on GitHub's own runners from the public source, and has a <code>SHA256SUMS</code> file, which the installer and OWN DevKit's own updates check each download against; the tool list OWN DevKit takes newer tool versions from is signed, and checked with the key built into OWN DevKit. Committers and reviewers: <a href="https://github.com/zaimzamzuri">zaimzamzuri</a>; changes from anyone else are reviewed pull requests. We'll apply for <a href="https://signpath.org">SignPath Foundation</a>'s free code signing again once the project is better known.</p></div>
+      <p class="intro">OWN DevKit's releases aren't code-signed yet, so Windows SmartScreen may warn the first time you start it ("Windows protected your PC": <b>More info</b>, then <b>Run anyway</b>). What you can check instead: every release is built by GitHub Actions on GitHub's own runners from the public source, and has a <code>SHA256SUMS</code> file, which the installer and OWN DevKit's own updates check each download against (in PowerShell, <code>Get-FileHash</code> gives a file's SHA-256 to compare); the tool list OWN DevKit takes newer tool versions from is signed, and checked with the key built into OWN DevKit. Committers and reviewers: <a href="https://github.com/zaimzamzuri">zaimzamzuri</a>; changes from anyone else are reviewed pull requests. We'll apply for <a href="https://signpath.org">SignPath Foundation</a>'s free code signing for open-source projects again once the project is better known.</p></div>
     </div>
     <div class="head rv" id="privacy" style="margin-bottom:0">
       <div class="label"><b>&nbsp;</b>Privacy</div>
@@ -948,6 +950,7 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
     ['Adminer', 'Tool', ['6'], 'A database browser for MariaDB and PostgreSQL, at adminer.localhost, already signed in.', 'github.com/vrana/adminer'],
     ['phpMyAdmin', 'Tool', ['5.2'], 'The classic MariaDB manager, at phpmyadmin.localhost, already signed in, on the newest PHP it supports.', 'phpmyadmin.net'],
     ['Xdebug', 'Tool', ['3.5'], 'Step debugging for PHP 8.5 to 8.1, on with one switch per version, VS Code set up with one click.', 'xdebug.org'],
+    ['WP-CLI', 'Tool', ['2'], 'WordPress\'s command line, which also moves a WordPress database to and from your server with its address changed everywhere.', 'wp-cli.org'],
     ['Apache', 'Server', ['2.4'], 'Serves PHP projects behind Caddy when you turn it on, so their .htaccess rules work.', 'apachelounge.com'],
     ['Mailpit', 'Server', ['1'], 'Catches every email your apps send, in an inbox in your browser.', 'github.com/axllent/mailpit'],
     ['Caddy', 'Server', ['2'], 'Each project at http://NAME.localhost: PHP, static files, or forwarded to its dev server.', 'github.com/caddyserver/caddy'],
