@@ -410,7 +410,7 @@ func (s *Server) open(r *http.Request) (any, error) {
 		}
 	case "backups":
 		target = filepath.Join(s.stack.Root, "data", "backup")
-		if set.Backup.Dest != "" {
+		if set.Backup.Dest != "" && !set.Backup.Remote() { // remote backups: the kit's own part of them
 			if _, err := os.Stat(s.stack.BackupRepo()); err == nil {
 				target = s.stack.BackupRepo()
 			}

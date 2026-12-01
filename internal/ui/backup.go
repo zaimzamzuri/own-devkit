@@ -19,6 +19,8 @@ import (
 func (s *Server) backupRoutes(api func(string, func(*http.Request) (any, error))) {
 	api("GET /api/backup", s.backupState)
 	api("POST /api/backup/settings", s.backupSettings)
+	api("POST /api/backup/test", s.backupTest)
+	api("POST /api/backup/forget-host", s.backupForgetHost)
 	api("POST /api/backup/run", s.backupRun)
 	api("POST /api/backup/restore", s.backupRestore)
 	api("GET /api/backup/files", s.backupFiles)
@@ -38,7 +40,20 @@ func (s *Server) backupState(r *http.Request) (any, error) {
 	snaps, err := s.stack.Snapshots(r.Context())
 	out := map[string]any{"dest": set.Dest, "auto": set.Auto, "repo": s.stack.BackupRepo(), "error": set.Error, "snapshots": snaps,
 		"ready": s.stack.Active("restic") != "", "every": int(set.Interval() / time.Minute), "intervals": stack.BackupIntervals,
-		"keep": set.Retention(), "defaultKeep": stack.DefaultRetention, "noPassword": set.NoPassword, "usage": s.stack.BackupUsage()}
+		"keep": set.Retention(), "defaultKeep": stack.DefaultRetention, "noPassword": set.NoPassword, "usage": s.stack.BackupUsage(),
+		"kind": set.Kind, "configured": set.Configured(), "where": set.Where()}
+	// where they go, but never a secret: S3's secret key stays in the kit
+	if set.S3 != nil {
+		out["s3"] = set.S3
+	}
+	if ok, id := s.stack.S3KeysSet(); ok {
+		out["s3KeyId"] = id
+	}
+	if set.SFTP != nil {
+		out["sftp"] = set.SFTP
+		out["sftpHostKey"] = s.stack.SFTPHostKey(*set.SFTP)
+	}
+	out["sftpPublicKey"] = s.stack.SFTPPublicKeyMade()
 	if !set.Last.IsZero() {
 		out["last"] = set.Last.Format(time.RFC3339)
 	}
@@ -53,7 +68,10 @@ func (s *Server) backupState(r *http.Request) (any, error) {
 
 func (s *Server) backupSettings(r *http.Request) (any, error) {
 	var a struct {
+		Kind  *string          `json:"kind"` // "folder", "s3" or "sftp"
 		Dest  *string          `json:"dest"`
+		S3    *s3Args          `json:"s3"`
+		SFTP  *stack.SFTPDest  `json:"sftp"`
 		Auto  *bool            `json:"auto"`
 		Every *int             `json:"every"`
 		Keep  *stack.Retention `json:"keep"`
@@ -85,9 +103,75 @@ func (s *Server) backupSettings(r *http.Request) (any, error) {
 		}
 		*a.Dest = d
 	}
+	kind := s.stack.Settings().Backup.Kind
+	if a.Kind != nil {
+		switch *a.Kind {
+		case "folder", "":
+			kind = ""
+		case "s3", "sftp":
+			kind = *a.Kind
+		default:
+			return nil, errors.New("backups go to a folder, S3-compatible storage or an SFTP server")
+		}
+	}
+	var s3 *stack.S3Dest
+	if a.S3 != nil {
+		d := stack.S3Dest{Endpoint: strings.TrimRight(strings.TrimSpace(a.S3.Endpoint), "/"), Bucket: strings.TrimSpace(a.S3.Bucket),
+			Path: strings.Trim(strings.TrimSpace(a.S3.Path), "/"), Region: strings.TrimSpace(a.S3.Region)}
+		if d.Endpoint != "" && !strings.Contains(d.Endpoint, "://") {
+			d.Endpoint = "https://" + d.Endpoint
+		}
+		if err := d.Check(); err != nil {
+			return nil, err
+		}
+		// the secret is kept in the kit (dataackup), never in settings;
+		// left empty, the one kept stays
+		if strings.TrimSpace(a.S3.Secret) != "" {
+			if err := s.stack.SetS3Keys(stack.S3Keys{KeyID: a.S3.KeyID, Secret: a.S3.Secret}); err != nil {
+				return nil, err
+			}
+		} else if ok, id := s.stack.S3KeysSet(); !ok {
+			return nil, errors.New("give the storage's access key: its ID and its secret")
+		} else if k := strings.TrimSpace(a.S3.KeyID); k != "" && k != id {
+			return nil, errors.New("give the secret for that access key ID too")
+		}
+		s3 = &d
+	}
+	var sftp *stack.SFTPDest
+	if a.SFTP != nil {
+		d := stack.SFTPDest{User: strings.TrimSpace(a.SFTP.User), Host: strings.TrimSpace(a.SFTP.Host), Port: a.SFTP.Port, Path: strings.TrimSpace(a.SFTP.Path)}
+		if d.Port == 22 {
+			d.Port = 0
+		}
+		if err := d.Check(); err != nil {
+			return nil, err
+		}
+		sftp = &d
+	}
+	if kind == "s3" && s3 == nil && s.stack.Settings().Backup.S3 == nil {
+		return nil, errors.New("give the bucket's details")
+	}
+	if kind == "sftp" {
+		if sftp == nil && s.stack.Settings().Backup.SFTP == nil {
+			return nil, errors.New("give the SFTP server's details")
+		}
+		// the kit's own key, whose public half goes on the server
+		if _, err := s.stack.SFTPPublicKey(r.Context()); err != nil {
+			return nil, err
+		}
+	}
 	return nil, s.stack.Update(func(st *stack.Settings) {
+		if a.Kind != nil && st.Backup.Kind != kind {
+			st.Backup.Kind, st.Backup.Error = kind, ""
+		}
 		if a.Dest != nil {
 			st.Backup.Dest = *a.Dest
+		}
+		if s3 != nil {
+			st.Backup.S3 = s3
+		}
+		if sftp != nil {
+			st.Backup.SFTP = sftp
 		}
 		if a.Auto != nil {
 			st.Backup.Auto = *a.Auto
@@ -101,6 +185,38 @@ func (s *Server) backupSettings(r *http.Request) (any, error) {
 			st.Backup.Pruned = time.Time{} // the next backup tidies by the new rule
 		}
 	})
+}
+
+// s3Args are a bucket's details, with its access key (kept apart).
+type s3Args struct {
+	stack.S3Dest
+	KeyID  string `json:"keyId"`
+	Secret string `json:"secret"`
+}
+
+// backupTest reaches where backups go, making the backups' repository
+// there the first time (restic cat config, else restic init).
+func (s *Server) backupTest(r *http.Request) (any, error) {
+	return s.startJob("backup", "Testing where backups go", func(j *job, progress stack.Progress) error {
+		s.mu.Lock()
+		j.Step = "Reaching " + s.stack.Settings().Backup.Where()
+		s.mu.Unlock()
+		msg, err := s.stack.TestBackups(context.Background(), progress)
+		s.mu.Lock()
+		j.Result = map[string]string{"message": msg}
+		s.mu.Unlock()
+		return err
+	})
+}
+
+// backupForgetHost forgets the SFTP server's pinned host key, for when the
+// server was set up again: the next connection pins the one it has now.
+func (s *Server) backupForgetHost(r *http.Request) (any, error) {
+	set := s.stack.Settings().Backup
+	if set.SFTP == nil {
+		return nil, errors.New("there's no SFTP server")
+	}
+	return nil, s.stack.ForgetSFTPHostKey(*set.SFTP)
 }
 
 func (s *Server) startBackup() (any, error) {
@@ -185,6 +301,7 @@ func (s *Server) backupSetPassword(r *http.Request) (any, error) {
 // backupLoop backs up on its schedule while the window is open, when
 // that's on.
 func (s *Server) backupLoop(ctx context.Context) {
+	var tried time.Time
 	for {
 		select {
 		case <-ctx.Done():
@@ -195,8 +312,15 @@ func (s *Server) backupLoop(ctx context.Context) {
 		s.mu.Lock()
 		busy := s.busy["backup"]
 		s.mu.Unlock()
-		if set.Auto && set.Dest != "" && !busy && time.Since(set.Last) >= set.Interval()-30*time.Second {
-			if _, err := os.Stat(set.Dest); err == nil { // the drive is here
+		// one that failed (a server out of reach) is tried again after a
+		// while, not every minute
+		if set.Auto && set.Configured() && !busy && time.Since(set.Last) >= set.Interval()-30*time.Second &&
+			time.Since(tried) >= min(set.Interval(), 15*time.Minute) {
+			if set.Remote() {
+				tried = time.Now()
+				s.startBackup()
+			} else if _, err := os.Stat(set.Dest); err == nil { // the drive is here
+				tried = time.Now()
 				s.startBackup()
 			}
 		}

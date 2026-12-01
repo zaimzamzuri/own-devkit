@@ -63,17 +63,10 @@ function backupsPage() {
   const snaps = st.snapshots || [];
   const head = h('div', { class: 'page-head' },
     h('div', {}, h('h1', {}, 'Backups'), h('p', {}, `Every project and its database, ${st.auto ? everyText(st.every) + ' while OWN DevKit runs, in the tray too' : 'when you press Back up now'}. Each backup is complete, yet a file that didn't change is never stored again, so months of history stay small.`)),
-    h('div', { class: 'row' }, st.dest ? h('button', { class: 'btn icon', title: 'Their folder', 'aria-label': 'Show their folder', onclick: () => act(api('POST', '/api/open', { what: 'backups' })) }, ico('folder', 15)) : null,
-      h('button', { class: 'btn primary', disabled: !st.dest || st.busy, onclick: backupNow }, st.busy ? 'Backing up…' : 'Back up now')));
+    h('div', { class: 'row' }, st.dest && !st.kind ? h('button', { class: 'btn icon', title: 'Their folder', 'aria-label': 'Show their folder', onclick: () => act(api('POST', '/api/open', { what: 'backups' })) }, ico('folder', 15)) : null,
+      h('button', { class: 'btn primary', disabled: !st.configured || st.busy, onclick: backupNow }, st.busy ? 'Backing up…' : 'Back up now')));
 
-  const dest = h('input', { type: 'text', value: st.dest || '', placeholder: 'D:\\Backups   E:\\   \\\\nas\\backups', 'aria-label': 'Where backups go', style: { flex: '1', minWidth: '240px' } });
-  const where = h('section', { class: 'panel' },
-    h('h2', {}, 'Where they go'),
-    h('p', { class: 'small muted' }, 'Another drive, a USB stick or a shared folder: somewhere that survives this one. They\'re kept in a folder called OWN DevKit backups there.'),
-    h('div', { class: 'row' }, dest, h('button', { class: 'btn', onclick: () => act(api('POST', '/api/backup/settings', { dest: dest.value }), 'Saved').then(loadBackups) }, 'Save')),
-    st.error ? h('div', { class: 'notice bad', style: { marginTop: '12px' } }, st.error) : null,
-    st.listError && st.dest ? h('div', { class: 'notice soft', style: { marginTop: '12px' } }, `Couldn't read the backups: ${st.listError}`) : null,
-    !st.ready ? h('p', { class: 'small dim', style: { marginBottom: 0 } }, 'The first backup gets restic, the open-source backup program that does the work (a 13 MB download from its makers, checked against its SHA-256).') : null);
+  const where = wherePanel(st);
 
   // how often, and how long: the keep fields are a draft until Save
   const k = B.keep || st.keep;
@@ -98,7 +91,7 @@ function backupsPage() {
   const lock = h('section', { class: 'panel' },
     h('h2', {}, 'Password'),
     h('div', { class: 'row' }, toggle(!st.noPassword, 'Lock the backups with a password', setPassword),
-      !st.noPassword && st.dest ? h('button', { class: 'btn sm', style: { marginLeft: 'auto' }, onclick: showPassword }, 'Show the password') : null),
+      !st.noPassword && st.configured ? h('button', { class: 'btn sm', style: { marginLeft: 'auto' }, onclick: showPassword }, 'Show the password') : null),
     h('p', { class: 'small muted', style: { marginBottom: 0 } }, st.noPassword
       ? 'Off: anyone who has the backups\' drive can open them, with OWN DevKit or restic, and there\'s no password to lose. They\'re still kept in restic\'s own format (that\'s how a file that didn\'t change is stored only once), so open them from here.'
       : 'On: everything in the backups, databases too, is encrypted, and only the password opens it. OWN DevKit keeps it in the kit; write it down somewhere else too, because if the kit is lost, only the password opens the backups.'));
@@ -107,11 +100,106 @@ function backupsPage() {
   const full = snaps.reduce((a, s) => a + (s.bytes || 0), 0);
   const usage = st.usage && snaps.length ? h('p', { class: 'small muted', style: { margin: '-4px 0 12px' } },
     full > st.usage * 1.2
-      ? `${all.length === 1 ? '1 backup takes' : all.length + ' backups take'} ${size(st.usage)} on the drive. As separate full copies they'd take ${size(full)}: a file that didn't change is stored once, however many backups have it.`
-      : `${all.length === 1 ? '1 backup takes' : all.length + ' backups take'} ${size(st.usage)} on the drive. A file that didn't change is stored once, however many backups have it.`) : null;
+      ? `${all.length === 1 ? '1 backup takes' : all.length + ' backups take'} ${size(st.usage)} ${st.kind ? 'there' : 'on the drive'}. As separate full copies they'd take ${size(full)}: a file that didn't change is stored once, however many backups have it.`
+      : `${all.length === 1 ? '1 backup takes' : all.length + ' backups take'} ${size(st.usage)} ${st.kind ? 'there' : 'on the drive'}. A file that didn't change is stored once, however many backups have it.`) : null;
   const list = snaps.length ? h('div', { class: 'list' }, all.slice(0, 60).map(runRow))
-    : h('div', { class: 'notice soft' }, st.dest ? 'No backups yet: Back up now makes the first one.' : 'Pick where backups go, then Back up now.');
+    : h('div', { class: 'notice soft' }, st.configured ? 'No backups yet: Back up now makes the first one.' : 'Pick where backups go, then Back up now.');
   return [head, where, schedule, lock, h('h2', { class: 'sec' }, 'History'), usage, list];
+}
+
+// ---- where backups go: a folder, S3-compatible storage or an SFTP server.
+// What's typed is a draft (B.dst) until Save; S3's secret key is never
+// shown again (the kit keeps it), and SFTP signs in with the kit's own key.
+
+const KINDS = [['folder', 'A folder'], ['s3', 'S3-compatible storage'], ['sftp', 'An SFTP server']];
+
+function dstDraft(st) {
+  if (!B.dst) {
+    B.dst = { kind: st.kind || 'folder', dest: st.dest || '',
+      s3: { endpoint: '', bucket: '', path: '', region: '', ...(st.s3 || {}), keyId: st.s3KeyId || '', secret: '' },
+      sftp: { user: '', host: '', path: '', ...(st.sftp || {}), port: st.sftp && st.sftp.port ? String(st.sftp.port) : '' } };
+    B.dirty = false;
+  }
+  return B.dst;
+}
+
+function saveDst() {
+  const d = B.dst;
+  const body = d.kind === 'folder' ? { kind: 'folder', dest: d.dest }
+    : d.kind === 's3' ? { kind: 's3', s3: { ...d.s3 } }
+      : { kind: 'sftp', sftp: { ...d.sftp, port: parseInt(d.sftp.port || '0', 10) || 0 } };
+  return api('POST', '/api/backup/settings', body).then(() => { B.dst = null; B.dirty = false; B.test = null; return loadBackups(); });
+}
+
+// testDst saves what's typed, then reaches it: restic opens the backups
+// there, or makes them the first time.
+function testDst() {
+  B.test = null;
+  (B.dirty ? saveDst() : Promise.resolve())
+    .then(() => follow(api('POST', '/api/backup/test', {}), 'Testing where backups go'))
+    .then((j) => { B.test = { ok: true, msg: (j.result && j.result.message) || 'It works.' }; })
+    .catch((e) => { B.test = { ok: false, msg: e.message }; })
+    .then(loadBackups);
+}
+
+function forgetHostKey() {
+  if (!confirm('Forget the server\'s key? Only when you know the server was set up again: the next connection pins the key it has then.')) return;
+  act(api('POST', '/api/backup/forget-host', {}), 'Forgotten: Test it to pin the new one').then(loadBackups);
+}
+
+function wherePanel(st) {
+  const d = dstDraft(st);
+  const field = (obj, key, label, attrs) => {
+    const inp = h('input', { type: 'text', value: obj[key] || '', spellcheck: 'false', autocomplete: 'off', 'aria-label': label, ...(attrs || {}) });
+    inp.addEventListener('input', () => { obj[key] = inp.value; B.dirty = true; });
+    return h('div', { class: 'field' }, h('label', {}, label), inp);
+  };
+  const seg = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Where backups go' }, KINDS.map(([k, label]) =>
+    h('button', { class: d.kind === k ? 'on' : null, role: 'radio', 'aria-checked': String(d.kind === k),
+      onclick: () => { if (d.kind !== k) { d.kind = k; B.dirty = true; B.test = null; render(); } } }, label)));
+  const save = h('button', { class: 'btn', onclick: () => saveDst().then(() => toast(d.kind === 'sftp' ? 'Saved: add the key below to the server, then Test it' : 'Saved')).catch((e) => toast(e.message)) }, 'Save');
+  const test = h('button', { class: 'btn primary', disabled: !!st.busy, onclick: testDst }, 'Test it');
+  let body;
+  if (d.kind === 'folder') {
+    const dest = h('input', { type: 'text', value: d.dest, placeholder: 'D:\\Backups   E:\\   \\\\nas\\backups', 'aria-label': 'The folder backups go to', style: { flex: '1', minWidth: '240px' } });
+    dest.addEventListener('input', () => { d.dest = dest.value; B.dirty = true; });
+    body = [h('p', { class: 'small muted' }, 'Another drive, a USB stick or a shared folder: somewhere that survives this one. They\'re kept in a folder called OWN DevKit backups there.'),
+      h('div', { class: 'row' }, dest, save)];
+  } else if (d.kind === 's3') {
+    body = [h('p', { class: 'small muted' }, 'A bucket on AWS S3, Backblaze B2, Cloudflare R2, Wasabi, MinIO or other storage that speaks S3: off this PC, so losing the PC loses nothing. The first backup makes the bucket if it isn\'t there. The access key stays in the kit, never in its settings; a key that may use only this bucket is best.'),
+      h('div', { class: 'dgrid' },
+        field(d.s3, 'endpoint', 'Endpoint', { placeholder: 'https://s3.eu-central-1.amazonaws.com' }),
+        field(d.s3, 'bucket', 'Bucket', { placeholder: 'my-backups' }),
+        field(d.s3, 'path', 'Folder in the bucket', { placeholder: 'own-devkit-backups' }),
+        field(d.s3, 'region', 'Region, if it needs one', { placeholder: 'us-east-1, or auto for R2' }),
+        field(d.s3, 'keyId', 'Access key ID'),
+        field(d.s3, 'secret', 'Secret access key', { type: 'password', placeholder: st.s3KeyId ? 'Kept in the kit: empty keeps it' : '' })),
+      h('div', { class: 'row' }, save, test)];
+  } else {
+    const pub = st.kind === 'sftp' ? st.sftpPublicKey : '';
+    body = [h('p', { class: 'small muted' }, 'A folder on a server you reach with SSH, off this PC. OWN DevKit signs in with a key of its own, made in the kit, so no password is kept: add its public key to that user\'s ~/.ssh/authorized_keys on the server. A Project OWN site\'s SFTP takes it too (Sign in with an SSH key instead, then Add key): give a folder beside public, such as backups, so they\'re never on the web.'),
+      h('div', { class: 'dgrid' },
+        field(d.sftp, 'user', 'User', { placeholder: 'backup' }),
+        field(d.sftp, 'host', 'Server', { placeholder: 'backup.example.com' }),
+        field(d.sftp, 'port', 'Port', { inputmode: 'numeric', placeholder: '22' }),
+        field(d.sftp, 'path', 'Folder', { placeholder: 'own-devkit-backups, or /srv/backups' })),
+      pub ? h('div', { class: 'field' }, h('label', {}, 'OWN DevKit\'s public key, for the server\'s authorized_keys'),
+        h('div', { class: 'row', style: { flexWrap: 'nowrap', alignItems: 'flex-start' } },
+          h('div', { class: 'box mono small', style: { wordBreak: 'break-all', flex: '1', userSelect: 'all', margin: 0 } }, pub),
+          h('button', { class: 'btn', onclick: () => navigator.clipboard.writeText(pub).then(() => toast('Key copied')) }, 'Copy'))) : null,
+      st.kind === 'sftp' && st.sftpHostKey ? h('p', { class: 'small muted' }, 'The server\'s own key, pinned the first time: ', h('span', { class: 'mono' }, st.sftpHostKey),
+        '. If it\'s ever different, OWN DevKit stops rather than send backups to another server. ', h('button', { class: 'link', onclick: forgetHostKey }, 'Forget it')) : null,
+      h('div', { class: 'row' }, save, test)];
+  }
+  return h('section', { class: 'panel' },
+    h('h2', {}, 'Where they go'),
+    h('div', { class: 'row', style: { marginBottom: '12px' } }, seg,
+      st.configured && !B.dirty ? h('span', { class: 'small muted' }, 'Now: ', h('span', { class: 'mono' }, st.where)) : null),
+    ...body,
+    B.test ? h('div', { class: B.test.ok ? 'notice good' : 'notice bad', style: { marginTop: '12px' } }, B.test.msg) : null,
+    st.error ? h('div', { class: 'notice bad', style: { marginTop: '12px' } }, st.error) : null,
+    st.listError && st.configured ? h('div', { class: 'notice soft', style: { marginTop: '12px' } }, `Couldn't read the backups: ${st.listError}`) : null,
+    !st.ready ? h('p', { class: 'small dim', style: { marginBottom: 0 } }, 'The first backup gets restic, the open-source backup program that does the work (a 13 MB download from its makers, checked against its SHA-256).') : null);
 }
 
 // runs groups the snapshots (newest first) into the backups that made
@@ -269,9 +357,9 @@ function restoreWindow(sn) {
 function historyTab(p) {
   if (!B.state) { loadBackups(); return [h('p', { class: 'muted small' }, 'Loading…')]; }
   const snaps = (B.state.snapshots || []).filter((s) => s.project === p.name);
-  return [h('p', { class: 'small muted', style: { margin: 0 } }, B.state.dest ? 'Every backup has all of this project, its database too when it has one, even when nothing changed. Restore opens one: bring back the whole project or just some files and folders, into a new folder or put back where they were.' : 'Backups aren\'t set up yet.'),
-    !B.state.dest ? h('button', { class: 'btn primary', onclick: () => go('backups') }, 'Set up backups') : h('div', { class: 'row' }, h('button', { class: 'btn', onclick: backupNow }, 'Back up now')),
-    snaps.length ? h('div', { class: 'list' }, snaps.slice(0, 40).map((s) => snapRow(s))) : (B.state.dest ? h('p', { class: 'small dim' }, 'No backups of it yet.') : null)];
+  return [h('p', { class: 'small muted', style: { margin: 0 } }, B.state.configured ? 'Every backup has all of this project, its database too when it has one, even when nothing changed. Restore opens one: bring back the whole project or just some files and folders, into a new folder or put back where they were.' : 'Backups aren\'t set up yet.'),
+    !B.state.configured ? h('button', { class: 'btn primary', onclick: () => go('backups') }, 'Set up backups') : h('div', { class: 'row' }, h('button', { class: 'btn', onclick: backupNow }, 'Back up now')),
+    snaps.length ? h('div', { class: 'list' }, snaps.slice(0, 40).map((s) => snapRow(s))) : (B.state.configured ? h('p', { class: 'small dim' }, 'No backups of it yet.') : null)];
 }
 
 async function loadPublish(name) {

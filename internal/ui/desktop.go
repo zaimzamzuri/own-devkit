@@ -122,7 +122,7 @@ func Summary() string {
 	} else if n > 1 {
 		out = fmt.Sprintf("%d projects running", n)
 	}
-	if set.Backup.Dest != "" && !set.Backup.Last.IsZero() {
+	if set.Backup.Configured() && !set.Backup.Last.IsZero() {
 		out += " · backed up " + agoText(set.Backup.Last)
 	}
 	return out
@@ -144,7 +144,7 @@ func agoText(t time.Time) string {
 // BackupsReady says backups have somewhere to go.
 func BackupsReady() bool {
 	s := current
-	return s != nil && s.stack.Settings().Backup.Dest != ""
+	return s != nil && s.stack.Settings().Backup.Configured()
 }
 
 // BackupNow starts a backup, as the window's Back up now does.
