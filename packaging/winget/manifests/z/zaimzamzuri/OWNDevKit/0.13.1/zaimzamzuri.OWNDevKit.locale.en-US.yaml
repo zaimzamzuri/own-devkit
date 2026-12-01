@@ -1,5 +1,5 @@
 # Created for OWN DevKit's releases (packaging/winget in github.com/zaimzamzuri/own-devkit)
-# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.9.0.schema.json
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
 
 PackageIdentifier: zaimzamzuri.OWNDevKit
 PackageVersion: 0.13.1
@@ -40,4 +40,4 @@ Documentations:
 - DocumentLabel: Website
   DocumentUrl: https://zaimzamzuri.github.io/own-devkit/
 ManifestType: defaultLocale
-ManifestVersion: 1.9.0
+ManifestVersion: 1.28.0
