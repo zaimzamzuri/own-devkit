@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.17.1 (2026-12-01)
+
+**Downloads that get there on slow, lossy routes.**
+
+- **A download that breaks off carries on where it stopped.** Some download servers have no copy near you (wordpress.org's, from much of Asia, comes over a long route that drops packets, at tens of KB/s), and on such a route a big download often breaks. OWN DevKit now tries again, asking the server for the rest only (where it allows it, as wordpress.org does), instead of starting over or giving up. It gives up after three tries that bring nothing new, or twenty in all, and the finished file is still checked against its SHA-256.
+- **A download that goes silent is noticed** after a minute and tried again, instead of waiting for ever. A slow one that keeps moving is left to finish, however long it takes.
+
 ## v0.17.0 (2026-12-01)
 
 **Publish with PostgreSQL.**

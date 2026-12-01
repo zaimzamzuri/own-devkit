@@ -31,6 +31,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
@@ -357,36 +358,121 @@ func (s *Stack) Download(ctx context.Context, url, path, sha256 string, size int
 	return fetch(ctx, url, path, sha256, size, progress)
 }
 
+// fetchIdle is how long a download may go with nothing arriving before
+// it's dropped and tried again; fetchPause is the wait before trying again.
+var fetchIdle, fetchPause = time.Minute, 2 * time.Second
+
+// errFinal is a download failure another try won't fix.
+type errFinal struct{ error }
+
+// fetch downloads url to path, checked against its SHA-256. A download that
+// stalls or breaks off (common on long routes to far-away servers) is tried
+// again, carrying on from what already arrived where the server allows it;
+// it gives up after three tries that bring nothing new, or twenty in all.
 func fetch(ctx context.Context, url, path, want string, size int64, progress Progress) error {
+	part := path + ".part"
+	os.Remove(part)
+	var err error
+	fruitless := 0
+	for try := 1; ; try++ {
+		var moved bool
+		moved, err = fetchTry(ctx, url, part, want, size, progress)
+		var final errFinal
+		if err == nil || errors.As(err, &final) || ctx.Err() != nil {
+			break
+		}
+		if !moved {
+			fruitless++
+		}
+		if fruitless == 3 || try == 20 {
+			break
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(time.Duration(min(try, 6)) * fetchPause):
+		}
+	}
+	if err != nil {
+		os.Remove(part)
+		return err
+	}
+	os.Remove(path)
+	return os.Rename(part, path)
+}
+
+// fetchTry is one try, carrying on from part when the server sends the
+// rest (206); moved says whether anything arrived.
+func fetchTry(parent context.Context, url, part, want string, size int64, progress Progress) (moved bool, err error) {
+	ctx, cancel := context.WithCancel(parent)
+	defer cancel()
+	var stalled atomic.Bool
+	idle := time.AfterFunc(fetchIdle, func() { stalled.Store(true); cancel() })
+	defer idle.Stop()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return err
+		return false, errFinal{err}
 	}
 	req.Header.Set("User-Agent", "OWN-DevKit (+https://github.com/zaimzamzuri/own-devkit)")
+	var have int64
+	if st, err := os.Stat(part); err == nil && st.Size() > 0 {
+		have = st.Size()
+		req.Header.Set("Range", fmt.Sprintf("bytes=%d-", have))
+	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return fmt.Errorf("couldn't download it: %w", err)
+		if stalled.Load() {
+			return false, fmt.Errorf("nothing arrived from %s for %s", url, fetchIdle)
+		}
+		return false, fmt.Errorf("couldn't download it: %w", err)
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("%s answered %s", url, resp.Status)
-	}
-	total := resp.ContentLength
-	if total <= 0 {
-		total = size
-	}
-	f, err := os.Create(path + ".part")
-	if err != nil {
-		return err
-	}
 	h := sha256.New()
-	var done int64
+	var f *os.File
+	switch {
+	case have > 0 && resp.StatusCode == http.StatusPartialContent &&
+		strings.HasPrefix(resp.Header.Get("Content-Range"), fmt.Sprintf("bytes %d-", have)):
+		// the rest: what's here goes into the checksum first
+		if f, err = os.OpenFile(part, os.O_RDWR, 0); err != nil {
+			return false, errFinal{err}
+		}
+		if n, err := io.Copy(h, io.LimitReader(f, have)); err != nil || n != have {
+			f.Close()
+			os.Remove(part)
+			return false, fmt.Errorf("the part already downloaded couldn't be read again: %v", err)
+		}
+		if _, err := f.Seek(have, io.SeekStart); err != nil {
+			f.Close()
+			return false, errFinal{err}
+		}
+	case resp.StatusCode == http.StatusOK:
+		have = 0
+		if f, err = os.Create(part); err != nil {
+			return false, errFinal{err}
+		}
+	case resp.StatusCode == http.StatusRequestedRangeNotSatisfiable || resp.StatusCode == http.StatusPartialContent:
+		os.Remove(part) // what's here doesn't fit: from the start next time
+		return false, fmt.Errorf("%s answered %s", url, resp.Status)
+	case resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500:
+		return false, fmt.Errorf("%s answered %s", url, resp.Status)
+	default:
+		return false, errFinal{fmt.Errorf("%s answered %s", url, resp.Status)}
+	}
+	total := size
+	if resp.ContentLength > 0 {
+		total = have + resp.ContentLength
+	}
+	done := have
 	buf := make([]byte, 256<<10)
 	last := time.Time{}
 	for {
 		n, rerr := resp.Body.Read(buf)
 		if n > 0 {
-			f.Write(buf[:n])
+			idle.Reset(fetchIdle)
+			moved = true
+			if _, err := f.Write(buf[:n]); err != nil {
+				f.Close()
+				return moved, errFinal{err}
+			}
 			h.Write(buf[:n])
 			done += int64(n)
 			if progress != nil && time.Since(last) > 200*time.Millisecond {
@@ -399,20 +485,23 @@ func fetch(ctx context.Context, url, path, want string, size int64, progress Pro
 		}
 		if rerr != nil {
 			f.Close()
-			os.Remove(path + ".part")
-			return fmt.Errorf("the download stopped: %w", rerr)
+			if stalled.Load() {
+				return moved, fmt.Errorf("nothing arrived from %s for %s", url, fetchIdle)
+			}
+			return moved, fmt.Errorf("the download stopped: %w", rerr)
 		}
 	}
-	f.Close()
+	if err := f.Close(); err != nil {
+		return moved, errFinal{err}
+	}
 	if progress != nil {
 		progress(done, total)
 	}
 	if got := hex.EncodeToString(h.Sum(nil)); got != want {
-		os.Remove(path + ".part")
-		return fmt.Errorf("the download doesn't match its pinned SHA-256 (got %s), so it wasn't used", got[:16])
+		os.Remove(part)
+		return moved, errFinal{fmt.Errorf("the download doesn't match its pinned SHA-256 (got %s), so it wasn't used", got[:16])}
 	}
-	os.Remove(path)
-	return os.Rename(path+".part", path)
+	return moved, nil
 }
 
 // Use makes a version the one in use: current\NAME points at it.
