@@ -51,6 +51,9 @@ jobs:
           artifact-configuration-slug: programs
           github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
           wait-for-completion: true
+          # each release waits for a person to approve it in SignPath
+          # (an email says so); 3 hours, not the action's 10 minutes
+          wait-for-completion-timeout-in-seconds: 10800
           output-artifact-directory: dist
           parameters: |
             version: "${{ env.V }}"
