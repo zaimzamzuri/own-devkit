@@ -198,7 +198,7 @@ function banner(d) {
   if (!a) return null;
   return h('div', { class: 'banner', role: 'status' }, h('span', {}, `OWN DevKit ${a.version} is out (you have ${d.version}).`),
     h('button', { class: 'link', onclick: () => act(api('POST', '/api/open', { what: 'release' })) }, "What's new"),
-    h('button', { class: 'btn sm primary', onclick: updateNow }, 'Update and restart'));
+    d.update.via ? h('code', {}, d.update.via) : h('button', { class: 'btn sm primary', onclick: updateNow }, 'Update and restart'));
 }
 
 async function updateNow() {
@@ -729,8 +729,9 @@ function settingsPage() {
       u.dev ? h('p', { class: 'small muted' }, 'A development build, which doesn\'t update itself.') : [
         h('p', {}, u.available ? `OWN DevKit ${u.available.version} is out.` : u.error ? `Couldn't check: ${u.error}` : when ? `Up to date (checked ${when}).` : 'Not checked yet.'),
         h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: () => act(api('POST', '/api/update/check', {})) }, 'Check now'),
-          u.available ? h('button', { class: 'btn sm primary', onclick: updateNow }, 'Update and restart') : null,
+          u.available && !u.via ? h('button', { class: 'btn sm primary', onclick: updateNow }, 'Update and restart') : null,
           toggle(u.auto, 'Check once a day', (on) => act(api('POST', '/api/settings', { updateCheck: on })))),
+        u.via ? h('p', { class: 'small' }, 'Installed with Scoop, so Scoop updates it: ', h('code', {}, u.via), '.') : null,
         h('p', { class: 'small muted' }, 'A check asks GitHub which release is the latest; nothing about you or this PC is sent. An update is checked against its SHA-256 list.')]),
     serversPanel(),
     h('section', { class: 'panel' }, h('h2', {}, 'About'),

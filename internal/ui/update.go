@@ -29,10 +29,21 @@ type updateState struct {
 	err     string
 }
 
+// viaScoop: OWN DevKit was installed with Scoop, which keeps the program
+// in scoop\apps\own-devkit\VERSION and updates it there. Swapping the files
+// itself would leave Scoop out of step, so it says how to update instead.
+func viaScoop() bool {
+	exe, err := os.Executable()
+	return err == nil && strings.Contains(strings.ToLower(filepath.ToSlash(exe)), "/scoop/apps/own-devkit/")
+}
+
 func (s *Server) updateView() map[string]any {
 	s.upd.mu.Lock()
 	defer s.upd.mu.Unlock()
 	v := map[string]any{"dev": update.Dev(s.version), "auto": !s.stack.Settings().NoUpdateCheck}
+	if viaScoop() {
+		v["via"] = "scoop update own-devkit"
+	}
 	if !s.upd.checked.IsZero() {
 		v["checked"] = s.upd.checked.UTC().Format(time.RFC3339)
 	}
@@ -97,6 +108,9 @@ func (s *Server) updateInstall(r *http.Request) (any, error) {
 	s.upd.mu.Unlock()
 	if rel == nil || !update.Newer(s.version, rel.Tag) {
 		return nil, errors.New("there's no newer OWN DevKit: check first")
+	}
+	if viaScoop() {
+		return nil, errors.New("OWN DevKit came through Scoop: update it with scoop update own-devkit, in a terminal")
 	}
 	exe, err := os.Executable()
 	if err != nil {
