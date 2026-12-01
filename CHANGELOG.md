@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.9.0 (2026-12-01)
+
+**Ruby, and MySQL.**
+
+- **Ruby** 4.0 and 3.4, RubyInstaller's builds (the Windows Ruby the Ruby community uses), with gem and Bundler, side by side like every other language, and on PATH if you want. They come as .7z archives, so the kit fetches 7-Zip's own small extractor (`7zr`) the first time, pinned like everything else.
+- **Ruby projects** run from their own files: a **Rails** app (`bundle install`, `bin/rails db:prepare`, then `bin/rails server` behind `NAME.localhost`), pointed at the kit's MariaDB, MySQL or PostgreSQL through `DATABASE_URL` when its `config/database.yml` uses one, its database made for it; a **Sinatra** or any **Rack** app (`bundle exec rackup`); the Ruby version from `.ruby-version` or the Gemfile. Gems that need compiling want RubyInstaller's MSYS2 toolchain: if `bundle install` stops at one, `ridk install` in the project's terminal gets it.
+- **MySQL** 9.7 and 8.4, Oracle's own Windows builds, as a service like MariaDB: root with no password, on 127.0.0.1 only, each version line with its own data folder. It's on 3306 like MariaDB, so give one of them another port to run both (the window says so when the port's taken). With MySQL and no MariaDB, projects that want MariaDB use MySQL. Adminer and phpMyAdmin open it too (phpMyAdmin lists MariaDB and MySQL as its two servers), and backups save its databases.
+- The database browsers always sign in to the kit's databases as they are now, a database added since the web server started included.
+
 ## v0.8.0 (2026-12-01)
 
 **HTTPS, and your databases in the browser.**
