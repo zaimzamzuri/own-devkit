@@ -386,7 +386,7 @@ function publishTab(p) {
     return out;
   }
   const options = [];
-  for (const srv of B.servers) for (const site of srv.sites || []) options.push({ v: `${srv.url}|${site.id}`, label: `${site.domain}  (${srv.url.replace('https://', '')})` });
+  for (const srv of B.servers) for (const site of srv.sites || []) options.push({ v: `${srv.url}|${site.id}`, label: `${site.domain}${site.staging && site.staging.of ? ', staging copy of ' + site.staging.of.domain : ''}  (${srv.url.replace('https://', '')})` });
   const sel = h('select', { 'aria-label': 'The site it publishes to' }, h('option', { value: '' }, 'Not linked'), options.map((o) => h('option', { value: o.v, selected: st.link && o.v === `${st.link.server}|${st.link.site}` }, o.label)));
   sel.addEventListener('change', () => {
     const [server, site] = sel.value ? sel.value.split('|') : ['', ''];
@@ -405,6 +405,8 @@ function publishTab(p) {
     out.push(h('div', { class: 'row' }, h('button', { class: 'btn primary', disabled: !g.repo || p.busy || p.publishing, onclick: () => publish(p.name) }, ico('upload', 15), p.publishing ? 'Publishing…' : 'Publish'),
       h('a', { class: 'link', href: '#', onclick: (e) => { e.preventDefault(); act(api('POST', '/api/open', { what: 'site', name: p.name })); } }, `https://${st.link.domain}`)));
     out.push(databaseBox(p, st.link));
+    const box = stagingBox(p, st.link);
+    if (box) out.push(box);
     if (d && d.history && d.history.length) {
       out.push(h('div', { class: 'small dim' }, 'Recent deploys'), h('div', { class: 'list' }, d.history.map((r) => h('div', { class: 'trow', style: { gridTemplateColumns: '14px minmax(0,1fr) auto' } },
         h('span', { class: r.ok ? 'dot ok' : 'dot bad' }), h('div', { class: 'nm' }, h('b', {}, r.message || r.error || r.release || 'deploy'), h('span', {}, `${r.commit ? r.commit.slice(0, 7) + ' · ' : ''}${r.by || ''}`)),
@@ -412,6 +414,43 @@ function publishTab(p) {
     }
   }
   return out;
+}
+
+// stagingBox: on a staging copy, push it to the live site; on a live site,
+// make a copy to publish a branch to first (Project OWN v0.25.0 and newer).
+B.stg = {};
+function stagingBox(p, link) {
+  const srv = (B.servers || []).find((x) => x.url === link.server);
+  const site = srv && (srv.sites || []).find((x) => x.id === link.site);
+  const st = site && site.staging;
+  if (!st) return null;
+  const m = B.stg[p.name] || (B.stg[p.name] = { files: true, database: false, domain: 'staging.' + link.domain });
+  if (st.of) {
+    const files = h('input', { type: 'checkbox', checked: m.files, 'aria-label': 'Its files' });
+    const dbs = h('input', { type: 'checkbox', checked: m.database, 'aria-label': 'Its databases' });
+    files.addEventListener('change', () => { m.files = files.checked; });
+    dbs.addEventListener('change', () => { m.database = dbs.checked; });
+    return h('div', { class: 'box' }, h('div', { class: 'small' }, h('b', {}, 'Staging copy'), ` of ${st.of.domain}: Publish deploys this project's branch here. When it's right, push it to ${st.of.domain}.`),
+      h('div', { class: 'row', style: { marginTop: '8px' } }, h('label', { class: 'row small' }, files, 'Its files'), h('label', { class: 'row small' }, dbs, 'Its databases'),
+        h('button', { class: 'btn sm', disabled: p.publishing, onclick: () => {
+          if (!m.files && !m.database) { toast('Choose its files, its databases, or both'); return; }
+          const what = m.files && m.database ? 'files and databases' : m.files ? 'files' : 'databases';
+          if (!confirm(`Replace ${st.of.domain}'s ${what} with ${link.domain}'s? The server keeps a safety snapshot of ${st.of.domain} first, and puts it back if the push fails. What changed on ${st.of.domain} since the copy was made is replaced.`)) return;
+          follow(api('POST', '/api/publish/staging/push', { project: p.name, files: m.files, database: m.database }), `Pushing to ${st.of.domain}`)
+            .then((j) => toast((j.result || {}).note || 'Pushed')).catch((e) => toast(e.message));
+        } }, `Push to ${st.of.domain}`)));
+  }
+  if (!st.canCopy) return null;
+  const domain = h('input', { type: 'text', value: m.domain, 'aria-label': 'The copy\'s domain' });
+  domain.addEventListener('input', () => { m.domain = domain.value.trim(); });
+  return h('details', { class: 'box' }, h('summary', {}, 'Or try it on a staging copy first'),
+    h('p', { class: 'small muted' }, `The server copies ${link.domain}, its files and its databases, to another domain. This project then publishes there (any branch), and you push the copy to ${link.domain} when it's right.`),
+    h('div', { class: 'field' }, h('label', {}, 'Its domain'), domain),
+    h('button', { class: 'btn', disabled: p.publishing, onclick: () => {
+      follow(api('POST', '/api/publish/staging', { project: p.name, domain: m.domain, link: true }), `Making ${m.domain}`)
+        .then((j) => { toast(`${(j.result || {}).domain || m.domain} is ready: this project publishes there now`); B.servers = null; loadPublish(p.name); })
+        .catch((e) => toast(e.message));
+    } }, 'Make the copy and publish there'));
 }
 
 // makeSiteBox makes the project's site on a server: a domain, then what it

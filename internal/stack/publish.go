@@ -149,6 +149,8 @@ type PanelSite struct {
 	Domain string `json:"domain"`
 	Kind   string `json:"kind"`
 	Level  string `json:"level"`
+	// a staging copy's live site, or whether this one can have a copy (v0.25.0)
+	Staging *SiteStaging `json:"staging,omitempty"`
 }
 
 // PanelSites lists the sites a server's token can see.
@@ -196,9 +198,13 @@ func (s *Stack) ServerFor(u string) (PublishServer, bool) {
 
 // DeployState is a site's deploy, as the panel has it.
 type DeployState struct {
-	Connected bool   `json:"connected"`
-	Repo      string `json:"repo,omitempty"`
-	Branch    string `json:"branch,omitempty"`
+	Connected bool     `json:"connected"`
+	Repo      string   `json:"repo,omitempty"`
+	Branch    string   `json:"branch,omitempty"`
+	WebDir    string   `json:"webDir,omitempty"`
+	Build     string   `json:"build,omitempty"`
+	Shared    []string `json:"shared,omitempty"`
+	Auto      bool     `json:"auto,omitempty"`
 	History   []struct {
 		Started time.Time `json:"started"`
 		OK      bool      `json:"ok"`
@@ -255,7 +261,15 @@ func (s *Stack) Publish(ctx context.Context, name string, step func(string)) (st
 		return "", errors.New("the site isn't connected to a Git repository yet: connect it in the panel (the site's Deploy tab)")
 	}
 	if d.Branch != "" && g.Branch != "" && d.Branch != g.Branch {
-		return "", fmt.Errorf("the server deploys branch %s, and this project is on %s", d.Branch, g.Branch)
+		// a staging copy is where a branch is tried: it deploys this one now
+		if st, err := siteStaging(ctx, srv, link.Site); err == nil && st.Of != nil {
+			if err := stagingBranch(ctx, srv, link.Site, d, g.Branch); err != nil {
+				return "", err
+			}
+			step(link.Domain + " (a staging copy) deploys branch " + g.Branch + " now, instead of " + d.Branch)
+		} else {
+			return "", fmt.Errorf("the server deploys branch %s, and this project is on %s (a staging copy of the site can take any branch)", d.Branch, g.Branch)
+		}
 	}
 	if g.Behind > 0 {
 		return "", fmt.Errorf("the remote has %d commits this project doesn't: pull them first", g.Behind)

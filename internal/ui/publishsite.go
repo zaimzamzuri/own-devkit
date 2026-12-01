@@ -17,6 +17,65 @@ func (s *Server) publishSiteRoutes(api func(string, func(*http.Request) (any, er
 	api("POST /api/publish/make", s.publishMake)
 	api("GET /api/publish/{name}/database", s.publishDatabase)
 	api("POST /api/publish/database", s.publishDatabaseRun)
+	api("POST /api/publish/staging", s.publishStaging)
+	api("POST /api/publish/staging/push", s.publishStagingPush)
+}
+
+// publishStaging makes a staging copy of a project's site, and links the
+// project to it when asked.
+func (s *Server) publishStaging(r *http.Request) (any, error) {
+	var a struct {
+		Project, Domain string
+		Link            bool
+	}
+	if err := decode(r, &a); err != nil {
+		return nil, err
+	}
+	in, err := s.info(a.Project)
+	if err != nil {
+		return nil, err
+	}
+	return s.startJob("publish:"+in.Name, "Making a staging copy for "+in.Name, func(j *job, _ stack.Progress) error {
+		made, err := s.stack.MakeStaging(context.Background(), in.Name, a.Domain, a.Link, func(t string) {
+			s.mu.Lock()
+			j.Step = t
+			s.mu.Unlock()
+		})
+		s.mu.Lock()
+		j.Result = made
+		s.mu.Unlock()
+		return err
+	})
+}
+
+// publishStagingPush pushes the staging copy a project publishes to onto
+// its live site.
+func (s *Server) publishStagingPush(r *http.Request) (any, error) {
+	var a struct {
+		Project         string
+		Files, Database bool
+	}
+	if err := decode(r, &a); err != nil {
+		return nil, err
+	}
+	in, err := s.info(a.Project)
+	if err != nil {
+		return nil, err
+	}
+	if !a.Files && !a.Database {
+		return nil, errors.New("choose what to push: its files, its databases, or both")
+	}
+	return s.startJob("publish:"+in.Name, "Pushing "+in.Name+"'s staging copy to the live site", func(j *job, _ stack.Progress) error {
+		note, err := s.stack.PushStaging(context.Background(), in.Name, a.Files, a.Database, func(t string) {
+			s.mu.Lock()
+			j.Step = t
+			s.mu.Unlock()
+		})
+		s.mu.Lock()
+		j.Result = map[string]string{"note": note}
+		s.mu.Unlock()
+		return err
+	})
 }
 
 // publishPlan is the site a project would get on a server.
