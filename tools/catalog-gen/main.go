@@ -64,8 +64,24 @@ func getText(url string) string {
 	return string(b)
 }
 
+// known is each download's SHA-256 and size from trusted earlier lists
+// (-prev): the catalog in the repository, and the last signed one once its
+// signature checks out. Every URL hashed here names its version (a GitHub
+// release's tag, a version in the path), so the same URL is the same file,
+// and a daily run downloads only what's new.
+var known = map[string]struct {
+	sum  string
+	size int64
+}{}
+
+// prev is the tools of the first -prev list, for -tolerant.
+var prev = map[string][]catalog.Build{}
+
 // hashOf downloads a file once (cached by URL) and returns its SHA-256 and size.
 func hashOf(url string) (string, int64) {
+	if k, ok := known[url]; ok {
+		return k.sum, k.size
+	}
 	cache := filepath.Join(os.TempDir(), "devkit-gen-cache")
 	os.MkdirAll(cache, 0o755)
 	key := sha256.Sum256([]byte(url))
@@ -751,57 +767,57 @@ var extras = []struct {
 	{"ruby", func() catalog.Tool {
 		return catalog.Tool{Name: "ruby", Title: "Ruby", Kind: "language", License: "Ruby or BSD-2-Clause", Homepage: "https://rubyinstaller.org",
 			Description: "Ruby from RubyInstaller, the Windows build the Ruby community uses, with gem and Bundler. For Rails, Sinatra and any Rack app. Gems with C code in them are compiled with MSYS2, which OWN DevKit adds for the Ruby projects that need it.",
-			Bin:         []string{"bin"}, Versions: ruby()}
+			Bin:         []string{"bin"}, Versions: vers("ruby", ruby)}
 	}},
 	{"msys2", func() catalog.Tool {
 		return catalog.Tool{Name: "msys2", Title: "MSYS2", Kind: "tool", License: "BSD-3-Clause, and each package its own", Homepage: "https://www.msys2.org",
 			Description: "The compilers and build tools Ruby's gems with C code in them are built with (Rails' puma, bootsnap and more), set up as RubyInstaller's ridk install does: MSYS2's UCRT64 GCC, make and friends. Ruby finds it in the kit; it isn't put on PATH.",
-			Bin:         []string{}, Versions: msys2()}
+			Bin:         []string{}, Versions: vers("msys2", msys2)}
 	}},
 	{"mysql", func() catalog.Tool {
 		return catalog.Tool{Name: "mysql", Title: "MySQL", Kind: "database", License: "GPL-2.0", Homepage: "https://dev.mysql.com",
 			Description: "Oracle's MySQL, for apps that need MySQL itself rather than MariaDB. User root, no password, on this PC only. On 3306 like MariaDB: give one of them another port to run both.",
-			Bin:         []string{"bin"}, Service: &catalog.Service{Port: 3306, Note: "Host 127.0.0.1, port {port}, user root, no password"}, Versions: mysql()}
+			Bin:         []string{"bin"}, Service: &catalog.Service{Port: 3306, Note: "Host 127.0.0.1, port {port}, user root, no password"}, Versions: vers("mysql", mysql)}
 	}},
 	{"xdebug", func() catalog.Tool {
 		return catalog.Tool{Name: "xdebug", Title: "Xdebug", Kind: "tool", License: "Xdebug License", Homepage: "https://xdebug.org", Needs: []string{"php"},
 			Description: "PHP's step debugger. Turned on for a PHP version (in My kit, or a project's Run tab), every request stops at your breakpoints in whatever listens on port 9003, such as VS Code's PHP Debug.",
-			Bin:         []string{}, Versions: xdebug()}
+			Bin:         []string{}, Versions: vers("xdebug", xdebug)}
 	}},
 	{"apache", func() catalog.Tool {
 		return catalog.Tool{Name: "apache", Title: "Apache", Kind: "server", License: "Apache-2.0", Homepage: "https://httpd.apache.org",
 			Description: "The Apache HTTP Server, Apache Lounge's Windows build. Turned on in Settings, it serves PHP projects so their .htaccess rules work (WordPress permalinks, older PHP apps), with Caddy still in front for NAME.localhost, HTTPS and sharing. Needs Microsoft's Visual C++ runtime, as PHP does.",
-			Bin:         []string{}, Versions: apache()}
+			Bin:         []string{}, Versions: vers("apache", apache)}
 	}},
 	{"7zip", func() catalog.Tool {
 		return catalog.Tool{Name: "7zip", Title: "7-Zip extractor", Kind: "tool", License: "LGPL-2.1", Homepage: "https://7-zip.org",
 			Description: "7-Zip's small extractor (7zr), for downloads that come as .7z, such as Ruby. Fetched when one needs it.",
-			Bin:         []string{}, Versions: sevenzip()}
+			Bin:         []string{}, Versions: vers("7zip", sevenzip)}
 	}},
 	{"dotnet", func() catalog.Tool {
 		return catalog.Tool{Name: "dotnet", Title: ".NET Runtime", Kind: "tool", License: "MIT", Homepage: "https://dotnet.microsoft.com",
 			Description: "Microsoft's .NET runtime, which .NET apps such as Garnet run on. It's added with them, stays in the kit, and changes nothing on the PC.",
-			Bin:         []string{}, Versions: dotnet()}
+			Bin:         []string{}, Versions: vers("dotnet", dotnet)}
 	}},
 	{"garnet", func() catalog.Tool {
 		return catalog.Tool{Name: "garnet", Title: "Garnet", Kind: "database", License: "MIT", Homepage: "https://microsoft.github.io/garnet/",
 			Description: "Microsoft's Redis-compatible cache store: Redis clients, and Laravel's cache, queues and sessions, talk to it as to Redis. On this PC only, kept in memory.",
-			Bin:         []string{}, Needs: []string{"dotnet"}, Service: &catalog.Service{Port: 6379, Note: "Host 127.0.0.1, port {port}, no password (Redis' protocol)"}, Versions: garnet()}
+			Bin:         []string{}, Needs: []string{"dotnet"}, Service: &catalog.Service{Port: 6379, Note: "Host 127.0.0.1, port {port}, no password (Redis' protocol)"}, Versions: vers("garnet", garnet)}
 	}},
 	{"sqlite", func() catalog.Tool {
 		return catalog.Tool{Name: "sqlite", Title: "SQLite", Kind: "database", License: "Public domain", Homepage: "https://sqlite.org",
 			Description: "SQLite's command line (sqlite3), to open and query SQLite databases. PHP and Python have SQLite built in already.",
-			Bin:         []string{""}, Versions: sqlite()}
+			Bin:         []string{""}, Versions: vers("sqlite", sqlite)}
 	}},
 	{"adminer", func() catalog.Tool {
 		return catalog.Tool{Name: "adminer", Title: "Adminer", Kind: "tool", License: "Apache-2.0 or GPL-2.0", Homepage: "https://www.adminer.org", Needs: []string{"php"},
 			Description: "A database browser in one PHP file, for MariaDB, PostgreSQL and SQLite. OWN DevKit serves it at adminer.localhost, signed in to the kit's databases.",
-			Bin:         []string{}, Versions: adminer()}
+			Bin:         []string{}, Versions: vers("adminer", adminer)}
 	}},
 	{"phpmyadmin", func() catalog.Tool {
 		return catalog.Tool{Name: "phpmyadmin", Title: "phpMyAdmin", Kind: "tool", License: "GPL-2.0", Homepage: "https://www.phpmyadmin.net", Needs: []string{"php"},
 			Description: "The classic MariaDB and MySQL manager. OWN DevKit serves it at phpmyadmin.localhost, signed in to the kit's MariaDB, on the newest PHP it supports.",
-			Bin:         []string{}, Versions: phpmyadmin()}
+			Bin:         []string{}, Versions: vers("phpmyadmin", phpmyadmin)}
 	}},
 }
 
@@ -839,9 +855,29 @@ func addExtras(tools []catalog.Tool, names map[string]bool) []catalog.Tool {
 	return tools
 }
 
+// outPath is where the list is written.
+var outPath = flag.String("out", "internal/catalog/catalog.json", "where to write the list")
+
 func main() {
+	defer func() {
+		if r := recover(); r != nil {
+			if msg, ok := r.(fatal); ok {
+				fmt.Fprintln(os.Stderr, "catalog-gen:", string(msg))
+				os.Exit(1)
+			}
+			panic(r)
+		}
+	}()
 	only := flag.String("only", "", "fetch only these tools (comma-separated) and put them into the catalog.json there is, leaving the others as they are")
+	prevLists := flag.String("prev", "", "trusted earlier lists (comma-separated): their SHA-256s are reused for the same URLs, and with -tolerant their versions stand in for a tool whose source fails")
+	flag.BoolVar(&tolerant, "tolerant", false, "keep a tool's earlier versions (from the first -prev list) when its source fails")
+	check := flag.String("verify", "", "check a signed list (FILE and FILE.sig) as OWN DevKit would, and show what it changes")
 	flag.Parse()
+	if *check != "" {
+		verify(*check)
+		return
+	}
+	usePrev(*prevLists)
 	if *only != "" {
 		names := map[string]bool{}
 		for _, n := range strings.Split(*only, ",") {
@@ -852,69 +888,69 @@ func main() {
 		must(err)
 		must(json.Unmarshal(b, &cur))
 		cur.Tools = addExtras(cur.Tools, names)
-		cur.Generated = time.Now().UTC().Format("2006-01-02")
+		cur.Generated = time.Now().UTC().Format(time.RFC3339)
 		write(cur)
 		return
 	}
 	tools := []catalog.Tool{
 		{Name: "php", Title: "PHP", Kind: "language", License: "PHP License", Homepage: "https://windows.php.net",
 			Description: "For WordPress, Laravel and any PHP app. Comes with php.ini set up for development and the usual extensions on (curl, mbstring, openssl, pdo_mysql, mysqli, pdo_pgsql, sqlite3, intl, gd, zip, fileinfo, sodium).",
-			Bin:         []string{""}, Versions: php()},
+			Bin:         []string{""}, Versions: vers("php", php)},
 		{Name: "composer", Title: "Composer", Kind: "tool", License: "MIT", Homepage: "https://getcomposer.org", Needs: []string{"php"},
-			Description: "PHP's package manager.", Bin: []string{""}, Versions: composer()},
+			Description: "PHP's package manager.", Bin: []string{""}, Versions: vers("composer", composer)},
 		{Name: "node", Title: "Node.js", Kind: "language", License: "MIT", Homepage: "https://nodejs.org",
 			Description: "JavaScript on the server, with npm and npx. The long-term-support lines and the current one.",
-			Bin:         []string{""}, Versions: node()},
+			Bin:         []string{""}, Versions: vers("node", node)},
 		{Name: "bun", Title: "Bun", Kind: "language", License: "MIT", Homepage: "https://bun.sh",
-			Description: "A fast JavaScript and TypeScript runtime, package manager and test runner.", Bin: []string{""}, Versions: bun()},
+			Description: "A fast JavaScript and TypeScript runtime, package manager and test runner.", Bin: []string{""}, Versions: vers("bun", bun)},
 		{Name: "deno", Title: "Deno", Kind: "language", License: "MIT", Homepage: "https://deno.com",
-			Description: "TypeScript and JavaScript, secure by default.", Bin: []string{""}, Versions: deno()},
+			Description: "TypeScript and JavaScript, secure by default.", Bin: []string{""}, Versions: vers("deno", deno)},
 		{Name: "python", Title: "Python", Kind: "language", License: "PSF", Homepage: "https://www.python.org",
 			Description: "With pip. Each version is a full Python, from the Python project's own NuGet package.",
-			Bin:         []string{"", "Scripts"}, Versions: python()},
+			Bin:         []string{"", "Scripts"}, Versions: vers("python", python)},
 		{Name: "go", Title: "Go", Kind: "language", License: "BSD-3-Clause", Homepage: "https://go.dev",
-			Description: "The Go toolchain.", Bin: []string{"bin"}, Versions: golang()},
+			Description: "The Go toolchain.", Bin: []string{"bin"}, Versions: vers("go", golang)},
 		{Name: "java", Title: "Java (Temurin)", Kind: "language", License: "GPL-2.0 with Classpath Exception", Homepage: "https://adoptium.net",
-			Description: "The Eclipse Temurin JDK, long-term-support versions.", Bin: []string{"bin"}, Versions: java()},
+			Description: "The Eclipse Temurin JDK, long-term-support versions.", Bin: []string{"bin"}, Versions: vers("java", java)},
 		{Name: "mariadb", Title: "MariaDB", Kind: "database", License: "GPL-2.0", Homepage: "https://mariadb.org",
 			Description: "The MySQL-compatible database. User root, no password, on this PC only.",
-			Bin:         []string{"bin"}, Service: &catalog.Service{Port: 3306, Note: "Host 127.0.0.1, port {port}, user root, no password"}, Versions: mariadb()},
+			Bin:         []string{"bin"}, Service: &catalog.Service{Port: 3306, Note: "Host 127.0.0.1, port {port}, user root, no password"}, Versions: vers("mariadb", mariadb)},
 		{Name: "postgresql", Title: "PostgreSQL", Kind: "database", License: "PostgreSQL", Homepage: "https://www.postgresql.org",
 			Description: "The advanced open-source database. User postgres, no password, on this PC only.",
-			Bin:         []string{"bin"}, Service: &catalog.Service{Port: 5432, Note: "Host 127.0.0.1, port {port}, user postgres, no password"}, Versions: postgres()},
+			Bin:         []string{"bin"}, Service: &catalog.Service{Port: 5432, Note: "Host 127.0.0.1, port {port}, user postgres, no password"}, Versions: vers("postgresql", postgres)},
 		{Name: "mailpit", Title: "Mailpit", Kind: "server", License: "MIT", Homepage: "https://mailpit.axllent.org",
 			Description: "Catches every email your apps send, in an inbox in your browser, so nothing reaches real people.",
-			Bin:         []string{""}, Service: &catalog.Service{Port: 1025, UI: "http://127.0.0.1:{inbox}", Note: "SMTP on 127.0.0.1:{port}, no login; the inbox at http://127.0.0.1:{inbox}"}, Versions: mailpit()},
+			Bin:         []string{""}, Service: &catalog.Service{Port: 1025, UI: "http://127.0.0.1:{inbox}", Note: "SMTP on 127.0.0.1:{port}, no login; the inbox at http://127.0.0.1:{inbox}"}, Versions: vers("mailpit", mailpit)},
 		{Name: "git", Title: "Git", Kind: "tool", License: "GPL-2.0", Homepage: "https://gitforwindows.org",
 			Description: "Git for Windows (MinGit, the part apps bundle). In a portable kit, your name, email and settings stay in the kit.",
-			Bin:         []string{"cmd"}, Versions: git()},
+			Bin:         []string{"cmd"}, Versions: vers("git", git)},
 		{Name: "cloudflared", Title: "cloudflared", Kind: "tool", License: "Apache-2.0", Homepage: "https://github.com/cloudflare/cloudflared",
 			Description: "Cloudflare's tunnel, for a project's public link: no account, no router settings. Installed when you first share a project publicly.",
-			Bin:         []string{""}, Versions: cloudflared()},
+			Bin:         []string{""}, Versions: vers("cloudflared", cloudflared)},
 		{Name: "restic", Title: "restic", Kind: "tool", License: "BSD-2-Clause", Homepage: "https://restic.net",
 			Description: "Backups that keep only what changed, encrypted. OWN DevKit's backups use it; it's fetched the first time you turn them on.",
-			Bin:         []string{""}, Versions: restic()},
+			Bin:         []string{""}, Versions: vers("restic", restic)},
 		{Name: "caddy", Title: "Caddy", Kind: "server", License: "Apache-2.0", Homepage: "https://caddyserver.com",
 			Description: "Optional web server: serves each folder in your projects folder at http://NAME.localhost, with PHP. Skip it if you use each framework's own dev server.",
-			Bin:         []string{""}, Service: &catalog.Service{Port: 80, UI: "http://localhost", Note: "Each project at http://NAME.localhost (port {port})"}, Versions: caddy()},
+			Bin:         []string{""}, Service: &catalog.Service{Port: 80, UI: "http://localhost", Note: "Each project at http://NAME.localhost (port {port})"}, Versions: vers("caddy", caddy)},
 	}
 	// Editors and IDEs, kept portable: settings and extensions stay in the kit.
 	editors := []catalog.Tool{
 		{Name: "vscode", Title: "VS Code", Kind: "editor", License: "Microsoft Software License (free)", Homepage: "https://code.visualstudio.com",
 			Description: "Microsoft's editor, in portable mode: your extensions, settings and keyboard shortcuts stay in the kit, and move along when you change version.",
-			Bin:         []string{"bin"}, Editor: &catalog.Editor{Exe: "Code.exe", Data: "data"}, Versions: vscode()},
+			Bin:         []string{"bin"}, Editor: &catalog.Editor{Exe: "Code.exe", Data: "data"}, Versions: vers("vscode", vscode)},
 		{Name: "vscodium", Title: "VSCodium", Kind: "editor", License: "MIT", Homepage: "https://vscodium.com",
 			Description: "VS Code built from its open-source code, without Microsoft's telemetry; extensions come from Open VSX. Portable, like VS Code.",
-			Bin:         []string{"bin"}, Editor: &catalog.Editor{Exe: "VSCodium.exe", Data: "data"}, Versions: vscodium()},
+			Bin:         []string{"bin"}, Editor: &catalog.Editor{Exe: "VSCodium.exe", Data: "data"}, Versions: vers("vscodium", vscodium)},
 		{Name: "sublime", Title: "Sublime Text", Kind: "editor", License: "Proprietary (free to evaluate)", Homepage: "https://www.sublimetext.com",
 			Description: "Fast and light. The portable build keeps its packages and settings in its Data folder, which moves along when you change version.",
-			Bin:         []string{""}, Editor: &catalog.Editor{Exe: "sublime_text.exe", Data: "Data"}, Versions: sublime()},
+			Bin:         []string{""}, Editor: &catalog.Editor{Exe: "sublime_text.exe", Data: "Data"}, Versions: vers("sublime", sublime)},
 		{Name: "notepadpp", Title: "Notepad++", Kind: "editor", License: "GPL-3.0", Homepage: "https://notepad-plus-plus.org",
 			Description: "The classic Windows editor, portable build: settings and plugins stay in its folder.",
-			Bin:         []string{""}, Editor: &catalog.Editor{Exe: "notepad++.exe"}, Versions: notepadpp()},
+			Bin:         []string{""}, Editor: &catalog.Editor{Exe: "notepad++.exe"}, Versions: vers("notepadpp", notepadpp)},
 		{Name: "neovim", Title: "Neovim", Kind: "editor", License: "Apache-2.0 and Vim", Homepage: "https://neovim.io",
 			Description: "Vim, extended. Your init.lua and plugins stay in the kit (OWN DevKit's terminals point Neovim there).",
-			Bin:         []string{"bin"}, Editor: &catalog.Editor{Exe: "bin/nvim.exe", Terminal: true}, Versions: neovim()},
+			Bin:         []string{"bin"}, Editor: &catalog.Editor{Exe: "bin/nvim.exe", Terminal: true}, Versions: vers("neovim", neovim)},
 	}
 	for _, jb := range []struct{ code, name, title, exe, desc string }{
 		{"PS", "phpstorm", "PhpStorm", "phpstorm64.exe", "JetBrains' PHP IDE. Needs a JetBrains licence (30-day trial)."},
@@ -923,7 +959,7 @@ func main() {
 		{"IIU", "intellij", "IntelliJ IDEA", "idea64.exe", "JetBrains' Java and Kotlin IDE."},
 		{"GO", "goland", "GoLand", "goland64.exe", "JetBrains' Go IDE. Needs a JetBrains licence (30-day trial)."},
 	} {
-		v := jetbrains(jb.code)
+		v := vers(jb.name, func() []catalog.Build { return jetbrains(jb.code) })
 		if len(v) == 0 {
 			fmt.Fprintf(os.Stderr, "  %s: no Windows zip, left out\n", jb.title)
 			continue
@@ -935,7 +971,7 @@ func main() {
 	tools = append(tools, editors...)
 	tools = addExtras(tools, nil)
 	ca := getText("https://curl.se/ca/cacert.pem.sha256")
-	write(catalog.Catalog{Generated: time.Now().UTC().Format("2006-01-02"), Tools: tools,
+	write(catalog.Catalog{Generated: time.Now().UTC().Format(time.RFC3339), Tools: tools,
 		CACert: &catalog.Build{Version: time.Now().UTC().Format("2006-01-02"), Format: "file", File: "cacert.pem",
 			URL: "https://curl.se/ca/cacert.pem", SHA256: sumFrom(ca, "cacert.pem")}})
 }
@@ -957,7 +993,8 @@ func write(out catalog.Catalog) {
 		}
 	}
 	b, _ := json.MarshalIndent(out, "", "  ")
-	must(os.WriteFile("internal/catalog/catalog.json", append(b, '\n'), 0o644))
+	must(os.MkdirAll(filepath.Dir(*outPath), 0o755))
+	must(os.WriteFile(*outPath, append(b, '\n'), 0o644))
 	for _, t := range out.Tools {
 		var vs []string
 		for _, b := range t.Versions {
@@ -982,7 +1019,98 @@ func must(err error) {
 	}
 }
 
+// fatal is a run that can't go on; main reports it, and vers can stand in
+// a tool's earlier versions for it (-tolerant).
+type fatal string
+
 func die(f string, a ...any) {
-	fmt.Fprintf(os.Stderr, "catalog-gen: "+f+"\n", a...)
-	os.Exit(1)
+	panic(fatal(fmt.Sprintf(f, a...)))
+}
+
+// tolerant: a tool whose source fails keeps its versions from the first
+// -prev list, so one site being down doesn't hold back every other tool.
+var tolerant bool
+
+// vers fetches a tool's versions.
+func vers(name string, fetch func() []catalog.Build) (out []catalog.Build) {
+	if !tolerant {
+		return fetch()
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			msg, ok := r.(fatal)
+			if !ok {
+				panic(r)
+			}
+			if len(prev[name]) == 0 {
+				panic(fatal(fmt.Sprintf("%s: %s (and no earlier versions to keep)", name, msg)))
+			}
+			fmt.Fprintf(os.Stderr, "catalog-gen: %s: %s; keeping its earlier versions\n", name, msg)
+			if os.Getenv("GITHUB_ACTIONS") == "true" {
+				fmt.Printf("::warning::%s: %s; kept its earlier versions\n", name, msg)
+			}
+			out = prev[name]
+		}
+	}()
+	return fetch()
+}
+
+// usePrev reads trusted earlier lists (comma-separated paths); for
+// -tolerant, a tool's versions come from the first list that has it.
+func usePrev(paths string) {
+	for _, p := range strings.Split(paths, ",") {
+		if p = strings.TrimSpace(p); p == "" {
+			continue
+		}
+		var c catalog.Catalog
+		b, err := os.ReadFile(p)
+		must(err)
+		must(json.Unmarshal(b, &c))
+		builds := []catalog.Build{}
+		for _, t := range c.Tools {
+			builds = append(builds, t.Versions...)
+			if len(prev[t.Name]) == 0 {
+				prev[t.Name] = t.Versions
+			}
+		}
+		for _, b := range builds {
+			if len(b.SHA256) == 64 {
+				known[b.URL] = struct {
+					sum  string
+					size int64
+				}{b.SHA256, b.Size}
+			}
+		}
+	}
+}
+
+// verify checks a signed list (FILE and FILE.sig) as OWN DevKit would, and
+// says which tools it moves on from the built-in list.
+func verify(file string) {
+	data, err := os.ReadFile(file)
+	must(err)
+	sig, err := os.ReadFile(file + ".sig")
+	must(err)
+	if err := catalog.Accept(data, sig); err != nil {
+		die("%s: %v", file, err)
+	}
+	newer := catalog.All()
+	fmt.Printf("%s: signature checks out; OWN DevKit takes it (list of %s)\n", file, newer.Generated)
+	old := map[string]string{}
+	for _, t := range catalog.Builtin().Tools {
+		var vs []string
+		for _, b := range t.Versions {
+			vs = append(vs, b.Version)
+		}
+		old[t.Name] = strings.Join(vs, ", ")
+	}
+	for _, t := range newer.Tools {
+		var vs []string
+		for _, b := range t.Versions {
+			vs = append(vs, b.Version)
+		}
+		if now := strings.Join(vs, ", "); now != old[t.Name] {
+			fmt.Printf("  %-11s %s  (was %s)\n", t.Name, now, old[t.Name])
+		}
+	}
 }
