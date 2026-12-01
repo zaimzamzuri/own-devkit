@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.12.1 (2026-12-01)
+
+- **Two projects run at once start one web server.** Running several projects together (or one while a database browser opened) could start the web server twice: the second copy failed on the port, but its process ID was the one kept, so OWN DevKit took its own web server for another program's ("port taken") and left extra PHP workers behind. Services now start and stop one at a time, and a project's run uses the one that's already up.
+- Fresh screenshots of the Projects page and a new picture for when the website is shared, from the demo kit on v0.12.0.
+
 ## v0.12.0 (2026-12-01)
 
 **Rails, out of the box.**
