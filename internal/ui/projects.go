@@ -223,10 +223,12 @@ var templates = map[string]struct {
 	"next":    {"Next.js", []project.Need{{Tool: "node", Min: "20"}}, [][]string{{"npx", "--yes", "create-next-app@latest", "NAME", "--yes", "--use-npm"}}},
 	"django":  {"Django", []project.Need{{Tool: "python"}}, nil},
 	// Rails' generator compiles gems (MSYS2) and starts a Git repository,
-	// whose .gitignore keeps config/master.key out of it. Kamal deploys
-	// from WSL, Linux or a Mac, and its setup fails on Windows with Ruby 4.0
-	// (net-ssh wants fiddle, no longer a default gem): left out.
-	"rails":     {"Rails", []project.Need{{Tool: "ruby"}, {Tool: "msys2"}, {Tool: "git"}}, [][]string{{"gem", "install", "rails", "--no-document"}, {"rails", "new", "NAME", "--skip-kamal"}}},
+	// whose .gitignore keeps config/master.key out of it. Rails' own
+	// defaults: --skip-kamal would also comment out config/database.yml's
+	// production databases, so the app couldn't be published. (Its Kamal
+	// step fails on Windows with Ruby 4.0, net-ssh wanting fiddle, but
+	// rails new carries on and the app runs.)
+	"rails":     {"Rails", []project.Need{{Tool: "ruby"}, {Tool: "msys2"}, {Tool: "git"}}, [][]string{{"gem", "install", "rails", "--no-document"}, {"rails", "new", "NAME"}}},
 	"go":        {"Go", []project.Need{{Tool: "go"}}, nil},
 	"wordpress": {"WordPress", []project.Need{{Tool: "php"}, {Tool: "mariadb"}}, nil},
 }
