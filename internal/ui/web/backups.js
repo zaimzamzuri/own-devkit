@@ -448,7 +448,8 @@ function stagingBox(p, link) {
     h('div', { class: 'field' }, h('label', {}, 'Its domain'), domain),
     h('button', { class: 'btn', disabled: p.publishing, onclick: () => {
       follow(api('POST', '/api/publish/staging', { project: p.name, domain: m.domain, link: true }), `Making ${m.domain}`)
-        .then((j) => { toast(`${(j.result || {}).domain || m.domain} is ready: this project publishes there now`); B.servers = null; loadPublish(p.name); })
+        .then((j) => { const r = j.result || {}; B.servers = null; loadPublish(p.name);
+          if (r.publicKey) deployKeyWindow(p, { domain: r.domain || m.domain, publicKey: r.publicKey, keyUrl: r.keyUrl, copy: true }); else toast(`${r.domain || m.domain} is ready: this project publishes there now`); })
         .catch((e) => toast(e.message));
     } }, 'Make the copy and publish there'));
 }
@@ -508,7 +509,8 @@ function makeSite(p, server, domain) {
 // first deploy, then publishes.
 function deployKeyWindow(p, m) {
   const close = modal([h('h3', {}, `${m.domain} is made`),
-    h('p', { class: 'small' }, 'The repository is private, so the server needs this key to read it. Add it to the repository as a deploy key (read access only is enough), then publish.'),
+    h('p', { class: 'small' }, m.copy ? 'The repository is private, and a staging copy has a deploy key of its own (the live site keeps its own), so the server needs this one too to read it. Add it to the repository as a deploy key (read access only is enough), then publish.'
+      : 'The repository is private, so the server needs this key to read it. Add it to the repository as a deploy key (read access only is enough), then publish.'),
     h('div', { class: 'box mono small', style: { wordBreak: 'break-all' } }, m.publicKey),
     h('div', { class: 'actions' },
       h('button', { class: 'btn', onclick: () => { navigator.clipboard.writeText(m.publicKey); toast('Key copied'); } }, 'Copy the key'),

@@ -50,6 +50,9 @@ type MadeStaging struct {
 	Site   string `json:"site"`
 	Domain string `json:"domain"`
 	Linked bool   `json:"linked"`
+	// a private repository needs the copy's own deploy key added first
+	PublicKey string `json:"publicKey,omitempty"`
+	KeyURL    string `json:"keyUrl,omitempty"`
 }
 
 // MakeStaging makes a staging copy of the site a project publishes to; with
@@ -86,6 +89,16 @@ func (s *Stack) MakeStaging(ctx context.Context, name, domain string, link bool,
 	}
 	json.Unmarshal(result, &r)
 	out.Site, out.Domain = firstNonEmpty(r.SiteID, made.SiteID), firstNonEmpty(r.Domain, domain)
+	// the copy has a deploy key of its own (keys aren't copied): a private
+	// repository has to be given it before the copy can deploy
+	var dk struct {
+		Repo      string `json:"repo"`
+		PublicKey string `json:"publicKey"`
+	}
+	if panelCall(ctx, srv, http.MethodGet, "/api/sites/"+url.PathEscape(out.Site)+"/deploy", nil, &dk) == nil && dk.Repo != "" && !strings.HasPrefix(dk.Repo, "https://") {
+		out.PublicKey = dk.PublicKey
+		_, out.KeyURL = sshRepo(dk.Repo)
+	}
 	if link {
 		if err := s.Update(func(st *Settings) {
 			st.Publish[name] = PublishLink{Server: l.Server, Site: out.Site, Domain: out.Domain}
@@ -126,11 +139,19 @@ func (s *Stack) PushStaging(ctx context.Context, name string, files, database bo
 	if _, err := waitPanelJob(ctx, srv, started.Job, step); err != nil {
 		return "", err
 	}
+	// the live site still deploys its own branch: its next deploy would
+	// undo the push unless the copy's branch is merged into it
+	merge := ""
+	if cd, err := Deploy(ctx, srv, l.Site); err == nil && cd.Connected {
+		if ld, err := Deploy(ctx, srv, st.Of.ID); err == nil && ld.Connected && ld.Branch != "" && cd.Branch != "" && ld.Branch != cd.Branch {
+			merge = " Merge " + cd.Branch + " into " + ld.Branch + ": " + st.Of.Domain + " deploys " + ld.Branch + ", so its next deploy would otherwise go back to it."
+		}
+	}
 	what := "files and databases"
 	if !database {
 		what = "files"
 	} else if !files {
 		what = "databases"
 	}
-	return st.Of.Domain + " now has " + l.Domain + "'s " + what + ". The server kept a safety snapshot of it first.", nil
+	return st.Of.Domain + " now has " + l.Domain + "'s " + what + ". The server kept a safety snapshot of it first." + merge, nil
 }
