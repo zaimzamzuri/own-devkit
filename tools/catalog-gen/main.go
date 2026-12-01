@@ -617,12 +617,84 @@ func sqlite() []catalog.Build {
 	return []catalog.Build{{Version: m[1], Line: line(m[1], 1), Format: "zip", URL: url, Size: size, SHA256: sum}}
 }
 
+// sevenzip is 7-Zip's small extractor, for downloads that come as .7z.
+func sevenzip() []catalog.Build {
+	r := github("ip7z/7zip")
+	v := r.TagName
+	url, size := r.asset("7zr.exe")
+	sum, _ := hashOf(url) // 7-Zip publishes no checksum list
+	return []catalog.Build{{Version: v, Line: line(v, 1), Format: "file", File: "7zr.exe", URL: url, Size: size, SHA256: sum}}
+}
+
+// ruby is RubyInstaller's builds, the Windows Ruby the Ruby community
+// uses: the newest of each line it still makes.
+func ruby() []catalog.Build {
+	var rels []ghRelease
+	getJSON("https://api.github.com/repos/oneclick/rubyinstaller2/releases?per_page=40", &rels)
+	seen := map[string]bool{}
+	var out []catalog.Build
+	re := regexp.MustCompile(`^RubyInstaller-(\d+\.\d+)\.(\d+)-(\d+)$`)
+	for _, r := range rels {
+		m := re.FindStringSubmatch(r.TagName)
+		if m == nil || seen[m[1]] || len(out) == 2 {
+			continue
+		}
+		seen[m[1]] = true
+		v := m[1] + "." + m[2]
+		url, size := r.asset("rubyinstaller-" + v + "-" + m[3] + "-x64.7z")
+		sum, _ := hashOf(url) // signed (.asc), with no SHA-256 list
+		out = append(out, catalog.Build{Version: v, Line: m[1], Format: "7z", Strip: 1, URL: url, Size: size, SHA256: sum})
+	}
+	return out
+}
+
+// mysql is Oracle's MySQL, its long-term-support lines, from its own
+// download site (the version from the server's tags on GitHub).
+func mysql() []catalog.Build {
+	var out []catalog.Build
+	for _, l := range []string{"8.4", "9.7"} {
+		var refs []struct {
+			Ref string `json:"ref"`
+		}
+		getJSON("https://api.github.com/repos/mysql/mysql-server/git/matching-refs/tags/mysql-"+l+".", &refs)
+		best := ""
+		for _, r := range refs {
+			v := strings.TrimPrefix(r.Ref, "refs/tags/mysql-")
+			if strings.Count(v, ".") == 2 && (best == "" || catalog.Less(best, v)) { // 8.4.13, not 8.4.13.1
+				best = v
+			}
+		}
+		if best == "" {
+			continue
+		}
+		url := "https://cdn.mysql.com/Downloads/MySQL-" + l + "/mysql-" + best + "-winx64.zip"
+		sum, size := hashOf(url) // MySQL publishes MD5 only
+		out = append(out, catalog.Build{Version: best, Line: l, Format: "zip", Strip: 1, URL: url, Size: size, SHA256: sum})
+	}
+	return out
+}
+
 // extras are the tools added since v0.7, in order, after PostgreSQL; with
 // -only they're fetched alone and put into the catalog there is.
 var extras = []struct {
 	name string
 	tool func() catalog.Tool
 }{
+	{"ruby", func() catalog.Tool {
+		return catalog.Tool{Name: "ruby", Title: "Ruby", Kind: "language", License: "Ruby or BSD-2-Clause", Homepage: "https://rubyinstaller.org",
+			Description: "Ruby from RubyInstaller, the Windows build the Ruby community uses, with gem and Bundler. For Rails, Sinatra and any Rack app. Gems that need compiling want RubyInstaller's MSYS2 toolchain: ridk install, in a terminal from OWN DevKit.",
+			Bin:         []string{"bin"}, Versions: ruby()}
+	}},
+	{"mysql", func() catalog.Tool {
+		return catalog.Tool{Name: "mysql", Title: "MySQL", Kind: "database", License: "GPL-2.0", Homepage: "https://dev.mysql.com",
+			Description: "Oracle's MySQL, for apps that need MySQL itself rather than MariaDB. User root, no password, on this PC only. On 3306 like MariaDB: give one of them another port to run both.",
+			Bin:         []string{"bin"}, Service: &catalog.Service{Port: 3306, Note: "Host 127.0.0.1, port {port}, user root, no password"}, Versions: mysql()}
+	}},
+	{"7zip", func() catalog.Tool {
+		return catalog.Tool{Name: "7zip", Title: "7-Zip extractor", Kind: "tool", License: "LGPL-2.1", Homepage: "https://7-zip.org",
+			Description: "7-Zip's small extractor (7zr), for downloads that come as .7z, such as Ruby. Fetched when one needs it.",
+			Bin:         []string{}, Versions: sevenzip()}
+	}},
 	{"dotnet", func() catalog.Tool {
 		return catalog.Tool{Name: "dotnet", Title: ".NET Runtime", Kind: "tool", License: "MIT", Homepage: "https://dotnet.microsoft.com",
 			Description: "Microsoft's .NET runtime, which .NET apps such as Garnet run on. It's added with them, stays in the kit, and changes nothing on the PC.",

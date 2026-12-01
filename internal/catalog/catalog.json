@@ -359,6 +359,92 @@
       ]
     },
     {
+      "name": "ruby",
+      "title": "Ruby",
+      "kind": "language",
+      "description": "Ruby from RubyInstaller, the Windows build the Ruby community uses, with gem and Bundler. For Rails, Sinatra and any Rack app. Gems that need compiling want RubyInstaller's MSYS2 toolchain: ridk install, in a terminal from OWN DevKit.",
+      "homepage": "https://rubyinstaller.org",
+      "license": "Ruby or BSD-2-Clause",
+      "bin": [
+        "bin"
+      ],
+      "versions": [
+        {
+          "version": "4.0.10",
+          "line": "4.0",
+          "url": "https://github.com/oneclick/rubyinstaller2/releases/download/RubyInstaller-4.0.10-1/rubyinstaller-4.0.10-1-x64.7z",
+          "sha256": "0d8f693bb4027378d2c92c285c0bb405f9825623bfbf2caad0d52acabbd4978c",
+          "format": "7z",
+          "strip": 1,
+          "size": 17776622
+        },
+        {
+          "version": "3.4.13",
+          "line": "3.4",
+          "url": "https://github.com/oneclick/rubyinstaller2/releases/download/RubyInstaller-3.4.13-1/rubyinstaller-3.4.13-1-x64.7z",
+          "sha256": "228d698c2311dee6207017634faac64a07b7208cdc7a6a50972c4b19d9153a42",
+          "format": "7z",
+          "strip": 1,
+          "size": 16051693
+        }
+      ]
+    },
+    {
+      "name": "mysql",
+      "title": "MySQL",
+      "kind": "database",
+      "description": "Oracle's MySQL, for apps that need MySQL itself rather than MariaDB. User root, no password, on this PC only. On 3306 like MariaDB: give one of them another port to run both.",
+      "homepage": "https://dev.mysql.com",
+      "license": "GPL-2.0",
+      "bin": [
+        "bin"
+      ],
+      "service": {
+        "port": 3306,
+        "note": "Host 127.0.0.1, port {port}, user root, no password"
+      },
+      "versions": [
+        {
+          "version": "9.7.4",
+          "line": "9.7",
+          "url": "https://cdn.mysql.com/Downloads/MySQL-9.7/mysql-9.7.4-winx64.zip",
+          "sha256": "641bdaf01004927194c561b956f14f915a3166c9b0f9b1b5464ae63152bf4b96",
+          "format": "zip",
+          "strip": 1,
+          "size": 344052123
+        },
+        {
+          "version": "8.4.13",
+          "line": "8.4",
+          "url": "https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-8.4.13-winx64.zip",
+          "sha256": "e9cd98b1d23f122987b1afca26ad942efec5891481103d48ae3cde237fa3ea54",
+          "format": "zip",
+          "strip": 1,
+          "size": 281154912
+        }
+      ]
+    },
+    {
+      "name": "7zip",
+      "title": "7-Zip extractor",
+      "kind": "tool",
+      "description": "7-Zip's small extractor (7zr), for downloads that come as .7z, such as Ruby. Fetched when one needs it.",
+      "homepage": "https://7-zip.org",
+      "license": "LGPL-2.1",
+      "bin": [],
+      "versions": [
+        {
+          "version": "26.06",
+          "line": "26",
+          "url": "https://github.com/ip7z/7zip/releases/download/26.06/7zr.exe",
+          "sha256": "e80db2dad715a6c5adabe292d31ed54e11f4e9b99ca349827b50573b175891bc",
+          "format": "file",
+          "file": "7zr.exe",
+          "size": 600064
+        }
+      ]
+    },
+    {
       "name": "dotnet",
       "title": ".NET Runtime",
       "kind": "tool",
