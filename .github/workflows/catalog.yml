@@ -38,6 +38,12 @@ jobs:
             echo "::error::internal/catalog/catalog-key.pem has no public key, so OWN DevKit couldn't check the list."
             exit 1
           fi
+          # the key OWN DevKit has built in must be this secret's own half
+          if ! cmp -s <(printf '%s\n' "$CATALOG_SIGNING_KEY" | openssl pkey -pubout) internal/catalog/catalog-key.pem; then
+            echo "::error::internal/catalog/catalog-key.pem isn't the public half of CATALOG_SIGNING_KEY, so OWN DevKit would refuse every list. Its public half is:"
+            printf '%s\n' "$CATALOG_SIGNING_KEY" | openssl pkey -pubout
+            exit 1
+          fi
           echo "ready=true" >> "$GITHUB_OUTPUT"
       - name: The published list, if its signature checks out
         if: steps.key.outputs.ready == 'true'
