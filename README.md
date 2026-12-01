@@ -313,13 +313,15 @@ OWN DevKit is part of [Project OWN (Open Web Node)](https://github.com/zaimzamzu
 
 OWN DevKit isn't **Project OWN Desktop** (`OwnDesktop.exe` in Project OWN's releases). That's a different program: it runs the whole Project OWN server inside WSL on Windows, to try the panel itself on your PC. OWN DevKit doesn't use it or need it. It's native Windows, with no WSL and no virtual machine.
 
-## Code signing policy
+## Code signing
 
-Windows releases are signed with free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). *(Being set up: until it is, check a download against its release's `SHA256SUMS`, as the installer and OWN DevKit's own updates do.)*
+OWN DevKit's releases aren't code-signed yet, so Windows SmartScreen may warn the first time you start it ("Windows protected your PC": **More info**, then **Run anyway**). What you can check instead:
 
-- Every release is built by GitHub Actions on GitHub's own runners, from this repository's source, and every signing request is approved by hand.
-- Committers and reviewers: [zaimzamzuri](https://github.com/zaimzamzuri). A change from anyone else comes as a pull request, reviewed by a committer before it's merged.
-- Approvers: [zaimzamzuri](https://github.com/zaimzamzuri).
+- Every release is built by GitHub Actions on GitHub's own runners, from this repository's public source.
+- Every release has a `SHA256SUMS` file. The installer and OWN DevKit's own updates check each download against it, and you can too: `Get-FileHash OWN-DevKit-VERSION-windows-x64.zip` in PowerShell gives the SHA-256 to compare.
+- Committers and reviewers: [zaimzamzuri](https://github.com/zaimzamzuri). A change from anyone else comes as a pull request, reviewed before it's merged.
+
+We'll apply for [SignPath Foundation](https://signpath.org)'s free code signing for open-source projects again once the project is better known.
 
 ### Privacy
 
