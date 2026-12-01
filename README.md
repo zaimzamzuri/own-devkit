@@ -4,7 +4,8 @@
 
 # OWN DevKit
 
-**Your stack. Your way. Anywhere.**
+**A portable local web development environment for Windows.**<br>
+Like Laragon, but free and open source, and you own it.
 
 The PHP, Node.js, Python, Go and database versions you want, side by side, from their makers' official builds.<br>
 Drop a project in and it runs at `NAME.localhost`. Carry the whole kit on a USB stick, editor included. No admin rights.
@@ -33,7 +34,7 @@ Drop a project in and it runs at `NAME.localhost`. Carry the whole kit on a USB 
 
 | Backups, on your schedule | Restore only what you pick | Publish to your server |
 |---|---|---|
-| <img src="docs/img/app-backups-dark.webp" alt="The Backups page: back up automatically every hour while OWN DevKit is open; keep every backup for 24 hours, one a day for 14 days, one a week for 8 weeks, one a month for 12 months; the backups locked with a password; and History: 5 backups take 144 KB on the drive, where full copies would take 912 KB."> | <img src="docs/img/app-restore-dark.webp" alt="The restore window for the shop project's latest backup, showing what changed: public/assets and public/assets/shop.js new, public/cart.php new, public/index.php changed; three picked, with Put back 3 and Restore 3 to a new folder."> | <img src="docs/img/app-publish-dark.webp" alt="The hub project's Publish tab: it publishes to hub.example.com on a Project OWN server, with a Publish button and the site's recent deploys."> |
+| <img src="docs/img/app-backups-dark.webp" alt="The Backups page: back up automatically every hour; keep every backup for 24 hours, one a day for 14 days, one a week for 8 weeks, one a month for 12 months; the backups locked with a password; and History: 5 backups take 144 KB on the drive, where full copies would take 912 KB."> | <img src="docs/img/app-restore-dark.webp" alt="The restore window for the shop project's latest backup, showing what changed: public/assets and public/assets/shop.js new, public/cart.php new, public/index.php changed; three picked, with Put back 3 and Restore 3 to a new folder."> | <img src="docs/img/app-publish-dark.webp" alt="The hub project's Publish tab: it publishes to hub.example.com on a Project OWN server, with a Publish button and the site's recent deploys."> |
 
 ## Install
 
@@ -90,10 +91,12 @@ node = "24"
 | | |
 |---|---|
 | **Projects first** | Every folder is a project: Laravel, Symfony, WordPress, Next.js, Nuxt, Vite, Astro, SvelteKit, Express, Django, Flask, FastAPI, Go or a static site, read from its own files. Run installs what it needs, sets it up (composer install, npm install, `.env`, migrations) and starts its dev servers behind `NAME.localhost`. |
+| **Like Laragon, free** | A portable local web development environment, free and open source: no licence key, no account, no paid tier. Your stack, your way, anywhere: the kit is one folder, and it's yours. |
 | **New or existing** | Drop a project folder in, or start from a template (Laravel, Next.js, Django, Go). |
 | **Pulse** | Visits with status and time, emails caught, PHP warnings with file and line, dev servers' output, live. |
 | **Share it** | To your phone on the same Wi-Fi (with a QR code), to your Tailscale devices, or to anyone with a public link through a Cloudflare tunnel: no account, no router settings. |
 | **Backups, on your schedule** | Every project and its database to another drive, a USB stick or a shared folder, from every 15 minutes to once a day, kept as long as you say. Each backup is complete, yet a file that didn't change is never stored again. Restore a whole project or only the files you pick. |
+| **In the tray, from sign-in** | Close the window and OWN DevKit stays in the tray, at about 20 MB: backups keep their schedule, and what you run keeps running. It can start with Windows too. |
 | **Publish** | One click from a project to its site on your [Project OWN (Open Web Node)](https://github.com/zaimzamzuri/project-own) server, and you see the deploy through to its end. |
 | **Ctrl+K** | Run, stop, share, publish, back up, switch, open, anything, by typing. |
 | **Only what you pick** | Install PHP alone, Node alone, or a whole stack. No bundled web server you'll never use. |
@@ -272,7 +275,7 @@ The website is in [`docs/`](docs/), published with GitHub Pages.
 ## Backups
 
 - **Every backup is complete, but only changes take space.** Each backup has every project as it was at that moment, so any one of them can bring everything back. A file that didn't change since the backup before isn't stored again: the new backup points to the copy already on the drive. In the demo kit above, 5 backups of 5 projects take 144 KB, where 5 full copies would take 912 KB, and a backup where nothing changed adds a few kilobytes. The Backups page shows both numbers for yours.
-- **As often and as long as you like.** Every 15 minutes to once a day while OWN DevKit is open, or only when you press **Back up now**. Keep every backup for a number of hours, then one a day, one a week, one a month and one a year for as long as you say, or keep every backup forever.
+- **As often and as long as you like.** Every 15 minutes to once a day while OWN DevKit runs (in the tray too), or only when you press **Back up now**. Keep every backup for a number of hours, then one a day, one a week, one a month and one a year for as long as you say, or keep every backup forever.
 - **Restore only what you need.** Open a backup and browse its folders, or see just what changed in it, and pick files and folders (or nothing, for the whole project). Bring them back into a new folder beside the project, or put them back where they were: the project is backed up first, so what's replaced stays in History. A database comes back as a `.sql` file, to import.
 - **A password, or not.** With one (the default), everything in the backups, databases too, is encrypted and only the password opens it. Without one, anyone who has the drive can open them, and there's no password to lose. Switch either way whenever you like; the backups already made stay.
 - Made by [restic](https://restic.net). `node_modules`, `vendor`, `.venv` and build caches are left out, since a project gets them back by itself.

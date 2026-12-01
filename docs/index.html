@@ -3,24 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OWN DevKit: free portable dev stack for Windows (PHP, Node.js, Python, Go)</title>
-<meta name="description" content="OWN DevKit installs official Windows builds of PHP, Node.js, Python, Go, Java, Bun, Deno, MariaDB, PostgreSQL, Composer, Mailpit, Caddy and portable editors (VS Code, Sublime Text, Neovim, JetBrains IDEs). Several versions side by side, switched with one command, per-project versions in own.toml. Backups of projects and databases on your schedule, and one-click publish to your own server. No admin rights, no telemetry. Free and open source.">
+<title>OWN DevKit: free portable local web development environment for Windows, like Laragon</title>
+<meta name="description" content="OWN DevKit is a free, portable local web development environment for Windows, like Laragon, and you own it. It installs official Windows builds of PHP, Node.js, Python, Go, Java, Bun, Deno, MariaDB, PostgreSQL, Composer, Mailpit, Caddy and portable editors (VS Code, Sublime Text, Neovim, JetBrains IDEs). Several versions side by side, switched with one command, per-project versions in own.toml. Backups of projects and databases on your schedule, and one-click publish to your own server. No admin rights, no telemetry. Free and open source.">
 <link rel="canonical" href="https://zaimzamzuri.github.io/own-devkit/">
 <meta property="og:url" content="https://zaimzamzuri.github.io/own-devkit/">
 <meta property="og:site_name" content="OWN DevKit">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="OWN DevKit: your whole dev kit, on any Windows PC">
-<meta name="twitter:description" content="PHP, Node.js, Python, Go, databases and your editor, portable and side by side. No admin rights. Free and open source.">
+<meta name="twitter:title" content="OWN DevKit: like Laragon, free, and you own it">
+<meta name="twitter:description" content="A free, portable local web development environment for Windows, like Laragon, and you own it: PHP, Node.js, Python, Go and databases side by side. No admin rights.">
 <meta name="twitter:image" content="https://zaimzamzuri.github.io/own-devkit/img/social.png">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "OWN DevKit",
-  "description": "A free, portable web development stack for Windows: official builds of PHP, Node.js, Python, Go, Java, MariaDB, PostgreSQL and more, several versions side by side, with portable editors such as VS Code, kept in one folder or on a USB stick.",
+  "description": "A free, portable local web development environment for Windows, like Laragon, and you own it: official builds of PHP, Node.js, Python, Go, Java, MariaDB, PostgreSQL and more, several versions side by side, with portable editors such as VS Code, kept in one folder or on a USB stick.",
   "url": "https://zaimzamzuri.github.io/own-devkit/",
   "downloadUrl": "https://github.com/zaimzamzuri/own-devkit/releases/latest",
-  "softwareVersion": "0.6.0",
+  "softwareVersion": "0.7.0",
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "Windows 10, Windows 11",
   "isAccessibleForFree": true,
@@ -49,7 +49,7 @@
       "name": "How is it different from Laragon or XAMPP?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "It installs only what you pick, each tool straight from its makers' official Windows build, and keeps several versions of each side by side, switched by a folder link rather than by editing PATH. Projects can pin their own versions in own.toml. There's no bundled web server you have to run: use each framework's own dev server, or turn Caddy on for NAME.localhost sites."
+        "text": "It's free and open source (AGPL-3.0), with no licence key, no account and no paid tier, and the whole kit is yours: one folder you can copy anywhere. It installs only what you pick, each tool straight from its makers' official Windows build, and keeps several versions of each side by side, switched by a folder link rather than by editing PATH. Projects can pin their own versions in own.toml. There's no bundled web server you have to run: use each framework's own dev server, or turn Caddy on for NAME.localhost sites."
       }
     },
     {
@@ -97,7 +97,15 @@
       "name": "Does it back up my projects and databases?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes, once you pick where backups go (another drive, a USB stick or a shared folder): every project and its database, from every 15 minutes to once a day while OWN DevKit is open, or when you press Back up now, kept for as long as you say. Open any backup to bring back the whole project, or only the files and folders you pick, into a new folder or put back where they were. A database comes back as a .sql file. node_modules, vendor and .venv are left out, since a project gets them back by itself."
+        "text": "Yes, once you pick where backups go (another drive, a USB stick or a shared folder): every project and its database, from every 15 minutes to once a day while OWN DevKit runs (in the tray too), or when you press Back up now, kept for as long as you say. Open any backup to bring back the whole project, or only the files and folders you pick, into a new folder or put back where they were. A database comes back as a .sql file. node_modules, vendor and .venv are left out, since a project gets them back by itself."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does it keep running when I close the window?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes, in the tray (Settings can turn that off): backups keep their schedule and your projects and services keep running, while the window's browser engine is let go, so OWN DevKit takes about 20 MB there. Click the tray icon, or start OWN DevKit again, to open the window. Settings can also start it with Windows, in the tray."
       }
     },
     {
@@ -151,8 +159,8 @@
   ]
 }
 </script>
-<meta property="og:title" content="OWN DevKit: every runtime, every version, on Windows">
-<meta property="og:description" content="Official builds of PHP, Node.js, Python, Go, databases and more, side by side, switched with one command. No admin rights. Free and open source.">
+<meta property="og:title" content="OWN DevKit: a free, portable local web development environment for Windows">
+<meta property="og:description" content="A free, portable local web development environment for Windows, like Laragon, and you own it: PHP, Node.js, Python, Go and databases side by side. No admin rights.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://zaimzamzuri.github.io/own-devkit/img/social.png">
 <meta name="theme-color" content="#0e0e0b">
@@ -446,16 +454,16 @@ footer a { color: var(--ink-2); }
 <section class="hero" id="install">
   <div class="wrap">
     <div>
-      <div class="kicker"><span><span class="dot"></span><b>v0.6.0</b></span><span>Windows 10 · 11</span><span>Free and open source</span></div>
-      <h1><span class="line">Your stack.</span><span class="line">Your way.</span><span class="line accent">Anywhere.</span></h1>
-      <p class="lead">Build the dev stack you want on Windows: <strong>OWN DevKit</strong> installs the PHP, Node.js, Python, Go, Java and database versions you pick, each from its makers' official build, and keeps them <strong>side by side</strong>, switched with <code>own use php 8.3</code> or a click, or per project in <code>own.toml</code>. Drop a project in and it's set up and running at <code>NAME.localhost</code>. Your editor comes along (VS Code, VSCodium, Sublime Text, Neovim or a JetBrains IDE) with its extensions and settings, so a kit on a USB stick is the same on every PC. No admin rights, nothing you didn't pick, nothing sent home.</p>
+      <div class="kicker"><span><span class="dot"></span><b>v0.7.0</b></span><span>Windows 10 · 11</span><span>Free and open source</span></div>
+      <h1><span class="line">Like Laragon.</span><span class="line">Free.</span><span class="line accent">And you own it.</span></h1>
+      <p class="lead"><strong>OWN DevKit</strong> is a portable local web development environment for Windows. Pick the PHP, Node.js, Python, Go, Java and database versions you want, each from its makers' official build, and keep them <strong>side by side</strong>, switched with <code>own use php 8.3</code> or a click, or per project in <code>own.toml</code>. Drop a project in and it's set up and running at <code>NAME.localhost</code>. Your editor comes along (VS Code, VSCodium, Sublime Text, Neovim or a JetBrains IDE) with its extensions and settings, so a kit on a USB stick is the same on every PC. Your stack, your way, anywhere: free and open source, with no licence key, no account, no paid tier and nothing sent home.</p>
       <div class="cmd">
         <code><span class="p">PS&gt;</span><span class="k">irm</span> https://github.com/zaimzamzuri/own-devkit/releases/latest/download/install.ps1 | <span class="k">iex</span></code>
         <button class="copy" type="button" data-copy="irm https://github.com/zaimzamzuri/own-devkit/releases/latest/download/install.ps1 | iex">Copy</button>
       </div>
       <p class="alt">Or download the <a href="https://github.com/zaimzamzuri/own-devkit/releases/latest">zip</a>, or the <a href="https://github.com/zaimzamzuri/own-devkit/releases/latest">portable zip</a> for a USB stick.</p>
       <ul class="meta" aria-label="At a glance">
-        <li>No admin rights</li><li>Official builds, SHA-256 pinned</li><li>Portable or installed</li><li>No telemetry</li><li>AGPL-3.0</li>
+        <li>Free, no licence key</li><li>No admin rights</li><li>Official builds, SHA-256 pinned</li><li>Portable or installed</li><li>In the tray, from sign-in</li><li>No telemetry</li><li>AGPL-3.0</li>
       </ul>
     </div>
     <div class="term" aria-label="A real session with the own command">
@@ -485,8 +493,8 @@ footer a { color: var(--ink-2); }
     <div class="shots">
       <figure class="shot rv" style="margin:0">
         <div class="frame"><div class="top"><i></i><i></i><i></i><span>OWN DevKit · Projects</span></div>
-          <img class="img-dark" src="img/app-projects-dark.webp" width="2560" height="1600" alt="The OWN DevKit window, Projects: clinic (Django on Python 3.15, running), landing (a static site, ready), shop (PHP 8.4, ready) and storefront (Node.js 24.22, running), each at its .localhost address, with live visits in the Pulse strip below.">
-          <img class="img-light" src="img/app-projects-light.webp" width="2560" height="1600" alt="The Projects page in light mode.">
+          <img class="img-dark" src="img/app-projects-dark.webp?v=070" width="2560" height="1600" alt="The OWN DevKit window, Projects: clinic (Django on Python 3.15, running), landing (a static site, ready), shop (PHP 8.4, ready) and storefront (Node.js 24.22, running), each at its .localhost address, with live visits in the Pulse strip below.">
+          <img class="img-light" src="img/app-projects-light.webp?v=070" width="2560" height="1600" alt="The Projects page in light mode.">
         </div>
         <figcaption><b>Real</b>A portable kit in C:\OWNDemo: four projects in four stacks, each found from its own files.</figcaption>
       </figure>
@@ -520,13 +528,13 @@ footer a { color: var(--ink-2); }
     <div class="head rv">
       <div class="label"><b>02</b>Backups &amp; Publish</div>
       <div><h2>Backed up your way. <span class="accent">Published in one click.</span></h2>
-      <p class="intro">Like Time Machine, for your projects: each project and its database is saved to another drive, a USB stick or a shared folder, from every 15 minutes to once a day, and kept for as long as you say. Every backup is complete, yet a file that didn't change is never stored again, so a backup where little changed costs a few kilobytes. Open any backup to bring back the whole project, or only the files and folders you pick, into a new folder or right where they were. Lock them with a password, or don't. When a project is ready, Publish sends it to its site on your <a href="https://zaimzamzuri.github.io/project-own/">Project OWN (Open Web Node)</a> server.</p></div>
+      <p class="intro">Like Time Machine, for your projects: each project and its database is saved to another drive, a USB stick or a shared folder, from every 15 minutes to once a day, even while OWN DevKit sits in the tray, and kept for as long as you say. Every backup is complete, yet a file that didn't change is never stored again, so a backup where little changed costs a few kilobytes. Open any backup to bring back the whole project, or only the files and folders you pick, into a new folder or right where they were. Lock them with a password, or don't. When a project is ready, Publish sends it to its site on your <a href="https://zaimzamzuri.github.io/project-own/">Project OWN (Open Web Node)</a> server.</p></div>
     </div>
     <div class="pair">
       <figure class="shot rv" style="margin:0">
         <div class="frame"><div class="top"><i></i><i></i><i></i><span>OWN DevKit · Backups</span></div>
-          <img class="img-dark" src="img/app-backups-dark.webp?v=060" width="2560" height="1600" loading="lazy" alt="The Backups page: back up automatically every hour while OWN DevKit is open; keep every backup for 24 hours, one a day for 14 days, one a week for 8 weeks, one a month for 12 months; the backups locked with a password; and History: 5 backups take 144 KB on the drive, where full copies would take 912 KB.">
-          <img class="img-light" src="img/app-backups-light.webp?v=060" width="2560" height="1600" loading="lazy" alt="The Backups page in light mode.">
+          <img class="img-dark" src="img/app-backups-dark.webp?v=070" width="2560" height="1600" loading="lazy" alt="The Backups page: back up automatically every hour; keep every backup for 24 hours, one a day for 14 days, one a week for 8 weeks, one a month for 12 months; the backups locked with a password; and History: 5 backups take 144 KB on the drive, where full copies would take 912 KB.">
+          <img class="img-light" src="img/app-backups-light.webp?v=070" width="2560" height="1600" loading="lazy" alt="The Backups page in light mode.">
         </div>
         <figcaption><b>Real</b>The demo kit after five backups: 144 KB on the drive, where five full copies would take 912 KB.</figcaption>
       </figure>
@@ -766,13 +774,14 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
       <div><h2>Questions developers ask.</h2></div>
     </div>
     <div class="faq rv">
-      <details><summary>How is it different from Laragon or XAMPP?</summary><div><p>It installs only what you pick, each tool straight from its makers' official Windows build, and keeps several versions of each side by side, switched by a folder link rather than by editing PATH. Projects can pin their own versions in <code>own.toml</code>. There's no bundled web server you have to run: use each framework's own dev server, or turn Caddy on for <code>NAME.localhost</code> sites.</p></div></details>
+      <details><summary>How is it different from Laragon or XAMPP?</summary><div><p>It's free and open source (AGPL-3.0), with no licence key, no account and no paid tier, and the whole kit is yours: one folder you can copy anywhere. It installs only what you pick, each tool straight from its makers' official Windows build, and keeps several versions of each side by side, switched by a folder link rather than by editing PATH. Projects can pin their own versions in <code>own.toml</code>. There's no bundled web server you have to run: use each framework's own dev server, or turn Caddy on for <code>NAME.localhost</code> sites.</p></div></details>
       <details><summary>Will it touch my existing PHP, Node.js or MySQL?</summary><div><p>No. It installs into its own folder, puts a tool on PATH only when you switch that on (and puts PATH back exactly when you switch it off), and checks a service's port before starting it, so a MySQL, XAMPP or Herd already on 3306 or 80 is left alone. Give OWN DevKit's copy another port instead.</p></div></details>
       <details><summary>Does it need admin rights, WSL or Docker?</summary><div><p>None of them. It's two Windows programs (<code>OWN DevKit.exe</code> and <code>own.exe</code>) in your user's AppData, or in any folder when portable. The window needs WebView2, which Windows 11 has and Windows 10 gets with Microsoft Edge; without it, the window opens in your browser.</p></div></details>
       <details><summary>Can I use my own PHP build, or a nightly Node.js?</summary><div><p>Yes: <strong>add your own build</strong> under a tool's row, or <code>own add-local php 8.4.14-mine D:\Builds\php</code>. It's checked to really be that tool, becomes a version of its own, and switches like any other.</p></div></details>
       <details><summary>How do I make it portable?</summary><div><p>Use the portable zip, which has an empty <code>portable.txt</code> next to the program. Everything then lives in that folder: copy it to a USB stick and carry your stack around.</p></div></details>
       <details><summary>How do I uninstall it?</summary><div><p>Stop its services, turn its tools off PATH, and delete its folder (<code>%LOCALAPPDATA%\OWN DevKit</code>, or the portable folder). Nothing else is left behind.</p></div></details>
-      <details><summary>Does it back up my projects and databases?</summary><div><p>Yes, once you pick where backups go (another drive, a USB stick or a shared folder): every project and its database, from every 15 minutes to once a day while OWN DevKit is open, or when you press <strong>Back up now</strong>, kept for as long as you say. Open any backup to bring back the whole project, or only the files and folders you pick, into a new folder or put back where they were. A database comes back as a <code>.sql</code> file. <code>node_modules</code>, <code>vendor</code> and <code>.venv</code> are left out, since a project gets them back by itself.</p></div></details>
+      <details><summary>Does it back up my projects and databases?</summary><div><p>Yes, once you pick where backups go (another drive, a USB stick or a shared folder): every project and its database, from every 15 minutes to once a day while OWN DevKit runs (in the tray too), or when you press <strong>Back up now</strong>, kept for as long as you say. Open any backup to bring back the whole project, or only the files and folders you pick, into a new folder or put back where they were. A database comes back as a <code>.sql</code> file. <code>node_modules</code>, <code>vendor</code> and <code>.venv</code> are left out, since a project gets them back by itself.</p></div></details>
+      <details><summary>Does it keep running when I close the window?</summary><div><p>Yes, in the tray (Settings can turn that off): backups keep their schedule and your projects and services keep running, while the window's browser engine is let go, so OWN DevKit takes about 20 MB there. Click the tray icon, or start OWN DevKit again, to open the window. Settings can also start it with Windows, in the tray.</p></div></details>
       <details><summary>Does every backup copy all my files again?</summary><div><p>No. Every backup is complete, so any one of them can bring everything back, but a file that didn't change since the backup before isn't stored again: the new backup points to the copy already on the drive. A backup where nothing changed adds a few kilobytes, and the Backups page shows how much room all of them take next to what full copies would.</p></div></details>
       <details><summary>Are the backups encrypted?</summary><div><p>By default, yes: everything in them, databases too, is encrypted with a password OWN DevKit makes and keeps in the kit, and shows you to write down. You can take the password off: then anyone who has the backup drive can open them, and there's no password to lose. Switch either way whenever you like; the backups already made stay.</p></div></details>
       <details><summary>How do I put a project online?</summary><div><p>With <a href="https://zaimzamzuri.github.io/project-own/">Project OWN (Open Web Node)</a>, the free control panel for your own Linux server. Make an API token in the panel that may deploy the site, connect the server in OWN DevKit with it, pick the project's site and press <strong>Publish</strong>: the server deploys what you've committed, and you see the deploy through to its end. A public link (a Cloudflare tunnel) is there too, for showing work in progress without a server.</p></div></details>
@@ -791,7 +800,8 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
       <p class="intro">Every release is built by GitHub Actions on Windows, with a SHA-256 list, and written up in the <a href="https://github.com/zaimzamzuri/own-devkit/blob/main/CHANGELOG.md">changelog</a>.</p></div>
     </div>
     <ol class="river rv" reversed>
-      <li class="latest"><span class="v">v0.6.0</span><span class="d">Dec 1</span><p>Backups on your schedule, kept as long as you say; restore only the files you pick; a password, or not.</p></li>
+      <li class="latest"><span class="v">v0.7.0</span><span class="d">Dec 1</span><p>A tray icon (backups keep their schedule with the window closed) and starting with Windows.</p></li>
+      <li><span class="v">v0.6.0</span><span class="d">Dec 1</span><p>Backups on your schedule, kept as long as you say; restore only the files you pick; a password, or not.</p></li>
       <li><span class="v">v0.5.1</span><span class="d">Dec 1</span><p>Each backup in History says which projects changed; backups are told apart exactly.</p></li>
       <li><span class="v">v0.5.0</span><span class="d">Dec 1</span><p>Hourly backups of every project and database (incremental, encrypted), restore beside, and one-click Publish to your Project OWN server.</p></li>
       <li><span class="v">v0.4.0</span><span class="d">Dec 1</span><p>Projects first: clone and run, templates, Pulse, sharing with a QR code or a public link, Ctrl+K, and a new window.</p></li>
