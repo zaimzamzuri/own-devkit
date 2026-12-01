@@ -169,17 +169,24 @@ func withEnv(env, set []string) []string {
 // rest of your setup travels too: Git's settings (your name and email),
 // and Neovim's (and other XDG programs') settings and plugins.
 func (s *Stack) kitEnv() []string {
+	var env []string
+	// with HTTPS on, Node.js trusts the web server's authority too, so a
+	// project can call https://NAME.localhost (Node doesn't read Windows'
+	// certificates)
+	if s.Settings().HTTPS && fileExists(s.localCAFile()) {
+		env = append(env, "NODE_EXTRA_CA_CERTS="+s.localCAFile())
+	}
 	if !s.Portable {
-		return nil
+		return env
 	}
 	home := filepath.Join(s.Root, "data", "home")
 	git := filepath.Join(s.Root, "data", "git")
 	os.MkdirAll(git, 0o755)
-	return []string{
-		"GIT_CONFIG_GLOBAL=" + filepath.Join(git, "gitconfig"),
-		"XDG_CONFIG_HOME=" + filepath.Join(home, "config"),
-		"XDG_DATA_HOME=" + filepath.Join(home, "share"),
-		"XDG_STATE_HOME=" + filepath.Join(home, "state"),
-		"XDG_CACHE_HOME=" + filepath.Join(home, "cache"),
-	}
+	return append(env,
+		"GIT_CONFIG_GLOBAL="+filepath.Join(git, "gitconfig"),
+		"XDG_CONFIG_HOME="+filepath.Join(home, "config"),
+		"XDG_DATA_HOME="+filepath.Join(home, "share"),
+		"XDG_STATE_HOME="+filepath.Join(home, "state"),
+		"XDG_CACHE_HOME="+filepath.Join(home, "cache"),
+	)
 }

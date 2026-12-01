@@ -198,7 +198,7 @@ func TestCaddyfile(t *testing.T) {
 		{Name: "landing", Host: "landing.localhost", Serve: "static", Root: "/dk/www/landing"},
 	}
 	php := phpWorkerPorts([]string{"8.2.36", "8.4.28"})
-	c := caddyfile("/dk/data/caddy", 80, sites, php)
+	c := caddyfile("/dk/data/caddy", 80, 0, sites, php, nil)
 	for _, want := range []string{"admin off", "default_bind 127.0.0.1", "http://localhost {",
 		"http://my-shop.localhost {", `root * "/dk/www/My Shop/public"`, "php_fastcgi 127.0.0.1:9110 127.0.0.1:9111 127.0.0.1:9112 127.0.0.1:9113",
 		"http://old.localhost {", "php_fastcgi 127.0.0.1:9100 127.0.0.1:9101",
@@ -208,10 +208,114 @@ func TestCaddyfile(t *testing.T) {
 			t.Errorf("Caddyfile lacks %q:\n%s", want, c)
 		}
 	}
-	if c := caddyfile("/d", 8080, []webSite{{Name: "x", Host: "x.localhost", Serve: "static", Root: "/w/x"}}, nil); !strings.Contains(c, "http://x.localhost:8080 {") || strings.Contains(c, "php_fastcgi") {
+	if c := caddyfile("/d", 8080, 0, []webSite{{Name: "x", Host: "x.localhost", Serve: "static", Root: "/w/x"}}, nil, nil); !strings.Contains(c, "http://x.localhost:8080 {") || strings.Contains(c, "php_fastcgi") || !strings.Contains(c, "auto_https off") {
 		t.Errorf("no PHP, port 8080:\n%s", c)
 	}
 	if siteName("My_App 2!") != "my-app-2" {
 		t.Error(siteName("My_App 2!"))
+	}
+	// HTTPS on 8443, and the database browsers
+	tools := []toolSite{{Name: "adminer", Host: "adminer.localhost", Root: "/dk/data/caddy/adminer", PHP: "8.4.28"},
+		{Name: "phpmyadmin", Host: "phpmyadmin.localhost", Root: "/dk/tools/phpmyadmin/5.2.3", PHP: "8.2.36", Deny: []string{"/setup*", "/libraries*"}}}
+	c = caddyfile("/dk/data/caddy", 80, 8443, sites[:1], php, tools)
+	for _, want := range []string{"auto_https disable_redirects\n\tlocal_certs\n\tskip_install_trust", "http://localhost, https://localhost:8443 {",
+		"http://my-shop.localhost, https://my-shop.localhost:8443 {", "http://adminer.localhost, https://adminer.localhost:8443 {",
+		"header Sec-Fetch-Site cross-site\n\t\tnot method GET HEAD", `respond @foreign "Refused: a request from another site." 403`,
+		"@deny path /setup* /libraries*\n\trespond @deny 404", `root * "/dk/tools/phpmyadmin/5.2.3"`, "php_fastcgi 127.0.0.1:9100 127.0.0.1:9101"} {
+		if !strings.Contains(c, want) {
+			t.Errorf("HTTPS Caddyfile lacks %q:\n%s", want, c)
+		}
+	}
+	if strings.Contains(c, "auto_https off") || strings.Contains(c, "http://:8101, https") {
+		t.Errorf("HTTPS Caddyfile: auto_https off, or a share port over HTTPS:\n%s", c)
+	}
+	if got := caddyfile("/d", 80, 443, []webSite{{Name: "x", Host: "x.localhost", Serve: "static", Root: "/w/x"}}, nil, nil); !strings.Contains(got, "http://x.localhost, https://x.localhost {") {
+		t.Errorf("HTTPS on 443:\n%s", got)
+	}
+}
+
+func TestDBToolsAndHTTPS(t *testing.T) {
+	s, _ := OpenAt(t.TempDir(), true)
+	s.Update(func(st *Settings) {
+		st.Active["mariadb"], st.Active["postgresql"], st.Active["adminer"], st.Active["phpmyadmin"] = "12.3.4", "19.0", "6.3.1", "5.2.3"
+		st.Ports["mariadb"], st.WebPort = 3317, 8088
+	})
+	for tool, v := range map[string]string{"mariadb": "12.3.4", "postgresql": "19.0", "adminer": "6.3.1", "phpmyadmin": "5.2.3"} {
+		os.MkdirAll(s.ToolDir(tool, v), 0o755)
+		os.WriteFile(filepath.Join(s.ToolDir(tool, v), ".own-build"), []byte(v), 0o644)
+	}
+	// links: over http, then over HTTPS once it's on
+	if u, _ := s.DBToolURL("adminer", "mariadb", "shop"); u != "http://adminer.localhost:8088/?db=shop&server=127.0.0.1%3A3317&username=root" {
+		t.Errorf("Adminer link = %s", u)
+	}
+	if u, _ := s.DBToolURL("adminer", "postgresql", ""); u != "http://adminer.localhost:8088/?pgsql=127.0.0.1%3A5432&username=postgres" {
+		t.Errorf("Adminer PostgreSQL link = %s", u)
+	}
+	if u, _ := s.DBToolURL("phpmyadmin", "mariadb", "shop"); u != "http://phpmyadmin.localhost:8088/index.php?db=shop&route=%2Fdatabase%2Fstructure" {
+		t.Errorf("phpMyAdmin link = %s", u)
+	}
+	if _, err := s.DBToolURL("phpmyadmin", "postgresql", ""); err == nil {
+		t.Error("phpMyAdmin opened PostgreSQL")
+	}
+	if err := s.SetHTTPS(true, 80); err == nil {
+		t.Error("HTTPS on port 80 was accepted")
+	}
+	if err := s.SetHTTPS(true, 8088); err == nil {
+		t.Error("HTTPS on the plain-http port was accepted")
+	}
+	s.SetHTTPS(true, 8443)
+	if s.HTTPSPort() != 8443 || s.SiteURL("My Shop") != "https://my-shop.localhost:8443" {
+		t.Errorf("HTTPS: port %d, %s", s.HTTPSPort(), s.SiteURL("My Shop"))
+	}
+	if u, _ := s.DBToolURL("phpmyadmin", "", ""); u != "https://phpmyadmin.localhost:8443/" {
+		t.Errorf("phpMyAdmin over HTTPS = %s", u)
+	}
+	s.SetHTTPS(false, 0)
+	if s.HTTPSPort() != 0 || s.SiteURL("x") != "http://x.localhost:8088" {
+		t.Error("HTTPS off")
+	}
+	// what each browser is given
+	root := filepath.Join(t.TempDir(), "adminer")
+	adminer := filepath.Join(t.TempDir(), "it's", "adminer.php")
+	os.MkdirAll(filepath.Dir(adminer), 0o755)
+	os.WriteFile(adminer, []byte("<?php"), 0o644)
+	if err := s.writeAdminer(root, adminer); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(filepath.Join(root, "index.php"))
+	for _, want := range []string{`"driver":"server","server":"127.0.0.1:3317","username":"root"`, `"driver":"pgsql","server":"127.0.0.1:5432","username":"postgres"`,
+		`include '` + strings.ReplaceAll(filepath.ToSlash(adminer), "'", `\'`) + `';`, "function login($login, $password)", "['127.0.0.1', '::1']"} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("Adminer's index.php lacks %q:\n%s", want, b)
+		}
+	}
+	pma := t.TempDir()
+	if err := s.writePMAConfig(pma); err != nil {
+		t.Fatal(err)
+	}
+	b, _ = os.ReadFile(filepath.Join(pma, "config.inc.php"))
+	for _, want := range []string{"'port' => '3317'", "'AllowNoPassword' => true", "'auth_type' => 'config'", "$cfg['VersionCheck'] = false;", "hex2bin('"} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("phpMyAdmin's config lacks %q:\n%s", want, b)
+		}
+	}
+	if strings.Contains(string(b), "5432") {
+		t.Error("phpMyAdmin was given PostgreSQL")
+	}
+	// phpMyAdmin runs on the newest PHP it supports
+	s.Update(func(st *Settings) { st.Active["php"] = "8.5.13" })
+	for _, v := range []string{"8.5.13", "8.3.37", "8.2.36"} {
+		os.MkdirAll(s.ToolDir("php", v), 0o755)
+		os.WriteFile(filepath.Join(s.ToolDir("php", v), ".own-build"), []byte(v), 0o644)
+	}
+	pmaTool := catalog.Tool{Name: "phpmyadmin", Versions: []catalog.Build{{Version: "5.2.3", PHP: "8.3"}}}
+	if got := s.phpFor(pmaTool, "5.2.3"); got != "8.3.37" {
+		t.Errorf("phpMyAdmin's PHP = %q", got)
+	}
+	if got := s.phpFor(catalog.Tool{Name: "adminer", Versions: []catalog.Build{{Version: "6.3.1"}}}, "6.3.1"); got != "8.5.13" {
+		t.Errorf("Adminer's PHP = %q", got)
+	}
+	if phpString(`a\'b`) != `'a\\\'b'` {
+		t.Error(phpString(`a\'b`))
 	}
 }

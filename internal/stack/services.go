@@ -44,16 +44,21 @@ func fill(text string, port int) string {
 }
 
 // ports are every port a service listens on.
-func ports(t catalog.Tool, port int) []int {
-	if t.Name == "mailpit" {
+func (s *Stack) ports(t catalog.Tool, port int) []int {
+	switch t.Name {
+	case "mailpit":
 		return []int{port, inboxPort(port)}
+	case "caddy":
+		if h := s.HTTPSPort(); h > 0 {
+			return []int{port, h}
+		}
 	}
 	return []int{port}
 }
 
 // takenPort is the first of a service's ports that something else has.
-func takenPort(t catalog.Tool, port int) int {
-	for _, p := range ports(t, port) {
+func (s *Stack) takenPort(t catalog.Tool, port int) int {
+	for _, p := range s.ports(t, port) {
 		if listening(p) {
 			return p
 		}
@@ -69,7 +74,7 @@ func (s *Stack) State(t catalog.Tool) ServiceState {
 	}
 	port := s.portOf(t)
 	st := ServiceState{Running: s.ours(t), Port: port, Note: fill(t.Service.Note, port), UI: fill(t.Service.UI, port)}
-	st.Taken = !st.Running && takenPort(t, port) != 0
+	st.Taken = !st.Running && s.takenPort(t, port) != 0
 	return st
 }
 
@@ -232,7 +237,10 @@ func (s *Stack) Start(ctx context.Context, t catalog.Tool) error {
 	if s.ours(t) {
 		return fmt.Errorf("%s is already running", t.Title)
 	}
-	if p := takenPort(t, port); p != 0 {
+	if p := s.takenPort(t, port); p != 0 {
+		if p != port && t.Name == "caddy" {
+			return fmt.Errorf("something else on this PC already uses port %d, where projects would answer over HTTPS (another web server, such as IIS): stop it, or give HTTPS another port in Settings (8443, say)", p)
+		}
 		if p != port { // Mailpit's inbox
 			return fmt.Errorf("something else on this PC already uses port %d, where %s's inbox would be (another %s, say): stop it, or give %s another port (the inbox moves with it)", p, t.Title, t.Title, t.Title)
 		}
@@ -281,6 +289,18 @@ func (s *Stack) Start(ctx context.Context, t catalog.Tool) error {
 		}
 	case "caddy":
 		if err := s.startWeb(dir, port); err != nil {
+			return err
+		}
+	case "garnet":
+		// It runs on the kit's .NET runtime, never on one installed on the PC.
+		rt := s.Active("dotnet")
+		if rt == "" {
+			return errors.New("Garnet runs on the .NET runtime: add .NET Runtime in My kit (adding Garnet again does it too)")
+		}
+		root := s.ToolDir("dotnet", rt)
+		// Redis' protocol, kept in memory; Lua on, for Laravel's queues
+		if err := s.spawn("garnet", []string{"DOTNET_ROOT=" + root, "DOTNET_ROOT_X64=" + root, "DOTNET_MULTILEVEL_LOOKUP=0"}, filepath.Join(dir, "GarnetServer"+exeSuffix), "--bind", "127.0.0.1", "--port", strconv.Itoa(port),
+			"--lua", "--index", "16m", "--memory", "512m", "--logger-level", "Warning"); err != nil {
 			return err
 		}
 	default:

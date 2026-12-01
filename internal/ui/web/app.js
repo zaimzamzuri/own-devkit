@@ -114,7 +114,7 @@ function toggle(checked, label, onchange, title) {
 // ------------------------------------------------------------ state
 
 const S = { view: 'projects', sel: null, tab: 'run', d: null, projects: [], presets: [], pulse: [], seq: 0, log: null, share: null, kit: 'editors', open: null, ext: {}, extAll: false };
-const MARK = { php: 'php', node: 'js', python: 'py', go: 'go', java: 'jdk', bun: 'bun', deno: 'dno', composer: 'cmp', mariadb: 'mdb', postgresql: 'pg', mailpit: '@', caddy: 'web',
+const MARK = { php: 'php', node: 'js', python: 'py', go: 'go', java: 'jdk', bun: 'bun', deno: 'dno', composer: 'cmp', mariadb: 'mdb', postgresql: 'pg', garnet: 'kv', sqlite: 'sq3', dotnet: 'net', adminer: 'adm', phpmyadmin: 'pma', mailpit: '@', caddy: 'web',
   git: 'git', cloudflared: 'cf', vscode: 'VS', vscodium: 'Vo', sublime: 'ST', notepadpp: 'N++', neovim: 'nv', phpstorm: 'PS', webstorm: 'WS', pycharm: 'PC', intellij: 'IJ', goland: 'GO' };
 const tool = (name) => S.d && S.d.tools.find((t) => t.name === name);
 const installedOf = (t) => t.versions.filter((v) => v.installed);
@@ -367,7 +367,13 @@ function runTab(p) {
     return h('span', { class: 'chip' }, v ? `${t.title} ${v}` : t.service ? t.title : `${t.title}${n.min ? ' ' + n.min + '+' : ''} (to install)`);
   });
   out.push(h('p', { class: 'small muted', style: { margin: 0 } }, describe(p)));
-  if (needs.length || p.database) out.push(h('div', { class: 'chips' }, needs, p.database ? h('span', { class: 'chip' }, `database ${p.database}`) : null));
+  if (needs.length) out.push(h('div', { class: 'chips' }, needs));
+  if (p.database) {
+    const db = tool(p.dbTool) || { title: p.dbTool };
+    out.push(h('div', { class: 'box proc' }, h('span', { class: db.state && db.state.running ? 'dot ok' : 'dot' }),
+      h('div', { class: 'what' }, h('code', {}, p.database), h('span', { class: 'small muted' }, `its database, in ${db.title}`)),
+      h('div', { class: 'row' }, dbButtons(p.dbTool, p.database))));
+  }
   if (p.state.pending && p.state.pending.length) out.push(h('div', { class: 'notice soft' }, 'The first run sets it up: ', h('code', {}, p.state.pending.join(' · '))));
   for (const pr of p.state.procs) {
     out.push(h('div', { class: 'box proc' }, h('span', { class: pr.running ? 'dot ok' : 'dot' }),
@@ -516,7 +522,8 @@ function toolRow(t) {
   const row = h('div', { class: 'trow' }, h('span', { class: `mark k-${t.kind}` }, MARK[t.name] || t.name.slice(0, 3)),
     h('div', { class: 'nm' }, h('b', {}, t.title), h('span', {}, inst.length > 1 ? `${inst.length} versions` : t.license || '')),
     h('div', { class: 'row' }, svc),
-    h('div', { class: 'ctl' }, sel, toggle(t.path, 'PATH', (on) => act(api('POST', '/api/path', { tool: t.name, on }), on ? `${t.title} is on PATH for new terminals` : `${t.title} is off PATH`), (t.pathDirs || []).join('\n')),
+    h('div', { class: 'ctl' }, sel, DBTOOLS.includes(t.name) ? h('button', { class: 'btn sm', onclick: () => openDB(t.name) }, 'Open')
+      : (t.bin || []).length ? toggle(t.path, 'PATH', (on) => act(api('POST', '/api/path', { tool: t.name, on }), on ? `${t.title} is on PATH for new terminals` : `${t.title} is off PATH`), (t.pathDirs || []).join('\n')) : null,
       h('button', { class: 'btn sm icon', 'aria-expanded': open ? 'true' : 'false', 'aria-label': `More about ${t.title}`, onclick: () => { S.open = open ? null : t.name; render(); } }, open ? '−' : '+')));
   return open ? [row, h('div', { style: { padding: '4px 14px 14px 62px', borderTop: '1px solid var(--line)' } }, toolDetails(t))] : row;
 }
@@ -529,6 +536,7 @@ function toolDetails(t) {
       t.service.ui && t.state.running ? h('button', { class: 'btn sm', onclick: () => act(api('POST', '/api/open', { what: 'url', name: t.name === 'caddy' ? 'http://localhost' + (t.state.port === 80 ? '' : ':' + t.state.port) : t.state.ui })) }, 'Open') : null,
       !t.state.running ? portEditor(t) : null,
       toggle(t.autostart, 'Start with OWN DevKit', (on) => act(api('POST', '/api/service', { tool: t.name, action: 'autostart', on })))));
+    if (t.name === 'mariadb' || t.name === 'postgresql') out.push(h('div', { class: 'row', style: { margin: '6px 0' } }, dbButtons(t.name, '')));
   }
   out.push(h('div', { class: 'chips', style: { margin: '6px 0' } }, inst.map((v) => h('span', { class: 'chip' }, v.version, v.sizeMb ? ` · ${v.sizeMb} MB` : '', v.active ? ' · in use' : '',
     !v.active ? h('button', { class: 'link', style: { marginLeft: '6px' }, 'aria-label': `Remove ${t.title} ${v.version}`, onclick: () => { if (confirm(`Remove ${t.title} ${v.version}?`)) act(api('POST', '/api/remove', { tool: t.name, version: v.version }), 'Removed'); } }, 'remove') : null))));
@@ -609,6 +617,50 @@ function youTab() {
 
 // ------------------------------------------------------------ settings
 
+// ---- the database browsers, and HTTPS
+
+const DBTOOLS = ['adminer', 'phpmyadmin'];
+
+function openDB(name, dbTool, database) {
+  act(api('POST', '/api/dbtool', { tool: name, dbTool: dbTool || '', database: database || '' }), 'Opening it in your browser');
+}
+
+// dbButtons open a kit database (and one of its databases) in each
+// database browser that's in the kit, or offer to add Adminer.
+function dbButtons(dbTool, database) {
+  const out = [];
+  for (const name of DBTOOLS) {
+    const t = tool(name);
+    if (!t || !installedOf(t).length || (name === 'phpmyadmin' && dbTool === 'postgresql')) continue;
+    out.push(h('button', { class: 'btn sm', onclick: () => openDB(name, dbTool, database) }, `Open in ${t.title}`));
+  }
+  const a = tool('adminer');
+  if (!out.length && a) out.push(h('button', { class: 'btn sm', disabled: a.busy, onclick: () => install(a, a.versions[0].version) }, 'Add Adminer to browse it'));
+  return out;
+}
+
+function trustCA(on) {
+  act(api('POST', '/api/https/trust', { on }), on ? 'Trusted on this PC: reload your pages' : 'No longer trusted on this PC');
+}
+
+// httpsPanel: projects over HTTPS, with the web server's own certificate
+// authority, which this Windows user trusts once.
+function httpsPanel(d) {
+  const x = d.https || {}, ca = x.ca;
+  const port = h('input', { type: 'number', min: 443, max: 65535, value: x.port || 443, style: { width: '110px' }, 'aria-label': 'HTTPS port' });
+  const where = `https://NAME.localhost${x.port && x.port !== 443 ? ':' + x.port : ''}`;
+  return h('section', { class: 'panel' }, h('h2', {}, 'HTTPS'),
+    h('div', { class: 'row' }, toggle(!!x.on, 'Projects answer over HTTPS too', (on) => act(api('POST', '/api/https', { on, port: +port.value }), on ? `Projects answer at ${where}` : 'HTTPS is off')),
+      h('span', { class: 'small muted' }, 'on port'), port,
+      h('button', { class: 'btn sm', onclick: () => act(api('POST', '/api/https', { on: !!x.on, port: +port.value }), `HTTPS uses port ${port.value}`) }, 'Change port')),
+    h('p', { class: 'small muted' }, `Each project also answers at ${where}, with a certificate from a certificate authority of OWN DevKit's own, made in the kit: secure cookies, sign-in callbacks and service workers work as they do online, and the project's links use HTTPS. If something else has port 443 (IIS, another web server), use 8443.`),
+    x.on ? (ca ? [
+      h('div', { class: 'row' }, h('span', { class: 'pill' }, h('span', { class: ca.trusted ? 'dot ok' : 'dot warn' }), ca.trusted ? 'Trusted on this PC' : 'Not trusted on this PC yet'),
+        ca.trusted ? h('button', { class: 'btn sm', onclick: () => trustCA(false) }, 'Stop trusting it') : h('button', { class: 'btn sm primary', onclick: () => trustCA(true) }, 'Trust it on this PC')),
+      h('p', { class: 'small muted', style: { marginBottom: 0 } }, `Trusting it is for this Windows user only, and Windows asks you to confirm. Edge and Chrome then show the padlock, and Node.js projects started from OWN DevKit trust it too. On another PC, a portable kit asks again. ${ca.name}, until ${new Date(ca.until).toLocaleDateString()}; SHA-256 fingerprint ${ca.fingerprint.match(/.{2}/g).join(':').toUpperCase()}.`)]
+      : h('p', { class: 'small muted', style: { marginBottom: 0 } }, 'The web server makes the certificate authority when it next starts: start Caddy (or run a project), then trust it here.')) : null);
+}
+
 // desktopPanel: the tray icon, and starting with Windows.
 function desktopPanel(d) {
   const dk = d.desktop || {};
@@ -630,6 +682,7 @@ function settingsPage() {
       h('div', { class: 'field' }, h('label', {}, 'Projects folder: each folder in it is a project'), projects),
       h('div', { class: 'field' }, h('label', {}, 'Web port: 80 gives plain http://NAME.localhost; 8080 if something else has 80'), port),
       h('button', { class: 'btn primary', onclick: () => act(api('POST', '/api/settings', { projects: projects.value.trim(), webPort: +port.value }), 'Saved') }, 'Save')),
+    httpsPanel(d),
     desktopPanel(d),
     h('section', { class: 'panel' }, h('h2', {}, 'Updates'),
       u.dev ? h('p', { class: 'small muted' }, 'A development build, which doesn\'t update itself.') : [
@@ -654,7 +707,11 @@ function commands() {
   for (const p of S.projects) {
     if (p.state.running && p.state.procs.length) add('Stop', `Stop ${p.name}`, p.title, () => act(api('POST', '/api/projects/stop', { name: p.name }), `${p.name} stopped`));
     else if (p.serve || p.state.procs.length) add('Run', `Run ${p.name}`, p.title, () => task(api('POST', '/api/projects/run', { name: p.name }), `Running ${p.name}`, `${p.name} is running`));
-    if (p.url) add('Open', `Open ${p.name} in the browser`, p.url.replace('http://', ''), () => act(api('POST', '/api/open', { what: 'browser', name: p.name })));
+    if (p.url) add('Open', `Open ${p.name} in the browser`, p.url.replace(/^https?:\/\//, ''), () => act(api('POST', '/api/open', { what: 'browser', name: p.name })));
+    if (p.database && (p.dbTool === 'mariadb' || p.dbTool === 'postgresql')) for (const name of DBTOOLS) {
+      const t = tool(name);
+      if (t && installedOf(t).length && !(name === 'phpmyadmin' && p.dbTool === 'postgresql')) add('Open', `Open ${p.name}'s database in ${t.title}`, p.database, () => openDB(name, p.dbTool, p.database));
+    }
     add('Open', `Open ${p.name} in ${editorTitle()}`, '', () => act(api('POST', '/api/open', { what: 'code', name: p.name })));
     add('Open', `Terminal in ${p.name}`, '', () => act(api('POST', '/api/terminal', { name: p.name })));
     if (p.url) add('Share', `Share ${p.name} to my phone`, 'QR', () => { openSheet(p.name, 'share'); if (!p.network) task(api('POST', '/api/projects/share', { name: p.name, network: true }), 'Sharing on your networks').then(loadSheet); });

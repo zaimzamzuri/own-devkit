@@ -356,6 +356,9 @@ func (s *Stack) copyEnv(in project.Info) error {
 	if t, err := catalog.Get("mailpit"); err == nil && s.Active("mailpit") != "" {
 		set["MAIL_MAILER"], set["MAIL_HOST"], set["MAIL_PORT"] = "smtp", "127.0.0.1", strconv.Itoa(s.portOf(t))
 	}
+	if t, err := catalog.Get("garnet"); err == nil && s.Active("garnet") != "" {
+		set["REDIS_HOST"], set["REDIS_PORT"] = "127.0.0.1", strconv.Itoa(s.portOf(t)) // Garnet speaks Redis
+	}
 	return os.WriteFile(filepath.Join(in.Dir, ".env"), []byte(setEnvKeys(text, set)), 0o644)
 }
 

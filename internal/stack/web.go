@@ -77,12 +77,13 @@ func (s *Stack) startWeb(dir string, port int) error {
 	os.MkdirAll(filepath.Join(data, "index"), 0o755)
 	os.MkdirAll(s.Settings().Projects, 0o755)
 	sites := s.webPlan()
+	tools := s.toolSites(sites)
 	seen := map[string]bool{}
 	var versions []string
-	for _, w := range sites {
-		if w.PHP != "" && !seen[w.PHP] {
-			seen[w.PHP] = true
-			versions = append(versions, w.PHP)
+	for _, v := range append(phpOf(sites), phpOfTools(tools)...) {
+		if v != "" && !seen[v] {
+			seen[v] = true
+			versions = append(versions, v)
 		}
 	}
 	sort.Strings(versions)
@@ -100,10 +101,11 @@ func (s *Stack) startWeb(dir string, port int) error {
 			}
 		}
 	}
-	if err := os.WriteFile(filepath.Join(data, "index", "index.html"), []byte(indexPage(sites, port)), 0o644); err != nil {
+	https := s.HTTPSPort()
+	if err := os.WriteFile(filepath.Join(data, "index", "index.html"), []byte(indexPage(sites, tools, s.toolURL)), 0o644); err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(data, "Caddyfile"), []byte(caddyfile(data, port, sites, workers)), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(data, "Caddyfile"), []byte(caddyfile(data, port, https, sites, workers, tools)), 0o644); err != nil {
 		return err
 	}
 	return s.spawn("caddy", []string{"XDG_DATA_HOME=" + data, "XDG_CONFIG_HOME=" + data}, filepath.Join(dir, "caddy"+exeSuffix),
@@ -138,8 +140,31 @@ func hostPort(name string, port int) string {
 	return fmt.Sprintf("http://%s:%d", name, port)
 }
 
-// caddyfile is the web server's settings.
-func caddyfile(data string, port int, sites []webSite, php map[string][]string) string {
+func phpOf(sites []webSite) (v []string) {
+	for _, w := range sites {
+		v = append(v, w.PHP)
+	}
+	return v
+}
+
+func phpOfTools(tools []toolSite) (v []string) {
+	for _, w := range tools {
+		v = append(v, w.PHP)
+	}
+	return v
+}
+
+// caddyfile is the web server's settings. With HTTPS on (https is its
+// port), each site also answers over HTTPS, with a certificate from the
+// web server's own authority, which it never installs anywhere itself.
+func caddyfile(data string, port, https int, sites []webSite, php map[string][]string, tools []toolSite) string {
+	addr := func(host string) string {
+		a := hostPort(host, port)
+		if https > 0 {
+			a += ", " + httpsAddr(host, https)
+		}
+		return a
+	}
 	q := func(p string) string { return `"` + filepath.ToSlash(p) + `"` }
 	logTo := fmt.Sprintf("\tlog {\n\t\toutput file %s {\n\t\t\troll_size 10MiB\n\t\t\troll_keep 2\n\t\t}\n\t\tformat json\n\t}\n", q(filepath.Join(data, "access.log")))
 	handle := func(b *strings.Builder, w webSite) {
@@ -157,10 +182,23 @@ func caddyfile(data string, port int, sites []webSite, php map[string][]string) 
 		}
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "# Written by OWN DevKit each time the web server starts.\n{\n\tadmin off\n\tauto_https off\n\tpersist_config off\n\tdefault_bind 127.0.0.1\n\tstorage file_system %s\n}\n\n", q(filepath.Join(data, "storage")))
-	fmt.Fprintf(&b, "%s {\n\troot * %s\n\tfile_server\n}\n", hostPort("localhost", port), q(filepath.Join(data, "index")))
+	tls := "\tauto_https off\n"
+	if https > 0 {
+		tls = "\tauto_https disable_redirects\n\tlocal_certs\n\tskip_install_trust\n"
+	}
+	fmt.Fprintf(&b, "# Written by OWN DevKit each time the web server starts.\n{\n\tadmin off\n%s\tpersist_config off\n\tdefault_bind 127.0.0.1\n\tstorage file_system %s\n}\n\n", tls, q(filepath.Join(data, "storage")))
+	fmt.Fprintf(&b, "%s {\n\troot * %s\n\tfile_server\n}\n", addr("localhost"), q(filepath.Join(data, "index")))
+	for _, w := range tools {
+		fmt.Fprintf(&b, "\n# %s, on this PC only\n%s {\n", w.Name, addr(w.Host))
+		// another site's page can't make it change anything
+		b.WriteString("\t@foreign {\n\t\theader Sec-Fetch-Site cross-site\n\t\tnot method GET HEAD\n\t}\n\trespond @foreign \"Refused: a request from another site.\" 403\n")
+		if len(w.Deny) > 0 {
+			fmt.Fprintf(&b, "\t@deny path %s\n\trespond @deny 404\n", strings.Join(w.Deny, " "))
+		}
+		fmt.Fprintf(&b, "\troot * %s\n\tencode gzip\n\tphp_fastcgi %s\n\tfile_server\n}\n", q(w.Root), strings.Join(php[w.PHP], " "))
+	}
 	for _, w := range sites {
-		fmt.Fprintf(&b, "\n%s {\n%s", hostPort(w.Host, port), logTo)
+		fmt.Fprintf(&b, "\n%s {\n%s", addr(w.Host), logTo)
 		handle(&b, w)
 		b.WriteString("}\n")
 		if w.Share > 0 {
@@ -192,23 +230,31 @@ func siteName(folder string) string {
 	return strings.Trim(string(out), "-")
 }
 
-// SiteURL is where a project is served.
+// SiteURL is where a project is served (over HTTPS when that's on).
 func (s *Stack) SiteURL(project string) string {
-	return hostPort(siteName(project)+".localhost", s.Settings().WebPort)
+	return s.toolURL(siteName(project) + ".localhost")
 }
 
-func indexPage(sites []webSite, port int) string {
+func indexPage(sites []webSite, tools []toolSite, urlOf func(string) string) string {
 	var b strings.Builder
 	b.WriteString(`<!doctype html><meta charset="utf-8"><title>OWN DevKit</title><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>body{font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem;background:#0a0b0d;color:#eceff3}a{color:#ff8a6b}li{margin:.3rem 0}</style>
 <h1>OWN DevKit</h1><p>Your projects:</p><ul>`)
 	for _, w := range sites {
-		u := hostPort(w.Host, port)
+		u := urlOf(w.Host)
 		fmt.Fprintf(&b, `<li><a href="%s">%s</a></li>`, u, u)
 	}
 	if len(sites) == 0 {
 		b.WriteString("<li>None yet: make one in OWN DevKit, or put a folder in the projects folder.</li>")
 	}
 	b.WriteString("</ul>")
+	if len(tools) > 0 {
+		b.WriteString("<p>Your databases:</p><ul>")
+		for _, w := range tools {
+			u := urlOf(w.Host)
+			fmt.Fprintf(&b, `<li><a href="%s">%s</a></li>`, u, u)
+		}
+		b.WriteString("</ul>")
+	}
 	return b.String()
 }

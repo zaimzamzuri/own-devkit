@@ -77,6 +77,11 @@ type Settings struct {
 	// site each project publishes to.
 	Servers []PublishServer        `json:"servers,omitempty"`
 	Publish map[string]PublishLink `json:"publish,omitempty"`
+	// HTTPS: projects also answer at https://NAME.localhost (on HTTPSPort,
+	// 443 when it's 0), with certificates from the web server's own
+	// authority, and their links use it.
+	HTTPS     bool `json:"https,omitempty"`
+	HTTPSPort int  `json:"httpsPort,omitempty"`
 	// NoTray: closing the window quits OWN DevKit. By default it stays in
 	// the tray, so backups keep their schedule.
 	NoTray bool `json:"noTray,omitempty"`
@@ -238,6 +243,27 @@ type Progress func(done, total int64)
 // Install downloads, checks and unpacks a version, then makes it the one in
 // use if the tool had none.
 func (s *Stack) Install(ctx context.Context, t catalog.Tool, b catalog.Build, progress Progress) error {
+	if err := s.installBuild(ctx, t, b, progress); err != nil {
+		return err
+	}
+	// what it runs on: a PHP line phpMyAdmin still supports, then what it
+	// needs if there's none (PHP for Adminer and Composer, .NET for Garnet)
+	if b.PHP != "" {
+		if err := s.ensurePHPUpTo(ctx, b.PHP, progress); err != nil {
+			return fmt.Errorf("%s runs on PHP %s or older, which couldn't be added: %w", t.Title, b.PHP, err)
+		}
+	}
+	for _, n := range t.Needs {
+		if need, err := catalog.Get(n); err == nil && len(s.Installed(n)) == 0 {
+			if _, err := s.ensureTool(ctx, need, "", progress); err != nil {
+				return fmt.Errorf("%s needs %s, which couldn't be added: %w", t.Title, need.Title, err)
+			}
+		}
+	}
+	return nil
+}
+
+func (s *Stack) installBuild(ctx context.Context, t catalog.Tool, b catalog.Build, progress Progress) error {
 	dest := s.ToolDir(t.Name, b.Version)
 	if fileExists(filepath.Join(dest, ".own-build")) {
 		return s.useIfNone(t, b.Version)

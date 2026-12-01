@@ -112,11 +112,20 @@ func TestMailpitInboxFollowsItsPort(t *testing.T) {
 	if got := fill(mp.Service.UI, 1025); got != "http://127.0.0.1:8025" {
 		t.Errorf("ui: %q", got)
 	}
-	if p := ports(mp, 1025); len(p) != 2 || p[1] != 8025 {
+	s, _ := OpenAt(t.TempDir(), true)
+	if p := s.ports(mp, 1025); len(p) != 2 || p[1] != 8025 {
 		t.Errorf("ports: %v", p)
 	}
-	if p := ports(catalog.Tool{Name: "mariadb"}, 3306); len(p) != 1 {
+	if p := s.ports(catalog.Tool{Name: "mariadb"}, 3306); len(p) != 1 {
 		t.Errorf("mariadb ports: %v", p)
+	}
+	caddy := catalog.Tool{Name: "caddy"}
+	if p := s.ports(caddy, 80); len(p) != 1 {
+		t.Errorf("caddy without HTTPS: %v", p)
+	}
+	s.SetHTTPS(true, 8443)
+	if p := s.ports(caddy, 80); len(p) != 2 || p[1] != 8443 {
+		t.Errorf("caddy with HTTPS: %v", p)
 	}
 }
 
