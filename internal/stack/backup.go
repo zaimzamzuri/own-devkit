@@ -231,9 +231,13 @@ type resticSummary struct {
 	ID        string `json:"snapshot_id"`
 }
 
-// backupPaths backs some paths up as one snapshot, tagged.
-func (s *Stack) backupPaths(ctx context.Context, tag string, paths ...string) (resticSummary, error) {
-	args := []string{"backup", "--json", "--skip-if-unchanged", "--tag", "own-devkit", "--tag", tag, "--host", "own-devkit", "--exclude-caches"}
+// backupPaths backs some paths up as one snapshot, tagged. Every snapshot
+// of one backup gets the backup's start time (whole seconds), which is how
+// the window tells backups apart; tags can't carry it, since old
+// snapshots are tidied per tag.
+func (s *Stack) backupPaths(ctx context.Context, at time.Time, tag string, paths ...string) (resticSummary, error) {
+	args := []string{"backup", "--json", "--tag", "own-devkit", "--tag", tag, "--host", "own-devkit", "--exclude-caches",
+		"--time", at.Local().Format("2006-01-02 15:04:05")}
 	for _, x := range backupExcludes {
 		args = append(args, "--exclude", x)
 	}
@@ -261,6 +265,7 @@ func (s *Stack) BackupNow(ctx context.Context, step func(string), progress Progr
 			st.Backup.Last, st.Backup.Error = time.Now().UTC(), ""
 		})
 	}()
+	at := time.Now()
 	step("Getting backups ready")
 	if err := s.readyBackups(ctx, progress); err != nil {
 		return res, err
@@ -277,7 +282,7 @@ func (s *Stack) BackupNow(ctx context.Context, step func(string), progress Progr
 		if f, ok := dumps[in.DBTool+"/"+in.Database]; ok && in.Database != "" {
 			paths = append(paths, f) // its database goes with it
 		}
-		sum, err := s.backupPaths(ctx, "project:"+in.Name, paths...)
+		sum, err := s.backupPaths(ctx, at, "project:"+in.Name, paths...)
 		if err != nil {
 			return res, err
 		}
@@ -291,7 +296,7 @@ func (s *Stack) BackupNow(ctx context.Context, step func(string), progress Progr
 			kit = append(kit, p)
 		}
 	}
-	sum, err := s.backupPaths(ctx, "kit", kit...)
+	sum, err := s.backupPaths(ctx, at, "kit", kit...)
 	if err != nil {
 		return res, err
 	}
@@ -314,6 +319,7 @@ type Snapshot struct {
 	Paths   []string  `json:"paths"`
 	Added   int64     `json:"added"`
 	Files   int       `json:"files"`
+	Changed int       `json:"changed"` // files new or changed since the backup before
 }
 
 // Snapshots lists the backups, newest first.
@@ -331,8 +337,10 @@ func (s *Stack) Snapshots(ctx context.Context) ([]Snapshot, error) {
 		Tags    []string  `json:"tags"`
 		Paths   []string  `json:"paths"`
 		Summary struct {
-			DataAdded int64 `json:"data_added"`
-			Files     int   `json:"total_files_processed"`
+			DataAdded    int64 `json:"data_added"`
+			Files        int   `json:"total_files_processed"`
+			FilesNew     int   `json:"files_new"`
+			FilesChanged int   `json:"files_changed"`
 		} `json:"summary"`
 	}
 	if err := json.Unmarshal(out, &raw); err != nil {
@@ -340,7 +348,8 @@ func (s *Stack) Snapshots(ctx context.Context) ([]Snapshot, error) {
 	}
 	snaps := []Snapshot{}
 	for _, r := range raw {
-		sn := Snapshot{ID: r.ShortID, Time: r.Time, Paths: r.Paths, Added: r.Summary.DataAdded, Files: r.Summary.Files}
+		sn := Snapshot{ID: r.ShortID, Time: r.Time, Paths: r.Paths, Added: r.Summary.DataAdded, Files: r.Summary.Files,
+			Changed: r.Summary.FilesNew + r.Summary.FilesChanged}
 		for _, t := range r.Tags {
 			if p, ok := strings.CutPrefix(t, "project:"); ok {
 				sn.Project = p

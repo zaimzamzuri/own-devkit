@@ -20,7 +20,7 @@
   "description": "A free, portable web development stack for Windows: official builds of PHP, Node.js, Python, Go, Java, MariaDB, PostgreSQL and more, several versions side by side, with portable editors such as VS Code, kept in one folder or on a USB stick.",
   "url": "https://zaimzamzuri.github.io/own-devkit/",
   "downloadUrl": "https://github.com/zaimzamzuri/own-devkit/releases/latest",
-  "softwareVersion": "0.5.0",
+  "softwareVersion": "0.5.1",
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "Windows 10, Windows 11",
   "isAccessibleForFree": true,
@@ -147,8 +147,8 @@ try { var t = localStorage.getItem('devkit-theme'); document.documentElement.set
   --paper: #f2efe7; --paper-2: #e9e5da; --card: #fbfaf6; --ink: #16150f; --ink-2: #3a382f; --muted: #6a665a;
   --rule: #d4cdbd; --rule-2: #c3bba8; --signal: #e2492f; --signal-ink: #b5341c; --signal-soft: #f7dcd3;
   --ok: #2c7a4b; --ok-soft: #d8eadc;
-  --code: #16150f; --code-2: #201f19; --code-ink: #ece8dd; --code-dim: #8d887a; --code-rule: rgba(236,232,221,.09);
-  --c-str: #b9d98c; --c-key: #ffb08f; --c-num: #f0c46c; --c-com: #77736a; --c-ok: #8fd19e;
+  --code: #16150f; --code-2: #201f19; --code-ink: #ece8dd; --code-dim: #9a9588; --code-rule: rgba(236,232,221,.09);
+  --c-str: #b9d98c; --c-key: #ffb08f; --c-num: #f0c46c; --c-com: #9a9588; --c-ok: #8fd19e;
   --shadow: 0 1px 0 rgba(22,21,15,.04), 0 18px 40px -18px rgba(22,21,15,.28);
   --grid: rgba(22,21,15,.055);
   --display: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -159,7 +159,7 @@ try { var t = localStorage.getItem('devkit-theme'); document.documentElement.set
   --paper: #0e0e0b; --paper-2: #13130f; --card: #1b1a15; --ink: #eeeae0; --ink-2: #cfcabd; --muted: #9b968a;
   --rule: #2c2b24; --rule-2: #3b392f; --signal: #ff6a45; --signal-ink: #ff8a6b; --signal-soft: #3a1d14;
   --ok: #63c58a; --ok-soft: #16301f;
-  --code: #070706; --code-2: #121210; --code-ink: #ece8dd; --code-dim: #77736a; --code-rule: rgba(236,232,221,.08);
+  --code: #070706; --code-2: #121210; --code-ink: #ece8dd; --code-dim: #959083; --code-rule: rgba(236,232,221,.08);
   --shadow: 0 1px 0 rgba(0,0,0,.4), 0 22px 44px -20px rgba(0,0,0,.7);
   --grid: rgba(238,234,224,.045);
   color-scheme: dark;
@@ -273,6 +273,8 @@ p { margin: 0 0 12px; }
 .img-light { display: none; } :root[data-theme="light"] .img-light { display: block; } :root[data-theme="light"] .img-dark { display: none; }
 figcaption { font: 500 .74rem var(--mono); color: var(--muted); margin-top: 10px; }
 figcaption b { color: var(--signal-ink); font-weight: 600; margin-right: 6px; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 860px) { .pair { grid-template-columns: minmax(0, 1fr); } }
 .shots { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 28px; align-items: start; }
 @media (max-width: 900px) { .shots { grid-template-columns: minmax(0, 1fr); } }
 .side h3 { margin-top: 4px; }
@@ -406,7 +408,7 @@ footer a { color: var(--ink-2); }
   <div class="wrap">
     <a class="brand" href="./" aria-label="OWN DevKit: home"><img src="devkit-mark.svg" alt=""><b>OWN DevKit</b><span>by Project OWN</span></a>
     <nav aria-label="Sections">
-      <a href="#versions">Versions</a><a href="#tools">Tools</a><a href="#cli">CLI</a><a href="#stacks">Stacks</a><a href="#services">Services</a><a href="#faq">FAQ</a><a href="#releases">Releases</a>
+      <a href="#backups">Backups</a><a href="#versions">Versions</a><a href="#tools">Tools</a><a href="#cli">CLI</a><a href="#stacks">Stacks</a><a href="#services">Services</a><a href="#faq">FAQ</a><a href="#releases">Releases</a>
     </nav>
     <div class="tools">
       <button class="iconbtn" id="theme" type="button" aria-label="Switch between light and dark"><svg class="i moon"><use href="#i-moon"/></svg><svg class="i sun"><use href="#i-sun"/></svg></button>
@@ -419,7 +421,7 @@ footer a { color: var(--ink-2); }
 <section class="hero" id="install">
   <div class="wrap">
     <div>
-      <div class="kicker"><span><span class="dot"></span><b>v0.5.0</b></span><span>Windows 10 · 11</span><span>Free and open source</span></div>
+      <div class="kicker"><span><span class="dot"></span><b>v0.5.1</b></span><span>Windows 10 · 11</span><span>Free and open source</span></div>
       <h1><span class="line">Clone it.</span><span class="line">Run it.</span><span class="line accent">Share it.</span></h1>
       <p class="lead">Paste a Git address or drop a folder in: <strong>OWN DevKit</strong> reads what the project is (Laravel, Next.js, Django, Go, WordPress…), installs the PHP, Node.js, Python or database it needs from their makers' official builds, sets it up and runs it at <code>NAME.localhost</code>. Then share it to your phone with a QR code, or with anyone through a public link. Versions live <strong>side by side</strong>, switched with <code>own use php 8.3</code> or a click. Per-project versions in <code>own.toml</code>. Your editor comes along too (VS Code, VSCodium, Sublime Text, Neovim or a JetBrains IDE) with its extensions and settings, so a kit on a USB stick is the same on every PC. No admin rights, nothing you didn't pick, nothing sent home.</p>
       <div class="cmd">
@@ -489,10 +491,36 @@ footer a { color: var(--ink-2); }
   </div>
 </section>
 
-<section class="s tint" id="versions">
+<section class="s tint" id="backups">
   <div class="wrap">
     <div class="head rv">
-      <div class="label"><b>02</b>Versions</div>
+      <div class="label"><b>02</b>Backups &amp; Publish</div>
+      <div><h2>Backed up every hour. <span class="accent">Published in one click.</span></h2>
+      <p class="intro">Like Time Machine, for your projects: every hour while OWN DevKit is open, each project and its database is saved to another drive, a USB stick or a shared folder. Only what changed is stored, deduplicated and encrypted by restic, so months of history stay small, and each backup says which projects changed. Restore brings a project back beside the one you have, never over it. When it's ready, Publish sends it to its site on your <a href="https://zaimzamzuri.github.io/project-own/">Project OWN (Open Web Node)</a> server.</p></div>
+    </div>
+    <div class="pair">
+      <figure class="shot rv" style="margin:0">
+        <div class="frame"><div class="top"><i></i><i></i><i></i><span>OWN DevKit · Backups</span></div>
+          <img class="img-dark" src="img/app-backups-dark.webp" width="2560" height="1600" loading="lazy" alt="The Backups page: hourly backups to drive H, and four backups minutes apart: no changes, 2 of 5 projects changed (landing and storefront, each with a Restore button), 1 of 5 changed (shop), and the first backup of all five.">
+          <img class="img-light" src="img/app-backups-light.webp" width="2560" height="1600" loading="lazy" alt="The Backups page in light mode.">
+        </div>
+        <figcaption><b>Real</b>The demo kit, edited and backed up four times: each backup a few kilobytes, the first 244 KB.</figcaption>
+      </figure>
+      <figure class="shot rv" style="margin:0">
+        <div class="frame"><div class="top"><i></i><i></i><i></i><span>OWN DevKit · Publish</span></div>
+          <img class="img-dark" src="img/app-publish-dark.webp" width="2560" height="1600" loading="lazy" alt="The hub project's Publish tab: it publishes to hub.example.com on a Project OWN server, deployed from its GitHub repository, branch main, with a Publish button and the site's recent deploys.">
+          <img class="img-light" src="img/app-publish-light.webp" width="2560" height="1600" loading="lazy" alt="The Publish tab in light mode.">
+        </div>
+        <figcaption><b>Real</b>A static site cloned into the kit, published to a Project OWN test server in 6 seconds.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="s" id="versions">
+  <div class="wrap">
+    <div class="head rv">
+      <div class="label"><b>03</b>Versions</div>
       <div><h2>Side by side, <span class="accent">switched in milliseconds.</span></h2>
       <p class="intro">Each version is unpacked into a folder of its own and never touched again. "In use" is a folder link that points at one of them, and that link is what's on PATH. Switching re-points the link: no PATH rewrite, no reinstall, no restart.</p></div>
     </div>
@@ -530,10 +558,10 @@ footer a { color: var(--ink-2); }
   </div>
 </section>
 
-<section class="s" id="tools">
+<section class="s tint" id="tools">
   <div class="wrap">
     <div class="head rv">
-      <div class="label"><b>03</b>Tools</div>
+      <div class="label"><b>04</b>Tools</div>
       <div><h2>Two dozen tools. <span class="accent">Official builds only.</span></h2>
       <p class="intro">Each comes from its makers' own downloads, and is checked against a SHA-256 pinned in the OWN DevKit release before anything is unpacked. A file that doesn't match is deleted, never run. Install one, or all of them; a project installs what it needs by itself.</p></div>
     </div>
@@ -542,10 +570,10 @@ footer a { color: var(--ink-2); }
   </div>
 </section>
 
-<section class="s tint" id="cli">
+<section class="s" id="cli">
   <div class="wrap">
     <div class="head rv">
-      <div class="label"><b>04</b>The command line</div>
+      <div class="label"><b>05</b>The command line</div>
       <div><h2>Everything the window does, <span class="accent">scriptable.</span></h2>
       <p class="intro">The first time OWN DevKit opens (installed, not portable), it puts <code>own</code> on your PATH. Same stack, same state, plain output you can grep.</p></div>
     </div>
@@ -601,10 +629,10 @@ OWN DevKit 0.2.4 · C:\OWNDemo (portable)
   </div>
 </section>
 
-<section class="s" id="stacks">
+<section class="s tint" id="stacks">
   <div class="wrap">
     <div class="head rv">
-      <div class="label"><b>05</b>Stacks</div>
+      <div class="label"><b>06</b>Stacks</div>
       <div><h2>A whole stack in one go, <span class="accent">and the same one for your team.</span></h2>
       <p class="intro">A ready-made stack installs whatever's missing and starts its services. Then <strong>Save my stack</strong> writes <code>own-stack.json</code>: commit it, and a teammate runs <code>own stack load</code> to get the same versions.</p></div>
     </div>
@@ -638,10 +666,10 @@ OWN DevKit 0.2.4 · C:\OWNDemo (portable)
   </div>
 </section>
 
-<section class="s tint" id="services">
+<section class="s" id="services">
   <div class="wrap">
     <div class="head rv">
-      <div class="label"><b>06</b>Services and Pulse</div>
+      <div class="label"><b>07</b>Services and Pulse</div>
       <div><h2>Services in the background. <span class="accent">Pulse in front.</span></h2>
       <p class="intro"><b>Pulse</b> shows what your projects do as it happens: each visit with its status and time, the emails Mailpit caught, PHP warnings with their file and line, and your dev servers' output. Services run in the background with no window, listen only on 127.0.0.1 (so Windows Firewall never asks, and nothing is reachable from the network), and each keeps its own data folder per version line. Already running MySQL, XAMPP or Herd? OWN DevKit sees the port is taken and says so, instead of fighting over it.</p></div>
     </div>
@@ -674,10 +702,10 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
   </div>
 </section>
 
-<section class="s" id="files">
+<section class="s tint" id="files">
   <div class="wrap">
     <div class="head rv">
-      <div class="label"><b>07</b>Under the hood</div>
+      <div class="label"><b>08</b>Under the hood</div>
       <div><h2>One folder. <span class="accent">Nothing hidden.</span></h2>
       <p class="intro">Everything OWN DevKit installs lives in one folder you can look through: your AppData when installed, or the program's own folder when portable. Removing a version deletes its folder; removing OWN DevKit is deleting that folder.</p></div>
     </div>
@@ -700,10 +728,10 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
   </div>
 </section>
 
-<section class="s tint" id="faq">
+<section class="s" id="faq">
   <div class="wrap">
     <div class="head rv">
-      <div class="label"><b>08</b>FAQ</div>
+      <div class="label"><b>09</b>FAQ</div>
       <div><h2>Questions developers ask.</h2></div>
     </div>
     <div class="faq rv">
@@ -721,15 +749,16 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
   </div>
 </section>
 
-<section class="s" id="releases">
+<section class="s tint" id="releases">
   <div class="wrap">
     <div class="head rv">
-      <div class="label"><b>09</b>Releases</div>
+      <div class="label"><b>10</b>Releases</div>
       <div><h2>Shipping in the open.</h2>
       <p class="intro">Every release is built by GitHub Actions on Windows, with a SHA-256 list, and written up in the <a href="https://github.com/zaimzamzuri/own-devkit/blob/main/CHANGELOG.md">changelog</a>.</p></div>
     </div>
     <ol class="river rv" reversed>
-      <li class="latest"><span class="v">v0.5.0</span><span class="d">Dec 1</span><p>Hourly backups of every project and database (incremental, encrypted), restore beside, and one-click Publish to your Project OWN server.</p></li>
+      <li class="latest"><span class="v">v0.5.1</span><span class="d">Dec 1</span><p>Each backup in History says which projects changed; backups are told apart exactly.</p></li>
+      <li><span class="v">v0.5.0</span><span class="d">Dec 1</span><p>Hourly backups of every project and database (incremental, encrypted), restore beside, and one-click Publish to your Project OWN server.</p></li>
       <li><span class="v">v0.4.0</span><span class="d">Dec 1</span><p>Projects first: clone and run, templates, Pulse, sharing with a QR code or a public link, Ctrl+K, and a new window.</p></li>
       <li><span class="v">v0.3.0</span><span class="d">Dec 1</span><p>Portable editors (VS Code, JetBrains IDEs and more), Git, exFAT USB sticks, and updates by itself.</p></li>
       <li><span class="v">v0.2.4</span><span class="d">Dec 1</span><p>A redesigned window: a sidebar, one quiet row per tool, details on demand. Mailpit's inbox moves with its port.</p></li>

@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.5.1 (2026-12-01)
+
+- **Each backup says what changed.** Backups works like Time Machine for your projects: every backup is every project as it was at that moment, and History now says, for each one, which projects had changed since the one before ("2 of 5 projects changed: landing, storefront", or "No changes"). Open one for the projects that changed, each with Restore; a project's own History tab shows how many of its files were new or changed each time.
+- Backups are told apart exactly: every snapshot of one backup carries the backup's start time, so two backups minutes apart no longer show as one.
+- Screenshots of Backups and Publish on the website and in the README.
+
 ## v0.5.0 (2026-12-01)
 
 **Backups, and Publish to your server.**

@@ -189,6 +189,7 @@ html.mica .log { background: rgba(0, 0, 0, .3); }
 .run > summary:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
 .run > summary .nm b { display: block; font-size: 14px; font-weight: 600; } .run > summary .nm span { font-size: 12px; color: var(--muted); }
 .run .chev { color: var(--dim); font-size: 18px; line-height: 1; transition: transform .15s; } .run[open] .chev { transform: rotate(90deg); }
+.run .same b { color: var(--ink-2); font-weight: 500; } .trow.same .nm b { color: var(--ink-2); font-weight: 500; }
 .run > .trow { border-top: 1px dashed var(--line); padding-left: 30px; background: color-mix(in srgb, var(--ink) 2%, transparent); }
 .trow .nm b { display: block; font-size: 14px; font-weight: 600; } .trow .nm span { font-size: 12px; color: var(--muted); }
 .trow .ctl { display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }

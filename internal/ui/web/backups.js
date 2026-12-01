@@ -69,33 +69,51 @@ function backupsPage() {
 }
 
 // runs groups the snapshots (newest first) into the backups that made
-// them: one backup is a few minutes of snapshots, a project each.
+// them. A backup gives all its snapshots its start time, in whole seconds;
+// those from before that (with fractions of a second) go by closeness.
 function runs(snaps) {
   const out = [];
   for (const s of snaps) {
-    const t = new Date(s.time).getTime(), last = out[out.length - 1];
-    if (last && last.t - t < 10 * 60 * 1000) { last.items.push(s); last.t = t; } else out.push({ t, key: s.time, time: s.time, items: [s] });
+    const t = new Date(s.time).getTime(), loose = t % 1000 !== 0, last = out[out.length - 1];
+    if (last && (t === last.t || (loose && last.loose && last.t - t < 3 * 60 * 1000))) { last.items.push(s); last.t = t; }
+    else out.push({ t, loose, key: s.time, time: s.time, items: [s] });
   }
   return out;
 }
 
 B.open = new Set();
+// A backup is every project as it was at that moment, like a Time Machine
+// backup; what it says first is which projects had changed since the one
+// before.
 function runRow(r) {
-  const named = r.items.filter((s) => s.project).map((s) => s.project);
-  const names = named.length > 3 ? `${named.slice(0, 3).join(', ')} and ${named.length - 3} more` : named.join(', ') || 'The kit';
+  const projects = r.items.filter((s) => s.project);
+  const changed = projects.filter((s) => s.changed > 0).map((s) => s.project);
+  const list = (a) => a.length > 3 ? `${a.slice(0, 3).join(', ')} and ${a.length - 3} more` : a.join(', ');
+  const title = !projects.length ? 'The kit' : changed.length ? `${changed.length} of ${projects.length} project${projects.length > 1 ? 's' : ''} changed` : 'No changes';
+  const sub = !projects.length ? 'databases and settings' : changed.length ? list(changed) : `${projects.length} project${projects.length > 1 ? 's' : ''}, as they were`;
   const d = h('details', { class: 'run', open: B.open.has(r.key) },
     h('summary', {}, h('div', { class: 'nm' }, h('b', {}, when(r.time)), h('span', {}, ago(r.time))),
-      h('div', { class: 'nm' }, h('b', {}, named.length ? `${named.length} project${named.length > 1 ? 's' : ''}` : 'The kit'), h('span', {}, names)),
+      h('div', { class: changed.length ? 'nm' : 'nm same' }, h('b', {}, title), h('span', {}, sub)),
       h('span', { class: 'chip' }, `+${size(r.items.reduce((a, s) => a + s.added, 0))}`), h('span', { class: 'chev', 'aria-hidden': 'true' }, '›')),
-    r.items.map((s) => snapRow(s, false)));
+    projects.filter((s) => s.changed > 0).sort((a, b) => a.project.localeCompare(b.project)).map((s) => snapRow(s, false)),
+    sameRow(projects.filter((s) => !s.changed).map((s) => s.project).sort(), changed.length > 0),
+    !projects.length ? r.items.map((s) => snapRow(s, false)) : null);
   d.addEventListener('toggle', () => { if (d.open) B.open.add(r.key); else B.open.delete(r.key); });
   return d;
 }
 
+// sameRow is one line for the projects a backup found unchanged.
+function sameRow(names, others) {
+  if (!names.length) return null;
+  return h('div', { class: 'trow same', style: { gridTemplateColumns: 'minmax(0,1fr)' } },
+    h('div', { class: 'nm' }, h('b', {}, `${others ? 'The others' : 'Every project'}, as they were`), h('span', {}, `${names.join(', ')}: each one's History tab restores it`)));
+}
+
 function snapRow(sn, withTime = true) {
-  return h('div', { class: 'trow', style: { gridTemplateColumns: 'minmax(0,1fr) auto auto' } },
-    withTime ? h('div', { class: 'nm' }, h('b', {}, when(sn.time)), h('span', {}, `${ago(sn.time)} · ${sn.files} files`))
-      : h('div', { class: 'nm' }, h('b', {}, sn.project || 'The kit'), h('span', {}, sn.project ? `${sn.files} files` : 'databases and settings: in the backups\' folder, for restic')),
+  const what = `${sn.files} file${sn.files === 1 ? '' : 's'} · ${sn.changed ? `${sn.changed} new or changed` : 'no changes'}`;
+  return h('div', { class: sn.changed ? 'trow' : 'trow same', style: { gridTemplateColumns: 'minmax(0,1fr) auto auto' } },
+    withTime ? h('div', { class: 'nm' }, h('b', {}, when(sn.time)), h('span', {}, `${ago(sn.time)} · ${what}`))
+      : h('div', { class: 'nm' }, h('b', {}, sn.project || 'The kit'), h('span', {}, sn.project ? what : 'databases and settings, to set up a kit again')),
     h('span', { class: 'chip' }, `+${size(sn.added)}`),
     sn.project ? h('button', { class: 'btn sm', onclick: () => restore(sn.id, sn.project) }, 'Restore') : h('span'));
 }

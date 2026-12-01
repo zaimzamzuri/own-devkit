@@ -31,6 +31,10 @@ or database it needs from official builds, and runs it at `NAME.localhost`. Port
 |---|---|---|
 | <img src="docs/img/app-run-dark.webp" alt="The storefront project's sheet: npm run dev running on port 3100 behind storefront.localhost, its setup log and its output."> | <img src="docs/img/app-pulse-dark.webp" alt="Pulse: visits per minute, the slowest page, emails caught, warnings, and a live feed."> | <img src="docs/img/app-palette-dark.webp" alt="Ctrl+K with 'store' typed: stop storefront, open it in the browser or VS Code, a terminal in it, share it to a phone or with a public link."> |
 
+| Backups, every hour | Publish to your server |
+|---|---|
+| <img src="docs/img/app-backups-dark.webp" alt="The Backups page: hourly backups to drive H, and four backups minutes apart: no changes, 2 of 5 projects changed (landing and storefront, each with a Restore button), 1 of 5 changed (shop), and the first backup of all five."> | <img src="docs/img/app-publish-dark.webp" alt="The hub project's Publish tab: it publishes to hub.example.com on a Project OWN server, deployed from its GitHub repository, with a Publish button and the site's recent deploys."> |
+
 ## Install
 
 In PowerShell:
