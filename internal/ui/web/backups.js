@@ -2,7 +2,7 @@
 // Backups and Publish, for OWN DevKit's window (app.js holds the rest:
 // h, api, act, task, follow, toggle, modal, toast, S).
 
-const B = { state: null, servers: null, pub: {} };
+const B = { state: null, servers: null, pub: {}, keep: null };
 
 function ago(iso) {
   if (!iso) return 'never';
@@ -13,7 +13,19 @@ function ago(iso) {
   return new Date(iso).toLocaleDateString();
 }
 const when = (iso) => new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
-const size = (b) => b >= 1 << 30 ? `${(b / (1 << 30)).toFixed(1)} GB` : b >= 1 << 20 ? `${(b / (1 << 20)).toFixed(1)} MB` : `${Math.max(0, Math.round(b / 1024))} KB`;
+const size = (b) => b >= 1 << 30 ? `${(b / (1 << 30)).toFixed(1)} GB` : b >= 1 << 20 ? `${(b / (1 << 20)).toFixed(1)} MB` : b >= 1024 ? `${Math.round(b / 1024)} KB` : `${Math.max(0, b)} bytes`;
+const plural = (n, one, many) => `${n} ${n === 1 ? one : (many || one + 's')}`;
+const everyText = (m) => m === 1440 ? 'once a day' : m === 60 ? 'every hour' : m < 60 ? `every ${m} minutes` : `every ${m / 60} hours`;
+function keepText(k) {
+  if (k.all) return 'every backup, forever';
+  const parts = [];
+  if (k.hours) parts.push(`every backup for ${plural(k.hours, 'hour')}`);
+  if (k.days) parts.push(`one a day for ${plural(k.days, 'day')}`);
+  if (k.weeks) parts.push(`one a week for ${plural(k.weeks, 'week')}`);
+  if (k.months) parts.push(`one a month for ${plural(k.months, 'month')}`);
+  if (k.years) parts.push(`one a year for ${plural(k.years, 'year')}`);
+  return parts.join(', ');
+}
 
 async function loadBackups() {
   if (B.loading) return;
@@ -27,45 +39,79 @@ function backupNow() {
   task(api('POST', '/api/backup/run', {}), 'Backing up', 'Backed up').then(loadBackups);
 }
 
-function restore(id, project) {
-  if (!confirm(`Restore ${project} as it was then? It comes back beside the one you have now, never over it.`)) return;
-  follow(api('POST', '/api/backup/restore', { id }), `Restoring ${project}`)
-    .then((j) => { const r = j.result || {}; toast(`Restored as ${r.name}${r.note ? '. ' + r.note : ''}`); refresh(); loadBackups(); })
-    .catch((e) => toast(e.message));
-}
-
 function showPassword() {
   api('GET', '/api/backup/password').then((r) => {
     modal([h('h3', {}, 'The backups\' password'),
-      h('p', { class: 'small muted' }, 'Everything in the backups is encrypted with it. OWN DevKit keeps it in the kit; write it down somewhere else too, because if the kit is lost, only this password opens the backups.'),
+      h('p', { class: 'small muted' }, 'Everything in the backups, databases too, is encrypted with it. OWN DevKit keeps it in the kit; write it down somewhere else too, because if the kit is lost, only this password opens the backups.'),
       h('p', { class: 'mono', style: { fontSize: '20px', letterSpacing: '.04em', userSelect: 'all', margin: '14px 0' } }, r.password),
       h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: () => navigator.clipboard.writeText(r.password).then(() => toast('Copied')) }, 'Copy'))]);
   }).catch((e) => toast(e.message));
 }
 
+function setPassword(on) {
+  const msg = on
+    ? 'Give the backups a password? Everything in them, the ones made already too, gets locked with it, and only it opens them. OWN DevKit keeps it and shows it to you, to write down.'
+    : 'Take the password off? Then anyone who has the backups\' drive can open them, with OWN DevKit or restic, and there\'s no password to lose. The backups made already stay, and open without one from now on.';
+  if (!confirm(msg)) { render(); return; }
+  task(api('POST', '/api/backup/password', { on }), on ? 'Giving the backups a password' : 'Taking the password off', on ? 'The backups have a password' : 'The backups have no password')
+    .then(() => { loadBackups(); if (on) showPassword(); });
+}
+
 function backupsPage() {
   const st = B.state;
   if (!st) { loadBackups(); return [h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Backups'))), h('p', { class: 'muted' }, 'Loading…')]; }
-  const dest = h('input', { type: 'text', value: st.dest || '', placeholder: 'D:\\Backups   E:\\   \\\\nas\\backups', 'aria-label': 'Where backups go', style: { flex: '1', minWidth: '240px' } });
   const snaps = st.snapshots || [];
   const head = h('div', { class: 'page-head' },
-    h('div', {}, h('h1', {}, 'Backups'), h('p', {}, 'Every project and database, every hour you work. Only what changed is stored, encrypted, so months of history stay small.')),
-    h('div', { class: 'row' }, st.dest ? [h('button', { class: 'btn icon', title: 'Their folder', 'aria-label': 'Show their folder', onclick: () => act(api('POST', '/api/open', { what: 'backups' })) }, ico('folder', 15)),
-      h('button', { class: 'btn', onclick: showPassword }, 'The password')] : null,
+    h('div', {}, h('h1', {}, 'Backups'), h('p', {}, `Every project and its database, ${st.auto ? everyText(st.every) + ' while OWN DevKit is open' : 'when you press Back up now'}. Each backup is complete, yet a file that didn't change is never stored again, so months of history stay small.`)),
+    h('div', { class: 'row' }, st.dest ? h('button', { class: 'btn icon', title: 'Their folder', 'aria-label': 'Show their folder', onclick: () => act(api('POST', '/api/open', { what: 'backups' })) }, ico('folder', 15)) : null,
       h('button', { class: 'btn primary', disabled: !st.dest || st.busy, onclick: backupNow }, st.busy ? 'Backing up…' : 'Back up now')));
-  const settings = h('section', { class: 'panel' },
+
+  const dest = h('input', { type: 'text', value: st.dest || '', placeholder: 'D:\\Backups   E:\\   \\\\nas\\backups', 'aria-label': 'Where backups go', style: { flex: '1', minWidth: '240px' } });
+  const where = h('section', { class: 'panel' },
     h('h2', {}, 'Where they go'),
     h('p', { class: 'small muted' }, 'Another drive, a USB stick or a shared folder: somewhere that survives this one. They\'re kept in a folder called OWN DevKit backups there.'),
-    h('div', { class: 'row', style: { marginBottom: '12px' } }, dest, h('button', { class: 'btn', onclick: () => act(api('POST', '/api/backup/settings', { dest: dest.value }), 'Saved').then(loadBackups) }, 'Save')),
-    h('div', { class: 'row' }, toggle(!!st.auto, 'Every hour while OWN DevKit is open', (on) => act(api('POST', '/api/backup/settings', { auto: on }), on ? 'Backing up every hour' : 'Hourly backups are off').then(loadBackups)),
-      h('span', { class: 'small muted' }, `Last backup: ${ago(st.last)}`)),
+    h('div', { class: 'row' }, dest, h('button', { class: 'btn', onclick: () => act(api('POST', '/api/backup/settings', { dest: dest.value }), 'Saved').then(loadBackups) }, 'Save')),
     st.error ? h('div', { class: 'notice bad', style: { marginTop: '12px' } }, st.error) : null,
     st.listError && st.dest ? h('div', { class: 'notice soft', style: { marginTop: '12px' } }, `Couldn't read the backups: ${st.listError}`) : null,
-    !st.ready ? h('p', { class: 'small dim' }, 'The first backup gets restic, the open-source backup program that does the work (a 13 MB download from its makers, checked against its SHA-256).') : null,
-    h('p', { class: 'small dim', style: { marginBottom: 0 } }, 'Left out, because a project gets them back by itself: node_modules, vendor, .venv and build caches. Kept for each project: hourly for a day, daily for two weeks, weekly for two months, monthly for a year.'));
-  const list = snaps.length ? h('div', { class: 'list' }, runs(snaps).slice(0, 60).map(runRow))
+    !st.ready ? h('p', { class: 'small dim', style: { marginBottom: 0 } }, 'The first backup gets restic, the open-source backup program that does the work (a 13 MB download from its makers, checked against its SHA-256).') : null);
+
+  // how often, and how long: the keep fields are a draft until Save
+  const k = B.keep || st.keep;
+  const every = h('select', { 'aria-label': 'How often' }, (st.intervals || [60]).map((m) => h('option', { value: m, selected: m === st.every }, everyText(m))));
+  every.addEventListener('change', () => act(api('POST', '/api/backup/settings', { every: +every.value }), `Backing up ${everyText(+every.value)}`).then(loadBackups));
+  const save = h('button', { class: 'btn', disabled: !B.keep, onclick: () => act(api('POST', '/api/backup/settings', { keep: B.keep }), 'Saved: the next backup thins out the old ones by it').then(() => { B.keep = null; loadBackups(); }) }, 'Save');
+  const num = (key, label, unit, max) => {
+    const inp = h('input', { type: 'number', min: 0, max, value: k[key] || 0, disabled: k.all, 'aria-label': `${label}, for how many ${unit}` });
+    inp.addEventListener('input', () => { B.keep = { ...k, ...(B.keep || {}), [key]: Math.max(0, Math.min(max, parseInt(inp.value || '0', 10) || 0)) }; save.disabled = false; });
+    return h('div', { class: 'keepf' }, h('label', {}, label), h('div', { class: 'unit' }, inp, h('span', { class: 'small muted' }, unit)));
+  };
+  const schedule = h('section', { class: 'panel' },
+    h('h2', {}, 'How often, and for how long'),
+    h('div', { class: 'row' }, toggle(!!st.auto, 'Back up automatically', (on) => act(api('POST', '/api/backup/settings', { auto: on }), on ? `Backing up ${everyText(st.every)}` : 'Automatic backups are off').then(loadBackups)),
+      every, h('span', { class: 'small muted' }, 'while OWN DevKit is open'), h('span', { class: 'small muted', style: { marginLeft: 'auto' } }, `Last backup: ${ago(st.last)}`)),
+    h('h3', { class: 'sub' }, 'Keep'),
+    h('div', { class: 'keep' }, num('hours', 'Every backup', 'hours', 8784), num('days', 'One a day', 'days', 3660), num('weeks', 'One a week', 'weeks', 520), num('months', 'One a month', 'months', 1200), num('years', 'One a year', 'years', 100)),
+    h('div', { class: 'row' }, toggle(!!k.all, 'Keep every backup, forever', (on) => { B.keep = { ...k, all: on }; render(); }),
+      h('span', { style: { marginLeft: 'auto' } }), B.keep || !k.all && JSON.stringify(k) !== JSON.stringify(st.defaultKeep) ? h('button', { class: 'link', onclick: () => { B.keep = { ...st.defaultKeep }; render(); } }, 'Back to the usual') : null, save),
+    h('p', { class: 'small dim', style: { marginBottom: 0 } }, 'Older backups are thinned out once a day, after a backup; what\'s kept counts back from each project\'s newest backup. Left out of every backup, because a project gets them back by itself: node_modules, vendor, .venv and build caches.'));
+
+  const lock = h('section', { class: 'panel' },
+    h('h2', {}, 'Password'),
+    h('div', { class: 'row' }, toggle(!st.noPassword, 'Lock the backups with a password', setPassword),
+      !st.noPassword && st.dest ? h('button', { class: 'btn sm', style: { marginLeft: 'auto' }, onclick: showPassword }, 'Show the password') : null),
+    h('p', { class: 'small muted', style: { marginBottom: 0 } }, st.noPassword
+      ? 'Off: anyone who has the backups\' drive can open them, with OWN DevKit or restic, and there\'s no password to lose. They\'re still kept in restic\'s own format (that\'s how a file that didn\'t change is stored only once), so open them from here.'
+      : 'On: everything in the backups, databases too, is encrypted, and only the password opens it. OWN DevKit keeps it in the kit; write it down somewhere else too, because if the kit is lost, only the password opens the backups.'));
+
+  const all = runs(snaps);
+  const full = snaps.reduce((a, s) => a + (s.bytes || 0), 0);
+  const usage = st.usage && snaps.length ? h('p', { class: 'small muted', style: { margin: '-4px 0 12px' } },
+    full > st.usage * 1.2
+      ? `${all.length === 1 ? '1 backup takes' : all.length + ' backups take'} ${size(st.usage)} on the drive. As separate full copies they'd take ${size(full)}: a file that didn't change is stored once, however many backups have it.`
+      : `${all.length === 1 ? '1 backup takes' : all.length + ' backups take'} ${size(st.usage)} on the drive. A file that didn't change is stored once, however many backups have it.`) : null;
+  const list = snaps.length ? h('div', { class: 'list' }, all.slice(0, 60).map(runRow))
     : h('div', { class: 'notice soft' }, st.dest ? 'No backups yet: Back up now makes the first one.' : 'Pick where backups go, then Back up now.');
-  return [head, settings, h('h2', { class: 'sec' }, 'History'), list];
+  return [head, where, schedule, lock, h('h2', { class: 'sec' }, 'History'), usage, list];
 }
 
 // runs groups the snapshots (newest first) into the backups that made
@@ -87,35 +133,135 @@ B.open = new Set();
 // before.
 function runRow(r) {
   const projects = r.items.filter((s) => s.project);
+  const before = projects.length > 0 && r.items.every((s) => s.before);
   const changed = projects.filter((s) => s.changed > 0).map((s) => s.project);
   const list = (a) => a.length > 3 ? `${a.slice(0, 3).join(', ')} and ${a.length - 3} more` : a.join(', ');
-  const title = !projects.length ? 'The kit' : changed.length ? `${changed.length} of ${projects.length} project${projects.length > 1 ? 's' : ''} changed` : 'No changes';
-  const sub = !projects.length ? 'databases and settings' : changed.length ? list(changed) : `${projects.length} project${projects.length > 1 ? 's' : ''}, as they were`;
+  const title = before ? 'Before putting files back' : !projects.length ? 'The kit' : changed.length ? `${changed.length} of ${plural(projects.length, 'project')} changed` : 'No changes';
+  const sub = before ? `${list(projects.map((s) => s.project))}, as it was just before` : !projects.length ? 'databases and settings' : changed.length ? list(changed) : `${plural(projects.length, 'project')}, as they were`;
+  const added = r.items.reduce((a, s) => a + s.added, 0);
   const d = h('details', { class: 'run', open: B.open.has(r.key) },
     h('summary', {}, h('div', { class: 'nm' }, h('b', {}, when(r.time)), h('span', {}, ago(r.time))),
-      h('div', { class: changed.length ? 'nm' : 'nm same' }, h('b', {}, title), h('span', {}, sub)),
-      h('span', { class: 'chip' }, `+${size(r.items.reduce((a, s) => a + s.added, 0))}`), h('span', { class: 'chev', 'aria-hidden': 'true' }, '›')),
-    projects.filter((s) => s.changed > 0).sort((a, b) => a.project.localeCompare(b.project)).map((s) => snapRow(s, false)),
-    sameRow(projects.filter((s) => !s.changed).map((s) => s.project).sort(), changed.length > 0),
+      h('div', { class: changed.length || before ? 'nm' : 'nm same' }, h('b', {}, title), h('span', {}, sub)),
+      h('span', { class: 'chip', title: 'What this backup added to the drive: only what changed since the one before' }, `+${size(added)} stored`), h('span', { class: 'chev', 'aria-hidden': 'true' }, '›')),
+    before ? projects.map((s) => snapRow(s, false)) : [
+      projects.filter((s) => s.changed > 0).sort((a, b) => a.project.localeCompare(b.project)).map((s) => snapRow(s, false)),
+      sameRow(projects.filter((s) => !s.changed), changed.length > 0)],
     !projects.length ? r.items.map((s) => snapRow(s, false)) : null);
   d.addEventListener('toggle', () => { if (d.open) B.open.add(r.key); else B.open.delete(r.key); });
   return d;
 }
 
-// sameRow is one line for the projects a backup found unchanged.
-function sameRow(names, others) {
-  if (!names.length) return null;
-  return h('div', { class: 'trow same', style: { gridTemplateColumns: 'minmax(0,1fr)' } },
-    h('div', { class: 'nm' }, h('b', {}, `${others ? 'The others' : 'Every project'}, as they were`), h('span', {}, `${names.join(', ')}: each one's History tab restores it`)));
+// sameRow is one line for the projects a backup found unchanged, each
+// still openable: unchanged, it's every bit as complete.
+function sameRow(snaps, others) {
+  if (!snaps.length) return null;
+  const names = snaps.map((s) => s.project).sort();
+  return h('div', { class: 'trow same', style: { gridTemplateColumns: 'minmax(0,1fr) auto' } },
+    h('div', { class: 'nm' }, h('b', {}, `${others ? 'The others' : 'Every project'}, as they were`), h('span', {}, `${names.join(', ')}: complete in this backup too, at no extra space`)),
+    snaps.length === 1 ? h('button', { class: 'btn sm', onclick: () => restoreWindow(snaps[0]) }, 'Restore')
+      : h('select', { class: 'sm', 'aria-label': 'Restore one of them', onchange: (e) => { const s = snaps.find((x) => x.id === e.target.value); e.target.value = ''; if (s) restoreWindow(s); } },
+        h('option', { value: '' }, 'Restore…'), snaps.slice().sort((a, b) => a.project.localeCompare(b.project)).map((s) => h('option', { value: s.id }, s.project))));
 }
 
 function snapRow(sn, withTime = true) {
-  const what = `${sn.files} file${sn.files === 1 ? '' : 's'} · ${sn.changed ? `${sn.changed} new or changed` : 'no changes'}`;
-  return h('div', { class: sn.changed ? 'trow' : 'trow same', style: { gridTemplateColumns: 'minmax(0,1fr) auto auto' } },
+  const what = `${plural(sn.files, 'file')} · ${sn.changed ? `${sn.changed} new or changed` : 'no changes'}${sn.before ? ' · kept before putting files back' : ''}`;
+  return h('div', { class: sn.changed || sn.before ? 'trow' : 'trow same', style: { gridTemplateColumns: 'minmax(0,1fr) auto auto' } },
     withTime ? h('div', { class: 'nm' }, h('b', {}, when(sn.time)), h('span', {}, `${ago(sn.time)} · ${what}`))
       : h('div', { class: 'nm' }, h('b', {}, sn.project || 'The kit'), h('span', {}, sn.project ? what : 'databases and settings, to set up a kit again')),
-    h('span', { class: 'chip' }, `+${size(sn.added)}`),
-    sn.project ? h('button', { class: 'btn sm', onclick: () => restore(sn.id, sn.project) }, 'Restore') : h('span'));
+    h('span', { class: 'chip', title: 'What this backup added to the drive' }, `+${size(sn.added)}`),
+    sn.project ? h('button', { class: 'btn sm', onclick: () => restoreWindow(sn) }, 'Restore') : h('span'));
+}
+
+// ---- the restore window
+
+const CHANGE = { '+': ['new', 'add'], M: ['changed', 'mod'], '-': ['gone', 'del'] };
+
+// restoreWindow opens one project's backup: folder by folder, or as what
+// changed in it. Pick files and folders (or nothing, for all of it) and
+// bring them back into a new folder, or put them back where they were.
+function restoreWindow(sn) {
+  const R = { view: 'files', path: '', files: {}, changes: null, first: false, sel: new Map(), err: '' };
+  const tabs = h('div', { class: 'seg', role: 'tablist' });
+  const crumbs = h('div', { class: 'crumbs' });
+  const listBox = h('div', { class: 'rw-list' });
+  const foot = h('div', { class: 'rw-foot' });
+  const close = modal([
+    h('h3', {}, `${sn.project}, as it was on ${when(sn.time)}`),
+    h('p', { class: 'small muted', style: { margin: '0 0 12px' } }, 'Pick the files and folders to bring back, or nothing for the whole project. Nothing changes until you press a button below.'),
+    h('div', { class: 'rw-bar' }, tabs, crumbs), listBox, foot], 'wide');
+
+  const holder = (p) => { for (const k of R.sel.keys()) if (p === k || p.startsWith(k + '/')) return k; return null; };
+  const pick = (f, on) => {
+    if (on) { for (const k of [...R.sel.keys()]) if (k.startsWith(f.path + '/')) R.sel.delete(k); R.sel.set(f.path, f); } else R.sel.delete(f.path);
+    draw();
+  };
+  const load = async () => {
+    R.err = '';
+    draw();
+    try {
+      if (R.view === 'files' && !R.files[R.path]) R.files[R.path] = (await api('GET', `/api/backup/files?id=${encodeURIComponent(sn.id)}&path=${encodeURIComponent(R.path)}`)).files;
+      if (R.view === 'changes' && !R.changes) { const r = await api('GET', `/api/backup/changes?id=${encodeURIComponent(sn.id)}`); R.changes = r.changes; R.first = r.first; }
+    } catch (e) { R.err = e.message; }
+    draw();
+  };
+  const open = (p) => { R.path = p; load(); };
+  const row = (f, label) => {
+    const held = holder(f.path), gone = f.change === '-';
+    const box = h('input', { type: 'checkbox', checked: !!held && !gone, disabled: gone || (held && held !== f.path), 'aria-label': `Pick ${label}` });
+    box.addEventListener('change', () => pick(f, box.checked));
+    const icon = ico(f.db ? 'db' : f.dir ? 'folder' : 'file', 15);
+    const name = f.dir && R.view === 'files' ? h('button', { class: 'fname', onclick: () => open((R.path ? R.path + '/' : '') + f.name) }, icon, label)
+      : h('span', { class: 'fname' }, icon, label);
+    const c = CHANGE[f.change];
+    const note = f.db ? 'the database: comes back as a .sql file, to import' : gone ? 'gone in this backup: it\'s in the backup before this one' : '';
+    return h('div', { class: gone ? 'frow gone' : 'frow' }, box,
+      h('div', { class: 'nm' }, h('div', { class: 'row', style: { gap: '8px', flexWrap: 'nowrap' } }, name, c ? h('span', { class: `badge ${c[1]}` }, c[0]) : null), note ? h('span', {}, note) : null),
+      h('span', { class: 'small muted num' }, f.dir || f.change ? '' : size(f.size)),
+      h('span', { class: 'small dim when' }, f.mtime && !f.mtime.startsWith('0001') ? when(f.mtime) : ''));
+  };
+  const draw = () => {
+    tabs.replaceChildren(...[['files', 'Files'], ['changes', 'What changed']].map(([key, label]) =>
+      h('button', { class: R.view === key ? 'on' : null, role: 'tab', 'aria-selected': String(R.view === key), onclick: () => { R.view = key; load(); } }, label)));
+    const parts = R.path ? R.path.split('/') : [];
+    crumbs.replaceChildren(...(R.view !== 'files' ? [] : [sn.project, ...parts].flatMap((p, i, a) => i === a.length - 1 ? [h('b', {}, p)]
+      : [h('button', { onclick: () => open(parts.slice(0, i).join('/')) }, p), h('span', { 'aria-hidden': 'true' }, '/')])));
+    let body;
+    if (R.err) body = h('div', { class: 'notice bad', style: { margin: '10px' } }, R.err);
+    else if (R.view === 'files') {
+      const files = R.files[R.path];
+      body = !files ? h('p', { class: 'muted small pad' }, 'Reading the backup…') : !files.length ? h('p', { class: 'muted small pad' }, 'This folder is empty.')
+        : files.map((f) => row(f, f.db ? f.name : f.name));
+    } else {
+      const ch = R.changes;
+      body = !ch ? h('p', { class: 'muted small pad' }, 'Comparing it with the backup before…')
+        : R.first ? h('p', { class: 'muted small pad' }, `The first backup of ${sn.project}: everything in it was new. Open Files to pick from it.`)
+          : !ch.length ? h('p', { class: 'muted small pad' }, `Nothing in ${sn.project} changed since the backup before this one, so this backup stored next to nothing: it's still complete, so Files has everything.`)
+            : [h('p', { class: 'muted small pad', style: { borderBottom: '1px solid var(--line)' } }, `${[[ch.filter((f) => !f.dir).length, 'file'], [ch.filter((f) => f.dir).length, 'folder']].filter(([n]) => n).map(([n, w]) => plural(n, w)).join(' and ')} new, changed or gone since the backup before: the only ones this backup had to store. `,
+              ch.some((f) => f.change !== '-') ? h('button', { class: 'link', onclick: () => { for (const f of ch) if (f.change !== '-' && !holder(f.path)) R.sel.set(f.path, f); draw(); } }, 'Pick all of them') : null), ch.map((f) => row(f, f.name))];
+    }
+    listBox.replaceChildren(...[body].flat(Infinity).filter(Boolean));
+    const n = R.sel.size, db = [...R.sel.values()].some((f) => f.db);
+    foot.replaceChildren(...[
+      h('span', { class: 'small muted' }, n ? `${n} picked` : 'Nothing picked: the whole project'),
+      n ? h('button', { class: 'link', onclick: () => { R.sel.clear(); draw(); } }, 'Clear') : null,
+      h('span', { class: 'grow' }),
+      h('button', { class: 'btn', onclick: () => close() }, 'Cancel'),
+      h('button', { class: 'btn', disabled: !n, title: n ? null : 'Pick what to put back first', onclick: () => go(true, db) }, n ? `Put back ${n}` : 'Put back'),
+      h('button', { class: 'btn primary', onclick: () => go(false, db) }, n ? `Restore ${n} to a new folder` : 'Restore all to a new folder')].filter(Boolean));
+  };
+  const go = (inPlace, db) => {
+    const n = R.sel.size, paths = [...R.sel.keys()];
+    if (inPlace && !confirm(`Put ${n === 1 ? 'it' : 'these ' + n} back into ${sn.project}, as on ${when(sn.time)}? What's there now is replaced, but ${sn.project} is backed up first, so it stays in History too. Files made since then stay.${db ? ' The database comes back as a .sql file to import; it isn\'t loaded for you.' : ''}`)) return;
+    close();
+    follow(api('POST', '/api/backup/restore', { id: sn.id, paths, inPlace }), inPlace ? `Putting files back into ${sn.project}` : `Restoring ${sn.project}`)
+      .then((j) => {
+        const r = j.result || {};
+        toast(inPlace ? `Put back into ${sn.project}${r.note ? '. ' + r.note : ''}` : `${n ? 'Restored into' : 'Restored as'} ${r.name}${r.note ? '. ' + r.note : ''}`);
+        refresh(); loadBackups();
+      })
+      .catch((e) => toast(e.message));
+  };
+  load();
 }
 
 // ---- the project sheet's History and Publish tabs
@@ -123,7 +269,7 @@ function snapRow(sn, withTime = true) {
 function historyTab(p) {
   if (!B.state) { loadBackups(); return [h('p', { class: 'muted small' }, 'Loading…')]; }
   const snaps = (B.state.snapshots || []).filter((s) => s.project === p.name);
-  return [h('p', { class: 'small muted', style: { margin: 0 } }, B.state.dest ? 'This project\'s files, and its database when it has one, as backed up. Restore brings a moment back beside the project, never over it.' : 'Backups aren\'t set up yet.'),
+  return [h('p', { class: 'small muted', style: { margin: 0 } }, B.state.dest ? 'Every backup has all of this project, its database too when it has one, even when nothing changed. Restore opens one: bring back the whole project or just some files and folders, into a new folder or put back where they were.' : 'Backups aren\'t set up yet.'),
     !B.state.dest ? h('button', { class: 'btn primary', onclick: () => go('backups') }, 'Set up backups') : h('div', { class: 'row' }, h('button', { class: 'btn', onclick: backupNow }, 'Back up now')),
     snaps.length ? h('div', { class: 'list' }, snaps.slice(0, 40).map((s) => snapRow(s))) : (B.state.dest ? h('p', { class: 'small dim' }, 'No backups of it yet.') : null)];
 }

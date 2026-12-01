@@ -2,10 +2,13 @@ package stack
 
 // Backups: every project, and the kit's databases and settings, kept by
 // restic in a folder you pick (another drive, a USB stick, a NAS share).
-// Only what changed since the last backup is stored, and all of it is
-// encrypted with a password kept in the kit (shown in Backups, to write
-// down: without it the backups can't be opened). Packages a project can
-// reinstall (node_modules, vendor, .venv) are left out; Run puts them back.
+// Every backup is complete, but a file that didn't change is never stored
+// again, so a backup where little changed costs a few kilobytes. With a
+// password (the default), all of it is encrypted with one kept in the kit
+// (shown in Backups, to write down: without it the backups can't be
+// opened); without one, anyone with the drive can open them. Packages a
+// project can reinstall (node_modules, vendor, .venv) are left out; Run
+// puts them back.
 
 import (
 	"bufio"
@@ -14,25 +17,101 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
 	"github.com/zaimzamzuri/own-devkit/internal/project"
 )
 
-// BackupSettings are where backups go and how often.
+// BackupSettings are where backups go, how often and for how long.
 type BackupSettings struct {
-	Dest   string    `json:"dest,omitempty"`
-	Auto   bool      `json:"auto,omitempty"` // every hour while OWN DevKit is open
-	Last   time.Time `json:"last,omitempty"`
-	Error  string    `json:"error,omitempty"`
-	Pruned time.Time `json:"pruned,omitempty"`
+	Dest       string     `json:"dest,omitempty"`
+	Auto       bool       `json:"auto,omitempty"`  // on a schedule while OWN DevKit is open
+	Every      int        `json:"every,omitempty"` // minutes between them; 0 is an hour
+	Keep       *Retention `json:"keep,omitempty"`  // nil: DefaultRetention
+	NoPassword bool       `json:"noPassword,omitempty"`
+	Last       time.Time  `json:"last,omitempty"`
+	Error      string     `json:"error,omitempty"`
+	Pruned     time.Time  `json:"pruned,omitempty"`
+}
+
+// BackupIntervals are the schedules to pick from, in minutes.
+var BackupIntervals = []int{15, 30, 60, 120, 180, 360, 720, 1440}
+
+// Interval is the time between scheduled backups.
+func (b BackupSettings) Interval() time.Duration {
+	if b.Every <= 0 {
+		return time.Hour
+	}
+	return time.Duration(b.Every) * time.Minute
+}
+
+// Retention is how long backups are kept: every one of the last hours,
+// then one a day, a week, a month and a year for as long as each says.
+type Retention struct {
+	All    bool `json:"all,omitempty"` // every backup, forever
+	Hours  int  `json:"hours"`
+	Days   int  `json:"days"`
+	Weeks  int  `json:"weeks"`
+	Months int  `json:"months"`
+	Years  int  `json:"years"`
+}
+
+// DefaultRetention is every backup for a day, then one a day for two
+// weeks, one a week for two months and one a month for a year.
+var DefaultRetention = Retention{Hours: 24, Days: 14, Weeks: 8, Months: 12}
+
+// Retention is the retention in use.
+func (b BackupSettings) Retention() Retention {
+	if b.Keep == nil {
+		return DefaultRetention
+	}
+	return *b.Keep
+}
+
+// Check says what's wrong with a retention, if anything.
+func (r Retention) Check() error {
+	if r.All {
+		return nil
+	}
+	for _, v := range []struct{ n, max int }{{r.Hours, 24 * 366}, {r.Days, 3660}, {r.Weeks, 520}, {r.Months, 1200}, {r.Years, 100}} {
+		if v.n < 0 || v.n > v.max {
+			return fmt.Errorf("keep: %d is out of range (0 to %d)", v.n, v.max)
+		}
+	}
+	if r.Hours+r.Days+r.Weeks+r.Months+r.Years == 0 {
+		return errors.New("keep at least some backups, or turn on Keep every backup")
+	}
+	return nil
+}
+
+// forgetArgs are restic's keep options for a retention (nil for All).
+// The durations count back from each project's newest backup.
+func (r Retention) forgetArgs() []string {
+	if r.All {
+		return nil
+	}
+	var a []string
+	add := func(flag string, n int, unit string) {
+		if n > 0 {
+			a = append(a, flag, strconv.Itoa(n)+unit)
+		}
+	}
+	add("--keep-within", r.Hours, "h")
+	add("--keep-within-daily", r.Days, "d")
+	add("--keep-within-weekly", r.Weeks*7, "d")
+	add("--keep-within-monthly", r.Months, "m")
+	add("--keep-within-yearly", r.Years, "y")
+	return a
 }
 
 // what a project can get back by itself, so never backed up
@@ -79,14 +158,68 @@ func (s *Stack) resticExe() string {
 }
 
 func (s *Stack) resticCmd(ctx context.Context, args ...string) *exec.Cmd {
+	return s.resticWith(ctx, s.Settings().Backup.NoPassword, args...)
+}
+
+// resticWith runs restic with the backups' password, or with none: a
+// repository without one wants --insecure-no-password on every command.
+func (s *Stack) resticWith(ctx context.Context, noPassword bool, args ...string) *exec.Cmd {
+	pw := filepath.Join(s.backupDir(), "password")
+	args = append([]string(nil), args...)
+	if noPassword {
+		args, pw = append(args, "--insecure-no-password"), ""
+	}
 	cmd := exec.CommandContext(ctx, s.resticExe(), args...)
 	cmd.Env = withEnv(os.Environ(), []string{
 		"RESTIC_REPOSITORY=" + s.BackupRepo(),
-		"RESTIC_PASSWORD_FILE=" + filepath.Join(s.backupDir(), "password"),
+		"RESTIC_PASSWORD_FILE=" + pw,
+		"RESTIC_PASSWORD=",
+		"RESTIC_PASSWORD_COMMAND=",
 		"RESTIC_CACHE_DIR=" + filepath.Join(s.backupDir(), "cache"),
 	})
 	hide(cmd)
 	return cmd
+}
+
+// SetBackupPassword turns the backups' password on or off. With one, the
+// backups can be opened only with it; without, by anyone who has their
+// drive. Backups already made stay: restic re-wraps the key that opens
+// them, so nothing is copied or re-encrypted.
+func (s *Stack) SetBackupPassword(ctx context.Context, on bool) error {
+	if on == !s.Settings().Backup.NoPassword {
+		return nil
+	}
+	pwFile := filepath.Join(s.backupDir(), "password")
+	if s.BackupRepo() != "" && s.Active("restic") != "" && fileExists(filepath.Join(s.BackupRepo(), "config")) {
+		args := []string{"key", "passwd", "--new-insecure-no-password"}
+		if on {
+			// a new password, never one shown before it was turned off (that
+			// one is set aside, not deleted)
+			os.Rename(pwFile, pwFile+".old")
+			if _, err := s.BackupPassword(); err != nil {
+				return err
+			}
+			args = []string{"key", "passwd", "--new-password-file", pwFile}
+		}
+		// the way in that works now: none when turning one on, and the
+		// password when taking it off
+		s.resticWith(ctx, on, "unlock").Run() // locks left by a restic stopped halfway
+		cmd := s.resticWith(ctx, on, append(args, "--retry-lock", "1m")...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			if on {
+				os.Remove(pwFile)
+				os.Rename(pwFile+".old", pwFile)
+			}
+			return fmt.Errorf("restic key passwd: %s", resticErr(string(out)))
+		}
+	}
+	if err := s.Update(func(st *Settings) { st.Backup.NoPassword = !on }); err != nil {
+		return err
+	}
+	if !on {
+		os.Remove(pwFile)
+	}
+	return nil
 }
 
 // restic runs restic and returns what it printed (JSON on stdout).
@@ -131,8 +264,10 @@ func (s *Stack) readyBackups(ctx context.Context, progress Progress) error {
 			return err
 		}
 	}
-	if _, err := s.BackupPassword(); err != nil {
-		return err
+	if !s.Settings().Backup.NoPassword {
+		if _, err := s.BackupPassword(); err != nil {
+			return err
+		}
 	}
 	if fileExists(filepath.Join(s.BackupRepo(), "config")) {
 		return nil
@@ -235,9 +370,12 @@ type resticSummary struct {
 // of one backup gets the backup's start time (whole seconds), which is how
 // the window tells backups apart; tags can't carry it, since old
 // snapshots are tidied per tag.
-func (s *Stack) backupPaths(ctx context.Context, at time.Time, tag string, paths ...string) (resticSummary, error) {
-	args := []string{"backup", "--json", "--tag", "own-devkit", "--tag", tag, "--host", "own-devkit", "--exclude-caches",
+func (s *Stack) backupPaths(ctx context.Context, at time.Time, tags []string, paths ...string) (resticSummary, error) {
+	args := []string{"backup", "--json", "--tag", "own-devkit", "--host", "own-devkit", "--exclude-caches",
 		"--time", at.Local().Format("2006-01-02 15:04:05")}
+	for _, t := range tags {
+		args = append(args, "--tag", t)
+	}
 	for _, x := range backupExcludes {
 		args = append(args, "--exclude", x)
 	}
@@ -282,7 +420,7 @@ func (s *Stack) BackupNow(ctx context.Context, step func(string), progress Progr
 		if f, ok := dumps[in.DBTool+"/"+in.Database]; ok && in.Database != "" {
 			paths = append(paths, f) // its database goes with it
 		}
-		sum, err := s.backupPaths(ctx, at, "project:"+in.Name, paths...)
+		sum, err := s.backupPaths(ctx, at, []string{"project:" + in.Name}, paths...)
 		if err != nil {
 			return res, err
 		}
@@ -296,19 +434,54 @@ func (s *Stack) BackupNow(ctx context.Context, step func(string), progress Progr
 			kit = append(kit, p)
 		}
 	}
-	sum, err := s.backupPaths(ctx, at, "kit", kit...)
+	sum, err := s.backupPaths(ctx, at, []string{"kit"}, kit...)
 	if err != nil {
 		return res, err
 	}
 	res.Added += sum.DataAdded
-	if time.Since(s.Settings().Backup.Pruned) > 24*time.Hour {
-		step("Tidying old backups (hourly for a day, daily for two weeks, weekly for two months, monthly for a year)")
-		if _, err := s.restic(ctx, "forget", "--tag", "own-devkit", "--group-by", "tags", "--keep-hourly", "24", "--keep-daily", "14",
-			"--keep-weekly", "8", "--keep-monthly", "12", "--prune"); err == nil {
+	set := s.Settings().Backup
+	if keep := set.Retention(); !keep.All && time.Since(set.Pruned) > 24*time.Hour {
+		step("Tidying old backups")
+		// tidying needs the backups to itself: clear locks left by a restic
+		// stopped halfway (only those), and wait a while for one in use
+		s.restic(ctx, "unlock")
+		args := append([]string{"forget", "--retry-lock", "1m", "--tag", "own-devkit", "--group-by", "tags"}, keep.forgetArgs()...)
+		if _, err := s.restic(ctx, append(args, "--prune")...); err == nil {
 			s.Update(func(st *Settings) { st.Backup.Pruned = time.Now().UTC() })
 		}
 	}
 	return res, nil
+}
+
+var usage struct {
+	sync.Mutex
+	repo string
+	at   time.Time
+	n    int64
+}
+
+// BackupUsage is the room all the backups take on their drive.
+func (s *Stack) BackupUsage() int64 {
+	repo := s.BackupRepo()
+	if repo == "" || !fileExists(filepath.Join(repo, "config")) {
+		return 0
+	}
+	usage.Lock()
+	defer usage.Unlock()
+	if usage.repo == repo && usage.at.After(s.Settings().Backup.Last) && time.Since(usage.at) < 10*time.Minute {
+		return usage.n
+	}
+	var n int64
+	filepath.WalkDir(repo, func(_ string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			if i, err := d.Info(); err == nil {
+				n += i.Size()
+			}
+		}
+		return nil
+	})
+	usage.repo, usage.at, usage.n = repo, time.Now(), n
+	return n
 }
 
 // Snapshot is one backup of a project, or of the kit.
@@ -317,9 +490,11 @@ type Snapshot struct {
 	Time    time.Time `json:"time"`
 	Project string    `json:"project,omitempty"` // "" for the kit
 	Paths   []string  `json:"paths"`
-	Added   int64     `json:"added"`
+	Added   int64     `json:"added"` // what it stored: only what changed, compressed
+	Bytes   int64     `json:"bytes"` // the size of everything in it
 	Files   int       `json:"files"`
-	Changed int       `json:"changed"` // files new or changed since the backup before
+	Changed int       `json:"changed"`          // files new or changed since the backup before
+	Before  bool      `json:"before,omitempty"` // made just before files were put back
 }
 
 // Snapshots lists the backups, newest first.
@@ -337,10 +512,12 @@ func (s *Stack) Snapshots(ctx context.Context) ([]Snapshot, error) {
 		Tags    []string  `json:"tags"`
 		Paths   []string  `json:"paths"`
 		Summary struct {
-			DataAdded    int64 `json:"data_added"`
-			Files        int   `json:"total_files_processed"`
-			FilesNew     int   `json:"files_new"`
-			FilesChanged int   `json:"files_changed"`
+			DataAdded       int64 `json:"data_added"`
+			DataAddedPacked int64 `json:"data_added_packed"`
+			Bytes           int64 `json:"total_bytes_processed"`
+			Files           int   `json:"total_files_processed"`
+			FilesNew        int   `json:"files_new"`
+			FilesChanged    int   `json:"files_changed"`
 		} `json:"summary"`
 	}
 	if err := json.Unmarshal(out, &raw); err != nil {
@@ -348,11 +525,17 @@ func (s *Stack) Snapshots(ctx context.Context) ([]Snapshot, error) {
 	}
 	snaps := []Snapshot{}
 	for _, r := range raw {
-		sn := Snapshot{ID: r.ShortID, Time: r.Time, Paths: r.Paths, Added: r.Summary.DataAdded, Files: r.Summary.Files,
-			Changed: r.Summary.FilesNew + r.Summary.FilesChanged}
+		sn := Snapshot{ID: r.ShortID, Time: r.Time, Paths: r.Paths, Added: r.Summary.DataAddedPacked, Bytes: r.Summary.Bytes,
+			Files: r.Summary.Files, Changed: r.Summary.FilesNew + r.Summary.FilesChanged}
+		if sn.Added == 0 {
+			sn.Added = r.Summary.DataAdded
+		}
 		for _, t := range r.Tags {
 			if p, ok := strings.CutPrefix(t, "project:"); ok {
 				sn.Project = p
+			}
+			if t == "before-restore" {
+				sn.Before = true
 			}
 		}
 		snaps = append(snaps, sn)
@@ -383,67 +566,297 @@ func snapPath(orig string) string {
 	return filepath.ToSlash(orig)
 }
 
-// RestoreProject brings a project back as it was in a backup, beside the
-// one there now (never over it): www\shop-restored-2026-12-01-0900. Its
-// database, if it was saved with it, is put in the kit's backup folder.
-func (s *Stack) RestoreProject(ctx context.Context, id string) (dir, note string, err error) {
+func isSQL(p string) bool { return strings.HasSuffix(strings.ToLower(p), ".sql") }
+
+// projectSnap finds a project's backup, and the project's folder in it as
+// the backup has it (/C/kit/www/shop); all is every backup, newest first.
+func (s *Stack) projectSnap(ctx context.Context, id string) (sn Snapshot, root string, all []Snapshot, err error) {
 	if !snapIDRe(id) {
-		return "", "", errors.New("that's not a backup")
+		return sn, "", nil, errors.New("that's not a backup")
 	}
-	snaps, err := s.Snapshots(ctx)
-	if err != nil {
-		return "", "", err
+	if all, err = s.Snapshots(ctx); err != nil {
+		return sn, "", nil, err
 	}
-	var sn *Snapshot
-	for i := range snaps {
-		if snaps[i].ID == id {
-			sn = &snaps[i]
-		}
-	}
-	if sn == nil || sn.Project == "" || len(sn.Paths) == 0 {
-		return "", "", errors.New("there's no project backup " + id)
-	}
-	projectDir := ""
-	for _, p := range sn.Paths {
-		if !strings.HasSuffix(strings.ToLower(p), ".sql") {
-			projectDir = p
-		}
-	}
-	if projectDir == "" {
-		return "", "", errors.New("the backup didn't have the project's folder")
-	}
-	name := fmt.Sprintf("%s-restored-%s", sn.Project, sn.Time.Local().Format("2006-01-02-1504"))
-	dir = filepath.Join(s.Settings().Projects, name)
-	if fileExists(dir) {
-		return "", "", fmt.Errorf("%s is already there", name)
-	}
-	// Only the folder's contents, straight into the new folder: restoring
-	// the whole path would also set C:\Users and the like, which Windows
-	// refuses.
-	if _, err := s.restic(ctx, "restore", id+":"+snapPath(projectDir), "--target", dir); err != nil {
-		os.RemoveAll(dir)
-		return "", "", err
-	}
-	for _, p := range sn.Paths {
-		if !strings.HasSuffix(strings.ToLower(p), ".sql") {
+	for _, x := range all {
+		if x.ID != id || x.Project == "" {
 			continue
 		}
-		keep := filepath.Join(s.backupDir(), "restored", name)
+		for _, p := range x.Paths {
+			if !isSQL(p) {
+				return x, snapPath(p), all, nil
+			}
+		}
+		return sn, "", nil, errors.New("the backup doesn't have the project's folder")
+	}
+	return sn, "", nil, errors.New("there's no project backup " + id)
+}
+
+// SnapFile is a file or folder in a backup.
+type SnapFile struct {
+	Name   string    `json:"name"` // in a list of changes, its path in the project
+	Path   string    `json:"path"` // as the backup has it: /C/kit/www/shop/public
+	Dir    bool      `json:"dir,omitempty"`
+	DB     bool      `json:"db,omitempty"` // the project's database, as a .sql file
+	Size   int64     `json:"size"`
+	MTime  time.Time `json:"mtime"`
+	Change string    `json:"change,omitempty"` // + new, M changed, - gone (in a list of changes)
+}
+
+const maxListed = 5000
+
+// SnapshotFiles lists one folder of a project's backup: sub is a path in
+// the project ("" for its top, "public/css"). The top also lists the
+// project's database, when the backup has it.
+func (s *Stack) SnapshotFiles(ctx context.Context, id, sub string) ([]SnapFile, error) {
+	sn, root, _, err := s.projectSnap(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	dir := root
+	if sub = strings.Trim(path.Clean("/"+filepath.ToSlash(sub)), "/"); sub != "" {
+		dir += "/" + sub
+	}
+	filters := []string{dir}
+	if sub == "" {
+		for _, p := range sn.Paths {
+			if isSQL(p) {
+				filters = append(filters, snapPath(p))
+			}
+		}
+	}
+	out, err := s.restic(ctx, append([]string{"ls", "--json", sn.ID}, filters...)...)
+	if err != nil {
+		return nil, err
+	}
+	files := []SnapFile{}
+	sc := bufio.NewScanner(strings.NewReader(string(out)))
+	sc.Buffer(make([]byte, 1<<20), 1<<20)
+	for sc.Scan() && len(files) < maxListed {
+		var n struct {
+			Name, Type, Path string
+			Size             int64
+			Mtime            time.Time `json:"mtime"`
+		}
+		if json.Unmarshal(sc.Bytes(), &n) != nil || n.Type == "" || n.Path == dir {
+			continue
+		}
+		f := SnapFile{Name: n.Name, Path: n.Path, Dir: n.Type == "dir", Size: n.Size, MTime: n.Mtime}
+		if !strings.HasPrefix(n.Path, dir+"/") {
+			if sub != "" || !isSQL(n.Path) || n.Type != "file" {
+				continue // a folder above the database's file, not in the project
+			}
+			f.DB = true
+		}
+		files = append(files, f)
+	}
+	sort.SliceStable(files, func(i, j int) bool {
+		a, b := files[i], files[j]
+		if a.DB != b.DB {
+			return b.DB
+		}
+		if a.Dir != b.Dir {
+			return a.Dir
+		}
+		return strings.ToLower(a.Name) < strings.ToLower(b.Name)
+	})
+	return files, nil
+}
+
+// SnapshotChanges are the files a project's backup found new, changed or
+// gone since the project's backup before it; first is true when there was
+// none before (everything in it was new).
+func (s *Stack) SnapshotChanges(ctx context.Context, id string) (changes []SnapFile, first bool, err error) {
+	sn, root, all, err := s.projectSnap(ctx, id)
+	if err != nil {
+		return nil, false, err
+	}
+	prev := ""
+	for _, x := range all { // newest first: the first older one of this project
+		if x.Project == sn.Project && x.Time.Before(sn.Time) {
+			prev = x.ID
+			break
+		}
+	}
+	if prev == "" {
+		return []SnapFile{}, true, nil
+	}
+	out, err := s.restic(ctx, "diff", "--json", prev, sn.ID)
+	if err != nil {
+		return nil, false, err
+	}
+	changes = []SnapFile{}
+	sc := bufio.NewScanner(strings.NewReader(string(out)))
+	sc.Buffer(make([]byte, 1<<20), 1<<20)
+	for sc.Scan() && len(changes) < maxListed {
+		var c struct {
+			Type     string `json:"message_type"`
+			Path     string `json:"path"`
+			Modifier string `json:"modifier"`
+		}
+		if json.Unmarshal(sc.Bytes(), &c) != nil || c.Type != "change" {
+			continue
+		}
+		if c.Modifier != "+" && c.Modifier != "-" && c.Modifier != "M" && c.Modifier != "T" {
+			continue // metadata only
+		}
+		p := strings.TrimSuffix(c.Path, "/")
+		f := SnapFile{Path: p, Dir: strings.HasSuffix(c.Path, "/"), Change: c.Modifier}
+		if f.Change == "T" {
+			f.Change = "M"
+		}
+		switch {
+		case strings.HasPrefix(p, root+"/"):
+			f.Name = strings.TrimPrefix(p, root+"/")
+		case isSQL(p):
+			f.Name, f.DB = path.Base(p), true
+		default:
+			continue
+		}
+		changes = append(changes, f)
+	}
+	return changes, false, nil
+}
+
+// globSafe makes a path a restic pattern for only that path: restic reads
+// * ? [ ] as wildcards and $NAME as a variable in a pattern file, so those
+// match "any one character" instead.
+func globSafe(rel string) string {
+	return strings.Map(func(r rune) rune {
+		switch r {
+		case '*', '[', ']', '$', '\\':
+			return '?'
+		}
+		return r
+	}, rel)
+}
+
+// freeDir is dir, or dir-2, dir-3... when that's taken.
+func freeDir(dir string) string {
+	for i, d := 2, dir; ; i++ {
+		if _, err := os.Stat(d); errors.Is(err, fs.ErrNotExist) {
+			return d
+		}
+		d = fmt.Sprintf("%s-%d", dir, i)
+	}
+}
+
+// RestoreResult is what a restore brought back, and where.
+type RestoreResult struct {
+	Dir   string `json:"dir"`
+	Name  string `json:"name"`
+	Count int    `json:"count"`
+	Note  string `json:"note,omitempty"`
+}
+
+// Restore brings files and folders of a project's backup back (paths as
+// the backup has them), or all of it when paths is empty. Into a new
+// folder beside the project (www\shop-restored-2026-12-01-0900), or put
+// back into the project itself: then the project is backed up as it is
+// first, so what's replaced stays in History too, and files made since
+// stay. A database comes back as a .sql file in the kit, to import.
+func (s *Stack) Restore(ctx context.Context, id string, paths []string, inPlace bool, step func(string)) (res RestoreResult, err error) {
+	sn, root, _, err := s.projectSnap(ctx, id)
+	if err != nil {
+		return res, err
+	}
+	sqls := map[string]bool{}
+	for _, p := range sn.Paths {
+		if isSQL(p) {
+			sqls[snapPath(p)] = true
+		}
+	}
+	whole := len(paths) == 0
+	if whole && inPlace {
+		return res, errors.New("pick what to put back")
+	}
+	var patterns, dbs []string
+	for _, p := range paths {
+		if !strings.HasPrefix(p, "/") || strings.Contains(p, "\x00") || strings.Contains(p, "\n") || strings.Contains(p, "\r") {
+			return res, errors.New("that isn't in this backup")
+		}
+		p = path.Clean(p)
+		switch {
+		case sqls[p]:
+			dbs = append(dbs, p)
+		case p == root:
+			whole = true
+		case strings.HasPrefix(p, root+"/"):
+			patterns = append(patterns, globSafe(strings.TrimPrefix(p, root)))
+		default:
+			return res, fmt.Errorf("%s isn't in this backup", p)
+		}
+	}
+	if len(paths) == 0 {
+		for p := range sqls {
+			dbs = append(dbs, p)
+		}
+	}
+	files := whole || len(patterns) > 0
+	stamp := sn.Time.Local().Format("2006-01-02-1504")
+	res.Count = len(paths)
+	if inPlace {
+		res.Dir = filepath.Join(s.Settings().Projects, sn.Project)
+		if st, err := os.Stat(res.Dir); err != nil || !st.IsDir() {
+			return res, fmt.Errorf("%s isn't in the projects folder any more: restore to a new folder instead", sn.Project)
+		}
+		if files {
+			step("Backing up " + sn.Project + " as it is now, first")
+			if _, err := s.backupPaths(ctx, time.Now(), []string{"project:" + sn.Project, "before-restore"}, res.Dir); err != nil {
+				return res, err
+			}
+		}
+	} else {
+		res.Dir = freeDir(filepath.Join(s.Settings().Projects, fmt.Sprintf("%s-restored-%s", sn.Project, stamp)))
+	}
+	res.Name = filepath.Base(res.Dir)
+	if files {
+		step("Restoring from the backup of " + sn.Time.Local().Format("2 Jan 2006, 15:04"))
+		// Only the project folder's contents, straight into the target:
+		// restoring whole paths would also set C:\Users and the like, which
+		// Windows refuses.
+		args := []string{"restore", sn.ID + ":" + root, "--target", res.Dir}
+		if !whole {
+			list := filepath.Join(s.backupDir(), "restore-paths.txt")
+			if err := os.WriteFile(list, []byte(strings.Join(patterns, "\n")+"\n"), 0o600); err != nil {
+				return res, err
+			}
+			defer os.Remove(list)
+			args = append(args, "--include-file", list)
+		}
+		if _, err := s.restic(ctx, args...); err != nil {
+			if !inPlace {
+				os.RemoveAll(res.Dir)
+			}
+			return res, err
+		}
+	}
+	sort.Strings(dbs)
+	var saved []string
+	for _, p := range dbs {
+		step("Getting the database back")
+		keep := filepath.Join(s.backupDir(), "restored", fmt.Sprintf("%s-%s", sn.Project, stamp))
 		os.MkdirAll(keep, 0o755)
-		file := filepath.Join(keep, filepath.Base(p))
+		file := filepath.Join(keep, path.Base(p))
 		out, err := os.Create(file)
 		if err != nil {
-			continue
+			return res, err
 		}
-		cmd := s.resticCmd(ctx, "dump", id, snapPath(p))
+		cmd := s.resticCmd(ctx, "dump", sn.ID, p)
 		cmd.Stdout = out
 		err = cmd.Run()
 		out.Close()
 		if err != nil {
 			os.Remove(file)
-			continue
+			return res, fmt.Errorf("its database couldn't be read from the backup: %w", err)
 		}
-		note = "Its database, as it was, is in " + file + ": import it when you want it back."
+		saved = append(saved, file)
 	}
-	return dir, note, nil
+	if len(saved) > 0 {
+		res.Note = "Its database, as it was, is in " + strings.Join(saved, ", ") + ": import it when you want it back."
+		if !files {
+			res.Dir = filepath.Dir(saved[0])
+			res.Name = filepath.Base(res.Dir)
+		}
+	}
+	return res, nil
 }

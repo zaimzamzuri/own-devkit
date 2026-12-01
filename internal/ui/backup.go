@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -20,7 +21,10 @@ func (s *Server) backupRoutes(api func(string, func(*http.Request) (any, error))
 	api("POST /api/backup/settings", s.backupSettings)
 	api("POST /api/backup/run", s.backupRun)
 	api("POST /api/backup/restore", s.backupRestore)
+	api("GET /api/backup/files", s.backupFiles)
+	api("GET /api/backup/changes", s.backupChanges)
 	api("GET /api/backup/password", s.backupPassword)
+	api("POST /api/backup/password", s.backupSetPassword)
 	api("GET /api/publish/servers", s.publishServers)
 	api("POST /api/publish/servers", s.publishConnect)
 	api("POST /api/publish/servers/remove", s.publishRemove)
@@ -33,7 +37,8 @@ func (s *Server) backupState(r *http.Request) (any, error) {
 	set := s.stack.Settings().Backup
 	snaps, err := s.stack.Snapshots(r.Context())
 	out := map[string]any{"dest": set.Dest, "auto": set.Auto, "repo": s.stack.BackupRepo(), "error": set.Error, "snapshots": snaps,
-		"ready": s.stack.Active("restic") != ""}
+		"ready": s.stack.Active("restic") != "", "every": int(set.Interval() / time.Minute), "intervals": stack.BackupIntervals,
+		"keep": set.Retention(), "defaultKeep": stack.DefaultRetention, "noPassword": set.NoPassword, "usage": s.stack.BackupUsage()}
 	if !set.Last.IsZero() {
 		out["last"] = set.Last.Format(time.RFC3339)
 	}
@@ -48,11 +53,21 @@ func (s *Server) backupState(r *http.Request) (any, error) {
 
 func (s *Server) backupSettings(r *http.Request) (any, error) {
 	var a struct {
-		Dest *string `json:"dest"`
-		Auto *bool   `json:"auto"`
+		Dest  *string          `json:"dest"`
+		Auto  *bool            `json:"auto"`
+		Every *int             `json:"every"`
+		Keep  *stack.Retention `json:"keep"`
 	}
 	if err := decode(r, &a); err != nil {
 		return nil, err
+	}
+	if a.Every != nil && !slices.Contains(stack.BackupIntervals, *a.Every) {
+		return nil, errors.New("pick one of the listed schedules")
+	}
+	if a.Keep != nil {
+		if err := a.Keep.Check(); err != nil {
+			return nil, err
+		}
 	}
 	if a.Dest != nil {
 		d := strings.TrimSpace(*a.Dest)
@@ -77,6 +92,14 @@ func (s *Server) backupSettings(r *http.Request) (any, error) {
 		if a.Auto != nil {
 			st.Backup.Auto = *a.Auto
 		}
+		if a.Every != nil {
+			st.Backup.Every = *a.Every
+		}
+		if a.Keep != nil {
+			k := *a.Keep
+			st.Backup.Keep = &k
+			st.Backup.Pruned = time.Time{} // the next backup tidies by the new rule
+		}
 	})
 }
 
@@ -96,41 +119,83 @@ func (s *Server) startBackup() (any, error) {
 
 func (s *Server) backupRun(r *http.Request) (any, error) { return s.startBackup() }
 
+// backupRestore brings back a project's backup, or the files and folders
+// picked in it: into a new folder, or put back where they were.
 func (s *Server) backupRestore(r *http.Request) (any, error) {
-	var a struct{ ID string }
+	var a struct {
+		ID      string   `json:"id"`
+		Paths   []string `json:"paths"`
+		InPlace bool     `json:"inPlace"`
+	}
 	if err := decode(r, &a); err != nil {
 		return nil, err
 	}
+	if len(a.Paths) > 10000 {
+		return nil, errors.New("too many picked: pick their folder instead")
+	}
 	return s.startJob("backup", "Restoring", func(j *job, _ stack.Progress) error {
+		res, err := s.stack.Restore(context.Background(), a.ID, a.Paths, a.InPlace, func(t string) {
+			s.mu.Lock()
+			j.Step = t
+			s.mu.Unlock()
+		})
 		s.mu.Lock()
-		j.Step = "Restoring from backup " + a.ID
-		s.mu.Unlock()
-		dir, note, err := s.stack.RestoreProject(context.Background(), a.ID)
-		s.mu.Lock()
-		j.Result = map[string]string{"dir": dir, "name": filepath.Base(dir), "note": note}
+		j.Result = res
 		s.mu.Unlock()
 		return err
 	})
 }
 
+func (s *Server) backupFiles(r *http.Request) (any, error) {
+	q := r.URL.Query()
+	files, err := s.stack.SnapshotFiles(r.Context(), q.Get("id"), q.Get("path"))
+	return map[string]any{"files": files}, err
+}
+
+func (s *Server) backupChanges(r *http.Request) (any, error) {
+	changes, first, err := s.stack.SnapshotChanges(r.Context(), r.URL.Query().Get("id"))
+	return map[string]any{"changes": changes, "first": first}, err
+}
+
 func (s *Server) backupPassword(r *http.Request) (any, error) {
+	if s.stack.Settings().Backup.NoPassword {
+		return nil, errors.New("the backups have no password")
+	}
 	pw, err := s.stack.BackupPassword()
 	return map[string]string{"password": pw}, err
 }
 
-// backupLoop backs up every hour while the window is open, when that's on.
+// backupSetPassword turns the backups' password on or off; with backups
+// already made, restic changes the key that opens them.
+func (s *Server) backupSetPassword(r *http.Request) (any, error) {
+	var a struct {
+		On bool `json:"on"`
+	}
+	if err := decode(r, &a); err != nil {
+		return nil, err
+	}
+	return s.startJob("backup", "Changing the password", func(j *job, _ stack.Progress) error {
+		s.mu.Lock()
+		j.Step = map[bool]string{true: "Giving the backups a password", false: "Taking the backups' password off"}[a.On]
+		s.mu.Unlock()
+		return s.stack.SetBackupPassword(context.Background(), a.On)
+	})
+}
+
+// backupLoop backs up on its schedule while the window is open, when
+// that's on.
 func (s *Server) backupLoop(ctx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(3 * time.Minute):
+		case <-time.After(time.Minute):
 		}
 		set := s.stack.Settings().Backup
 		s.mu.Lock()
 		busy := s.busy["backup"]
 		s.mu.Unlock()
-		if set.Auto && set.Dest != "" && !busy && time.Since(set.Last) > time.Hour {
+		if set.Auto && set.Dest != "" && !busy && time.Since(set.Last) >= set.Interval()-30*time.Second {
 			if _, err := os.Stat(set.Dest); err == nil { // the drive is here
 				s.startBackup()
 			}

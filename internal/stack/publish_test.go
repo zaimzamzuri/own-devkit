@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // fakePanel answers like a Project OWN panel with one site.
@@ -175,5 +176,37 @@ func TestRestoredPathAndPassword(t *testing.T) {
 	}
 	if !snapIDRe("a1b2c3d4") || snapIDRe("../x") || snapIDRe("--help") {
 		t.Error("snapshot IDs")
+	}
+}
+
+func TestRetentionAndPatterns(t *testing.T) {
+	if got := strings.Join(DefaultRetention.forgetArgs(), " "); got != "--keep-within 24h --keep-within-daily 14d --keep-within-weekly 56d --keep-within-monthly 12m" {
+		t.Errorf("default retention = %s", got)
+	}
+	if got := strings.Join(Retention{Days: 30, Years: 3}.forgetArgs(), " "); got != "--keep-within-daily 30d --keep-within-yearly 3y" {
+		t.Errorf("retention = %s", got)
+	}
+	if (Retention{All: true}).forgetArgs() != nil || (Retention{All: true}).Check() != nil {
+		t.Error("keep every backup")
+	}
+	if (Retention{}).Check() == nil || (Retention{Hours: -1, Days: 3}).Check() == nil || (Retention{Hours: 1}).Check() != nil {
+		t.Error("retention checks")
+	}
+	var b BackupSettings
+	if b.Interval() != time.Hour || b.Retention() != DefaultRetention {
+		t.Error("backup defaults")
+	}
+	b.Every = 15
+	if b.Interval() != 15*time.Minute {
+		t.Error("interval")
+	}
+	if got := globSafe("/public/[id]/*$HOME?.php"); got != "/public/?id?/??HOME?.php" {
+		t.Errorf("globSafe = %s", got)
+	}
+	d := t.TempDir()
+	os.Mkdir(filepath.Join(d, "shop-restored"), 0o755)
+	os.Mkdir(filepath.Join(d, "shop-restored-2"), 0o755)
+	if got := freeDir(filepath.Join(d, "shop-restored")); filepath.Base(got) != "shop-restored-3" {
+		t.Errorf("freeDir = %s", got)
 	}
 }

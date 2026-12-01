@@ -38,6 +38,8 @@ const ICONS = {
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
   history: '<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5"/><path d="M12 7.5V12l3 2"/>',
   upload: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
+  file: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/>',
+  db: '<ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8v-13M4.5 12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
 };
 function ico(name, size = 16) {
@@ -60,11 +62,14 @@ function toast(msg) {
   setTimeout(() => t.remove(), 4000);
 }
 
-function modal(kids) {
-  const bg = h('div', { class: 'modal-bg' }, h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true' }, kids));
-  bg.addEventListener('click', (e) => { if (e.target === bg) bg.remove(); });
+function modal(kids, cls) {
+  const bg = h('div', { class: 'modal-bg' }, h('div', { class: cls ? 'modal ' + cls : 'modal', role: 'dialog', 'aria-modal': 'true' }, kids));
+  const esc = (e) => { if (e.key === 'Escape' && [...document.querySelectorAll('.modal-bg')].pop() === bg) done(); };
+  const done = () => { bg.remove(); document.removeEventListener('keydown', esc); };
+  bg.addEventListener('click', (e) => { if (e.target === bg) done(); });
+  document.addEventListener('keydown', esc);
   document.body.append(bg);
-  return () => bg.remove();
+  return done;
 }
 
 const fmtMB = (b) => b >= 1 << 20 ? `${(b / (1 << 20)).toFixed(1)} MB` : `${Math.round(b / 1024)} KB`;
