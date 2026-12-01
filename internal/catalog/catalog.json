@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-30",
+  "generated": "2026-12-01",
   "tools": [
     {
       "name": "php",
@@ -428,6 +428,27 @@
       ]
     },
     {
+      "name": "restic",
+      "title": "restic",
+      "kind": "tool",
+      "description": "Backups that keep only what changed, encrypted. OWN DevKit's backups use it; it's fetched the first time you turn them on.",
+      "homepage": "https://restic.net",
+      "license": "BSD-2-Clause",
+      "bin": [
+        ""
+      ],
+      "versions": [
+        {
+          "version": "0.20.0",
+          "line": "0.20",
+          "url": "https://github.com/restic/restic/releases/download/v0.20.0/restic_0.20.0_windows_amd64.zip",
+          "sha256": "bba9061c3dce081701ab353ec8cb73a78be73b71a538aad560f2d1067602b7fe",
+          "format": "zip",
+          "size": 13944434
+        }
+      ]
+    },
+    {
       "name": "caddy",
       "title": "Caddy",
       "kind": "server",
@@ -699,7 +720,7 @@
     }
   ],
   "cacert": {
-    "version": "2026-11-30",
+    "version": "2026-12-01",
     "line": "",
     "url": "https://curl.se/ca/cacert.pem",
     "sha256": "427c064216761a1e72a8b30f0d954d08cb6e4435a82091fb865afd20c8497285",

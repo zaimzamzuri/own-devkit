@@ -33,13 +33,15 @@ func (s *Server) projectRoutes(api func(string, func(*http.Request) (any, error)
 
 type projectCard struct {
 	project.Info
-	URL      string             `json:"url"`
-	State    stack.ProjectState `json:"state"`
-	Git      stack.GitState     `json:"git"`
-	Versions map[string]string  `json:"versions"` // tool → the version it uses
-	Network  bool               `json:"network,omitempty"`
-	Public   bool               `json:"public,omitempty"`
-	Busy     bool               `json:"busy,omitempty"`
+	URL        string             `json:"url"`
+	State      stack.ProjectState `json:"state"`
+	Git        stack.GitState     `json:"git"`
+	Versions   map[string]string  `json:"versions"` // tool → the version it uses
+	Network    bool               `json:"network,omitempty"`
+	Public     bool               `json:"public,omitempty"`
+	Busy       bool               `json:"busy,omitempty"`
+	Publish    string             `json:"publish,omitempty"` // the site it publishes to
+	Publishing bool               `json:"publishing,omitempty"`
 }
 
 func (s *Server) listProjects(r *http.Request) (any, error) {
@@ -47,7 +49,7 @@ func (s *Server) listProjects(r *http.Request) (any, error) {
 	out := []projectCard{}
 	for _, in := range project.Scan(set.Projects) {
 		c := projectCard{Info: in, State: s.stack.ProjectStatus(in), Git: s.stack.Git(in.Dir), Versions: map[string]string{},
-			Network: set.Shares[in.Name].Network, Public: set.Shares[in.Name].Public}
+			Network: set.Shares[in.Name].Network, Public: set.Shares[in.Name].Public, Publish: set.Publish[in.Name].Domain}
 		if in.Serve != "" || in.Kind == "folder" {
 			c.URL = s.stack.SiteURL(in.Name)
 		}
@@ -59,6 +61,7 @@ func (s *Server) listProjects(r *http.Request) (any, error) {
 		}
 		s.mu.Lock()
 		c.Busy = s.busy["project:"+in.Name]
+		c.Publishing = s.busy["publish:"+in.Name]
 		s.mu.Unlock()
 		out = append(out, c)
 	}

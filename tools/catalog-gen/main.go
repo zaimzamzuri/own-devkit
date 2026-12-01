@@ -395,6 +395,16 @@ func caddy() []catalog.Build {
 	return []catalog.Build{{Version: v, Line: line(v, 1), Format: "zip", URL: url, Size: size, SHA256: sum}}
 }
 
+// restic keeps backups: only what changed, encrypted.
+func restic() []catalog.Build {
+	r := github("restic/restic")
+	v := strings.TrimPrefix(r.TagName, "v")
+	name := "restic_" + v + "_windows_amd64.zip"
+	url, size := r.asset(name)
+	sums, _ := r.asset("SHA256SUMS")
+	return []catalog.Build{{Version: v, Line: line(v, 2), Format: "zip", URL: url, Size: size, SHA256: sumFrom(getText(sums), name)}}
+}
+
 // cloudflared makes public links (Cloudflare quick tunnels).
 func cloudflared() []catalog.Build {
 	r := github("cloudflare/cloudflared")
@@ -535,6 +545,9 @@ func main() {
 		{Name: "cloudflared", Title: "cloudflared", Kind: "tool", License: "Apache-2.0", Homepage: "https://github.com/cloudflare/cloudflared",
 			Description: "Cloudflare's tunnel, for a project's public link: no account, no router settings. Installed when you first share a project publicly.",
 			Bin:         []string{""}, Versions: cloudflared()},
+		{Name: "restic", Title: "restic", Kind: "tool", License: "BSD-2-Clause", Homepage: "https://restic.net",
+			Description: "Backups that keep only what changed, encrypted. OWN DevKit's backups use it; it's fetched the first time you turn them on.",
+			Bin:         []string{""}, Versions: restic()},
 		{Name: "caddy", Title: "Caddy", Kind: "server", License: "Apache-2.0", Homepage: "https://caddyserver.com",
 			Description: "Optional web server: serves each folder in your projects folder at http://NAME.localhost, with PHP. Skip it if you use each framework's own dev server.",
 			Bin:         []string{""}, Service: &catalog.Service{Port: 80, UI: "http://localhost", Note: "Each project at http://NAME.localhost (port {port})"}, Versions: caddy()},

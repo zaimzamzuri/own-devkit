@@ -1,0 +1,304 @@
+package ui
+
+// Backups and Publish in the window.
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/zaimzamzuri/own-devkit/internal/stack"
+)
+
+func (s *Server) backupRoutes(api func(string, func(*http.Request) (any, error))) {
+	api("GET /api/backup", s.backupState)
+	api("POST /api/backup/settings", s.backupSettings)
+	api("POST /api/backup/run", s.backupRun)
+	api("POST /api/backup/restore", s.backupRestore)
+	api("GET /api/backup/password", s.backupPassword)
+	api("GET /api/publish/servers", s.publishServers)
+	api("POST /api/publish/servers", s.publishConnect)
+	api("POST /api/publish/servers/remove", s.publishRemove)
+	api("POST /api/publish/link", s.publishLink)
+	api("GET /api/publish/{name}", s.publishState)
+	api("POST /api/publish/run", s.publishRun)
+}
+
+func (s *Server) backupState(r *http.Request) (any, error) {
+	set := s.stack.Settings().Backup
+	snaps, err := s.stack.Snapshots(r.Context())
+	out := map[string]any{"dest": set.Dest, "auto": set.Auto, "repo": s.stack.BackupRepo(), "error": set.Error, "snapshots": snaps,
+		"ready": s.stack.Active("restic") != ""}
+	if !set.Last.IsZero() {
+		out["last"] = set.Last.Format(time.RFC3339)
+	}
+	if err != nil {
+		out["listError"] = err.Error()
+	}
+	s.mu.Lock()
+	out["busy"] = s.busy["backup"]
+	s.mu.Unlock()
+	return out, nil
+}
+
+func (s *Server) backupSettings(r *http.Request) (any, error) {
+	var a struct {
+		Dest *string `json:"dest"`
+		Auto *bool   `json:"auto"`
+	}
+	if err := decode(r, &a); err != nil {
+		return nil, err
+	}
+	if a.Dest != nil {
+		d := strings.TrimSpace(*a.Dest)
+		if d != "" {
+			if !filepath.IsAbs(d) {
+				return nil, errors.New("give a full path, such as D:\\Backups or \\\\nas\\backups")
+			}
+			// not inside the kit itself: a backup there is lost with the kit
+			if rel, err := filepath.Rel(s.stack.Root, d); err == nil && !strings.HasPrefix(rel, "..") {
+				return nil, errors.New("pick a folder outside OWN DevKit's own folder, ideally on another drive")
+			}
+			if err := os.MkdirAll(d, 0o755); err != nil {
+				return nil, err
+			}
+		}
+		*a.Dest = d
+	}
+	return nil, s.stack.Update(func(st *stack.Settings) {
+		if a.Dest != nil {
+			st.Backup.Dest = *a.Dest
+		}
+		if a.Auto != nil {
+			st.Backup.Auto = *a.Auto
+		}
+	})
+}
+
+func (s *Server) startBackup() (any, error) {
+	return s.startJob("backup", "Backing up", func(j *job, progress stack.Progress) error {
+		res, err := s.stack.BackupNow(context.Background(), func(t string) {
+			s.mu.Lock()
+			j.Step, j.Done, j.Total = t, 0, 0
+			s.mu.Unlock()
+		}, progress)
+		s.mu.Lock()
+		j.Result = res
+		s.mu.Unlock()
+		return err
+	})
+}
+
+func (s *Server) backupRun(r *http.Request) (any, error) { return s.startBackup() }
+
+func (s *Server) backupRestore(r *http.Request) (any, error) {
+	var a struct{ ID string }
+	if err := decode(r, &a); err != nil {
+		return nil, err
+	}
+	return s.startJob("backup", "Restoring", func(j *job, _ stack.Progress) error {
+		s.mu.Lock()
+		j.Step = "Restoring from backup " + a.ID
+		s.mu.Unlock()
+		dir, note, err := s.stack.RestoreProject(context.Background(), a.ID)
+		s.mu.Lock()
+		j.Result = map[string]string{"dir": dir, "name": filepath.Base(dir), "note": note}
+		s.mu.Unlock()
+		return err
+	})
+}
+
+func (s *Server) backupPassword(r *http.Request) (any, error) {
+	pw, err := s.stack.BackupPassword()
+	return map[string]string{"password": pw}, err
+}
+
+// backupLoop backs up every hour while the window is open, when that's on.
+func (s *Server) backupLoop(ctx context.Context) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(3 * time.Minute):
+		}
+		set := s.stack.Settings().Backup
+		s.mu.Lock()
+		busy := s.busy["backup"]
+		s.mu.Unlock()
+		if set.Auto && set.Dest != "" && !busy && time.Since(set.Last) > time.Hour {
+			if _, err := os.Stat(set.Dest); err == nil { // the drive is here
+				s.startBackup()
+			}
+		}
+	}
+}
+
+// ---- Publish
+
+var (
+	sitesMu    sync.Mutex
+	sitesCache = map[string]struct {
+		sites []stack.PanelSite
+		err   string
+		at    time.Time
+	}{}
+)
+
+func (s *Server) publishServers(r *http.Request) (any, error) {
+	type view struct {
+		URL   string            `json:"url"`
+		Sites []stack.PanelSite `json:"sites"`
+		Error string            `json:"error,omitempty"`
+	}
+	out := []view{}
+	for _, srv := range s.stack.Settings().Servers {
+		sitesMu.Lock()
+		c, ok := sitesCache[srv.URL]
+		sitesMu.Unlock()
+		if !ok || time.Since(c.at) > time.Minute {
+			ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+			sites, err := stack.PanelSites(ctx, srv)
+			cancel()
+			c.sites, c.err, c.at = sites, "", time.Now()
+			if err != nil {
+				c.err = err.Error()
+			}
+			sitesMu.Lock()
+			sitesCache[srv.URL] = c
+			sitesMu.Unlock()
+		}
+		out = append(out, view{URL: srv.URL, Sites: c.sites, Error: c.err})
+	}
+	return out, nil
+}
+
+func (s *Server) publishConnect(r *http.Request) (any, error) {
+	var a struct{ URL, Token, Pin string }
+	if err := decode(r, &a); err != nil {
+		return nil, err
+	}
+	sites, err := s.stack.ConnectServer(r.Context(), a.URL, a.Token, a.Pin)
+	var u *stack.UntrustedError
+	if errors.As(err, &u) {
+		return map[string]any{"untrusted": true, "fingerprint": stack.PrettyFingerprint(u.Fingerprint)}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	sitesMu.Lock()
+	sitesCache = map[string]struct {
+		sites []stack.PanelSite
+		err   string
+		at    time.Time
+	}{}
+	sitesMu.Unlock()
+	return map[string]any{"sites": sites}, nil
+}
+
+func (s *Server) publishRemove(r *http.Request) (any, error) {
+	var a struct{ URL string }
+	if err := decode(r, &a); err != nil {
+		return nil, err
+	}
+	return nil, s.stack.Update(func(st *stack.Settings) {
+		var keep []stack.PublishServer
+		for _, x := range st.Servers {
+			if x.URL != a.URL {
+				keep = append(keep, x)
+			}
+		}
+		st.Servers = keep
+		for p, l := range st.Publish {
+			if l.Server == a.URL {
+				delete(st.Publish, p)
+			}
+		}
+	})
+}
+
+func (s *Server) publishLink(r *http.Request) (any, error) {
+	var a struct{ Project, Server, Site string }
+	if err := decode(r, &a); err != nil {
+		return nil, err
+	}
+	in, err := s.info(a.Project)
+	if err != nil {
+		return nil, err
+	}
+	if a.Site == "" { // unlink
+		return nil, s.stack.Update(func(st *stack.Settings) { delete(st.Publish, in.Name) })
+	}
+	srv, ok := s.stack.ServerFor(a.Server)
+	if !ok {
+		return nil, errors.New("connect that server first")
+	}
+	sites, err := stack.PanelSites(r.Context(), srv)
+	if err != nil {
+		return nil, err
+	}
+	for _, x := range sites {
+		if x.ID == a.Site {
+			return nil, s.stack.Update(func(st *stack.Settings) {
+				if st.Publish == nil {
+					st.Publish = map[string]stack.PublishLink{}
+				}
+				st.Publish[in.Name] = stack.PublishLink{Server: srv.URL, Site: x.ID, Domain: x.Domain}
+			})
+		}
+	}
+	return nil, errors.New("the server has no such site for this token")
+}
+
+func (s *Server) publishState(r *http.Request) (any, error) {
+	in, err := s.info(r.PathValue("name"))
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]any{"git": s.stack.Git(in.Dir)}
+	link, ok := s.stack.Settings().Publish[in.Name]
+	if !ok {
+		return out, nil
+	}
+	out["link"] = link
+	if srv, ok := s.stack.ServerFor(link.Server); ok {
+		ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+		defer cancel()
+		d, err := stack.Deploy(ctx, srv, link.Site)
+		if err != nil {
+			out["error"] = err.Error()
+		} else {
+			if len(d.History) > 6 {
+				d.History = d.History[:6]
+			}
+			out["deploy"] = d
+		}
+	}
+	return out, nil
+}
+
+func (s *Server) publishRun(r *http.Request) (any, error) {
+	var a struct{ Name string }
+	if err := decode(r, &a); err != nil {
+		return nil, err
+	}
+	in, err := s.info(a.Name)
+	if err != nil {
+		return nil, err
+	}
+	return s.startJob("publish:"+in.Name, "Publishing "+in.Name, func(j *job, _ stack.Progress) error {
+		u, err := s.stack.Publish(context.Background(), in.Name, func(t string) {
+			s.mu.Lock()
+			j.Step = t
+			s.mu.Unlock()
+		})
+		s.mu.Lock()
+		j.Result = map[string]string{"url": u}
+		s.mu.Unlock()
+		return err
+	})
+}

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OWN DevKit: free portable dev stack for Windows (PHP, Node.js, Python, Go)</title>
-<meta name="description" content="OWN DevKit installs official Windows builds of PHP, Node.js, Python, Go, Java, Bun, Deno, MariaDB, PostgreSQL, Composer, Mailpit, Caddy, Git and portable editors (VS Code, Sublime Text, Neovim, JetBrains IDEs). Several versions side by side, switched with one command, per-project versions in own.toml. No admin rights, no telemetry. Free and open source.">
+<meta name="description" content="OWN DevKit installs official Windows builds of PHP, Node.js, Python, Go, Java, Bun, Deno, MariaDB, PostgreSQL, Composer, Mailpit, Caddy, Git and portable editors (VS Code, Sublime Text, Neovim, JetBrains IDEs). Several versions side by side, switched with one command, per-project versions in own.toml. Hourly incremental backups of projects and databases, and one-click publish to your own server. No admin rights, no telemetry. Free and open source.">
 <link rel="canonical" href="https://zaimzamzuri.github.io/own-devkit/">
 <meta property="og:url" content="https://zaimzamzuri.github.io/own-devkit/">
 <meta property="og:site_name" content="OWN DevKit">
@@ -20,7 +20,7 @@
   "description": "A free, portable web development stack for Windows: official builds of PHP, Node.js, Python, Go, Java, MariaDB, PostgreSQL and more, several versions side by side, with portable editors such as VS Code, kept in one folder or on a USB stick.",
   "url": "https://zaimzamzuri.github.io/own-devkit/",
   "downloadUrl": "https://github.com/zaimzamzuri/own-devkit/releases/latest",
-  "softwareVersion": "0.4.0",
+  "softwareVersion": "0.5.0",
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "Windows 10, Windows 11",
   "isAccessibleForFree": true,
@@ -90,6 +90,22 @@
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "Stop its services, turn its tools off PATH, and delete its folder (%LOCALAPPDATA%\\OWN DevKit, or the portable folder). Nothing else is left behind."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does it back up my projects and databases?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes, once you pick where backups go (another drive, a USB stick or a shared folder): every project and its database, every hour while OWN DevKit is open, or when you press Back up now. They are made with restic: incremental, deduplicated and encrypted, so a backup where nothing changed costs a few kilobytes. node_modules, vendor and .venv are left out, since a project gets them back by itself. Restore brings a project back beside the one you have, never over it, and its database as a .sql file."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I put a project online?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "With Project OWN (Open Web Node), the free control panel for your own Linux server. Connect the site to its Git repository in the panel and make an API token that may deploy it; connect the server in OWN DevKit with that token, link the project to its site, and press Publish. It pushes the commits you haven't pushed, the server deploys them, and you see the deploy through to its end. A public link (a Cloudflare tunnel) is there too, for showing work in progress without a server."
       }
     },
     {
@@ -403,7 +419,7 @@ footer a { color: var(--ink-2); }
 <section class="hero" id="install">
   <div class="wrap">
     <div>
-      <div class="kicker"><span><span class="dot"></span><b>v0.4.0</b></span><span>Windows 10 · 11</span><span>Free and open source</span></div>
+      <div class="kicker"><span><span class="dot"></span><b>v0.5.0</b></span><span>Windows 10 · 11</span><span>Free and open source</span></div>
       <h1><span class="line">Clone it.</span><span class="line">Run it.</span><span class="line accent">Share it.</span></h1>
       <p class="lead">Paste a Git address or drop a folder in: <strong>OWN DevKit</strong> reads what the project is (Laravel, Next.js, Django, Go, WordPress…), installs the PHP, Node.js, Python or database it needs from their makers' official builds, sets it up and runs it at <code>NAME.localhost</code>. Then share it to your phone with a QR code, or with anyone through a public link. Versions live <strong>side by side</strong>, switched with <code>own use php 8.3</code> or a click. Per-project versions in <code>own.toml</code>. Your editor comes along too (VS Code, VSCodium, Sublime Text, Neovim or a JetBrains IDE) with its extensions and settings, so a kit on a USB stick is the same on every PC. No admin rights, nothing you didn't pick, nothing sent home.</p>
       <div class="cmd">
@@ -453,7 +469,9 @@ footer a { color: var(--ink-2); }
           <li><b>Clone and run:</b> paste a Git address; it's cloned, set up and running in one go.</li>
           <li><b>Templates:</b> Laravel, Next.js, Django, Go, or a plain page.</li>
           <li><b>Share:</b> to your phone on the same Wi-Fi with a QR code, to your Tailscale devices, or to anyone with a public link (a Cloudflare tunnel: no account, no router settings).</li>
-          <li><b>Ctrl+K:</b> run, stop, share, switch a version or open anything by typing.</li>
+          <li><b>Backups, every hour:</b> the project and its database, to another drive or a USB stick. Only what changed is stored, encrypted. Restore brings it back beside the one you have, never over it.</li>
+          <li><b>Publish:</b> one click to its site on your <a href="https://zaimzamzuri.github.io/project-own/">Project OWN</a> server: what isn't pushed is pushed, the server deploys it, and you see it through to the end.</li>
+          <li><b>Ctrl+K:</b> run, stop, share, publish, back up, switch a version or open anything by typing.</li>
           <li><b>Your editor</b>, with the project's tools on its PATH.</li>
         </ul>
         <h3>And every tool</h3>
@@ -520,7 +538,7 @@ footer a { color: var(--ink-2); }
       <p class="intro">Each comes from its makers' own downloads, and is checked against a SHA-256 pinned in the OWN DevKit release before anything is unpacked. A file that doesn't match is deleted, never run. Install one, or all of them; a project installs what it needs by itself.</p></div>
     </div>
     <div class="tools-grid" id="toolgrid"></div>
-    <p class="note rv">Versions as of OWN DevKit 0.4.0; each release pins what was current when it was made. PHP is the non-thread-safe x64 build, set up for development: <code>php.ini</code> with curl, fileinfo, gd, intl, mbstring, exif, mysqli, openssl, PDO (MySQL, PostgreSQL, SQLite), sodium and zip on, 512 MB memory, 64 MB uploads, Mozilla's CA list so HTTPS from PHP works, and <code>mail()</code> going to Mailpit.</p>
+    <p class="note rv">Versions as of OWN DevKit 0.5.0; each release pins what was current when it was made. PHP is the non-thread-safe x64 build, set up for development: <code>php.ini</code> with curl, fileinfo, gd, intl, mbstring, exif, mysqli, openssl, PDO (MySQL, PostgreSQL, SQLite), sodium and zip on, 512 MB memory, 64 MB uploads, Mozilla's CA list so HTTPS from PHP works, and <code>mail()</code> going to Mailpit.</p>
   </div>
 </section>
 
@@ -675,7 +693,7 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
       </div>
       <div class="safe rv" style="grid-template-columns:minmax(0,1fr)">
         <div><div class="ic"><svg class="i"><use href="#i-lock"/></svg></div><h3>Checked before it runs</h3><p>Downloads come only from each tool's makers and must match a SHA-256 pinned in the release. A mismatch is deleted, never unpacked.</p></div>
-        <div><div class="ic"><svg class="i"><use href="#i-eye"/></svg></div><h3>Nothing sent home</h3><p>No accounts, no telemetry, no update pings. Nothing runs as administrator.</p></div>
+        <div><div class="ic"><svg class="i"><use href="#i-eye"/></svg></div><h3>Nothing sent home</h3><p>No accounts, no telemetry. The update check only asks GitHub for the latest release, and can be turned off. Nothing runs as administrator.</p></div>
         <div><div class="ic"><svg class="i"><use href="#i-net"/></svg></div><h3>Local means local</h3><p>Services listen only on 127.0.0.1. The window is a page served on 127.0.0.1 behind a random token, so other programs and web pages can't drive it.</p></div>
       </div>
     </div>
@@ -695,6 +713,8 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
       <details><summary>Can I use my own PHP build, or a nightly Node.js?</summary><div><p>Yes: <strong>add your own build</strong> under a tool's row, or <code>own add-local php 8.4.14-mine D:\Builds\php</code>. It's checked to really be that tool, becomes a version of its own, and switches like any other.</p></div></details>
       <details><summary>How do I make it portable?</summary><div><p>Use the portable zip, which has an empty <code>portable.txt</code> next to the program. Everything then lives in that folder: copy it to a USB stick and carry your stack around.</p></div></details>
       <details><summary>How do I uninstall it?</summary><div><p>Stop its services, turn its tools off PATH, and delete its folder (<code>%LOCALAPPDATA%\OWN DevKit</code>, or the portable folder). Nothing else is left behind.</p></div></details>
+      <details><summary>Does it back up my projects and databases?</summary><div><p>Yes, once you pick where backups go (another drive, a USB stick or a shared folder): every project and its database, every hour while OWN DevKit is open, or when you press <strong>Back up now</strong>. They are made with restic: incremental, deduplicated and encrypted, so a backup where nothing changed costs a few kilobytes. <code>node_modules</code>, <code>vendor</code> and <code>.venv</code> are left out, since a project gets them back by itself. Restore brings a project back beside the one you have, never over it, and its database as a <code>.sql</code> file.</p></div></details>
+      <details><summary>How do I put a project online?</summary><div><p>With <a href="https://zaimzamzuri.github.io/project-own/">Project OWN (Open Web Node)</a>, the free control panel for your own Linux server. Connect the site to its Git repository in the panel and make an API token that may deploy it; connect the server in OWN DevKit with that token, link the project to its site, and press <strong>Publish</strong>. It pushes the commits you haven't pushed, the server deploys them, and you see the deploy through to its end. A public link (a Cloudflare tunnel) is there too, for showing work in progress without a server.</p></div></details>
       <details><summary>Is it really free? What's Project OWN?</summary><div><p>Yes: AGPL-3.0, no paid tier, no account. Each tool it installs keeps its own licence. OWN DevKit comes from <a href="https://zaimzamzuri.github.io/project-own/">Project OWN (Open Web Node)</a>, a free control panel for your own Linux server: develop with OWN DevKit on your PC, then host with Project OWN.</p></div></details>
       <details><summary>Mac or Linux?</summary><div><p>Windows only, for now. On a Linux server, Project OWN installs and runs the same kinds of runtimes for your sites and apps.</p></div></details>
     </div>
@@ -709,7 +729,8 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
       <p class="intro">Every release is built by GitHub Actions on Windows, with a SHA-256 list, and written up in the <a href="https://github.com/zaimzamzuri/own-devkit/blob/main/CHANGELOG.md">changelog</a>.</p></div>
     </div>
     <ol class="river rv" reversed>
-      <li class="latest"><span class="v">v0.4.0</span><span class="d">Dec 1</span><p>Projects first: clone and run, templates, Pulse, sharing with a QR code or a public link, Ctrl+K, and a new window.</p></li>
+      <li class="latest"><span class="v">v0.5.0</span><span class="d">Dec 1</span><p>Hourly backups of every project and database (incremental, encrypted), restore beside, and one-click Publish to your Project OWN server.</p></li>
+      <li><span class="v">v0.4.0</span><span class="d">Dec 1</span><p>Projects first: clone and run, templates, Pulse, sharing with a QR code or a public link, Ctrl+K, and a new window.</p></li>
       <li><span class="v">v0.3.0</span><span class="d">Dec 1</span><p>Portable editors (VS Code, JetBrains IDEs and more), Git, exFAT USB sticks, and updates by itself.</p></li>
       <li><span class="v">v0.2.4</span><span class="d">Dec 1</span><p>A redesigned window: a sidebar, one quiet row per tool, details on demand. Mailpit's inbox moves with its port.</p></li>
       <li><span class="v">v0.2.3</span><span class="d">Dec 1</span><p>A smaller, thinner <code>&lt;/&gt;</code> in the icon.</p></li>
@@ -749,7 +770,7 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
   document.querySelectorAll('[data-copy]').forEach(function (b) { b.addEventListener('click', function () { copy(b.getAttribute('data-copy')); }); });
   document.querySelectorAll('[data-copy-pre]').forEach(function (b) { b.addEventListener('click', function () { copy(b.closest('.code').querySelector('pre').textContent.replace(/^PS> /gm, '')); }); });
 
-  // Tools, from OWN DevKit's catalogue (0.4.0).
+  // Tools, from OWN DevKit's catalogue (0.5.0).
   var tools = [
     ['PHP', 'Language', ['8.6', '8.5', '8.4', '8.3', '8.2', '8.1'], 'For Laravel, WordPress and any PHP app, with php.ini set up for development.', 'windows.php.net'],
     ['Node.js', 'Language', ['26', '24', '22'], 'JavaScript on the server, with npm and npx: the long-term-support lines and the current one.', 'nodejs.org'],
@@ -765,6 +786,7 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
     ['Caddy', 'Server', ['2'], 'Each project at http://NAME.localhost: PHP, static files, or forwarded to its dev server.', 'github.com/caddyserver/caddy'],
     ['Git', 'Tool', ['2'], 'Git for Windows. In a portable kit, your name and email live in the kit.', 'gitforwindows.org'],
     ['cloudflared', 'Tool', ['2026'], 'For a project\'s public link: a Cloudflare tunnel, no account needed.', 'github.com/cloudflare/cloudflared'],
+    ['restic', 'Tool', ['0.20'], 'Backups: incremental, deduplicated and encrypted, to another drive or a USB stick.', 'github.com/restic/restic'],
     ['VS Code', 'Editor', ['1'], 'In portable mode: your extensions and settings stay in the kit.', 'code.visualstudio.com'],
     ['VSCodium', 'Editor', ['1'], 'VS Code without the telemetry, portable the same way.', 'github.com/VSCodium'],
     ['Sublime Text', 'Editor', ['4'], 'The portable build, packages and settings in the kit.', 'sublimetext.com'],

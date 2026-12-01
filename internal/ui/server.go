@@ -53,6 +53,7 @@ type job struct {
 	Total  int64  `json:"total"`
 	Step   string `json:"step,omitempty"`
 	Error  string `json:"error,omitempty"`
+	Result any    `json:"result,omitempty"`
 }
 
 func randomHex(n int) string {
@@ -72,6 +73,7 @@ func Start(ctx context.Context, st *stack.Stack, version string) (string, error)
 	srv := &http.Server{Handler: s.routes(), ReadHeaderTimeout: 10 * time.Second}
 	go srv.Serve(ln)
 	go s.updateLoop(ctx)
+	go s.backupLoop(ctx)
 	st.RunPulse(ctx)
 	go st.ResumeShares(ctx)
 	go func() {
@@ -131,6 +133,7 @@ func (s *Server) routes() http.Handler {
 	s.moreRoutes(api)
 	s.projectRoutes(api)
 	s.kitRoutes(api)
+	s.backupRoutes(api)
 	return m
 }
 
@@ -388,6 +391,20 @@ func (s *Server) open(r *http.Request) (any, error) {
 		if a.What == "code" {
 			return nil, s.openEditor(target)
 		}
+	case "site": // the site a project publishes to: its address comes from settings
+		link, ok := set.Publish[a.Name]
+		if !ok || link.Domain == "" || strings.ContainsAny(link.Domain, "/\\ ") {
+			return nil, errors.New("it doesn't publish anywhere yet")
+		}
+		target = "https://" + link.Domain
+	case "backups":
+		target = filepath.Join(s.stack.Root, "data", "backup")
+		if set.Backup.Dest != "" {
+			if _, err := os.Stat(s.stack.BackupRepo()); err == nil {
+				target = s.stack.BackupRepo()
+			}
+		}
+		os.MkdirAll(target, 0o755)
 	case "url":
 		if !strings.HasPrefix(a.Name, "http://127.0.0.1:") && !strings.HasPrefix(a.Name, "http://localhost") {
 			return nil, errors.New("only local pages")

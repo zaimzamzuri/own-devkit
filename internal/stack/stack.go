@@ -71,6 +71,12 @@ type Settings struct {
 	Pins map[string]map[string]string `json:"pins,omitempty"`
 	// Shares: how each project is shared.
 	Shares map[string]Share `json:"shares,omitempty"`
+	// Backup: where backups go and when the last one was.
+	Backup BackupSettings `json:"backup,omitempty"`
+	// Servers are the Project OWN servers to publish to, and Publish the
+	// site each project publishes to.
+	Servers []PublishServer        `json:"servers,omitempty"`
+	Publish map[string]PublishLink `json:"publish,omitempty"`
 }
 
 // Open finds the root (portable if portable.txt is next to the program)
@@ -129,7 +135,8 @@ func (s *Stack) Settings() Settings {
 	defer s.mu.Unlock()
 	c := s.settings
 	c.Active, c.Path, c.Autostart, c.Ports = copyMap(c.Active), copyMap(c.Path), copyMap(c.Autostart), copyMap(c.Ports)
-	c.ProjectPorts, c.Shares = copyMap(c.ProjectPorts), copyMap(c.Shares)
+	c.ProjectPorts, c.Shares, c.Publish = copyMap(c.ProjectPorts), copyMap(c.Shares), copyMap(c.Publish)
+	c.Servers = append([]PublishServer(nil), c.Servers...)
 	pins := map[string]map[string]string{}
 	for k, v := range c.Pins {
 		pins[k] = copyMap(v)

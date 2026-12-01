@@ -28,6 +28,15 @@ func afterInstall(ctx context.Context, t catalog.Tool, dir string) error {
 			}
 		}
 		return nil
+	case "restic":
+		// the release names it after its version: restic_0.20.0_windows_amd64.exe
+		found, _ := filepath.Glob(filepath.Join(dir, "restic_*"))
+		for _, f := range found {
+			if strings.HasSuffix(strings.ToLower(f), ".exe") || !strings.Contains(filepath.Base(f), ".") {
+				return os.Rename(f, filepath.Join(dir, "restic"+exeSuffix))
+			}
+		}
+		return nil
 	case "composer":
 		// composer and composer.bat, so "composer install" works anywhere
 		// PHP is on PATH (cmd, PowerShell, Git Bash).

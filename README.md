@@ -89,7 +89,9 @@ node = "24"
 | **Clone and run** | Paste a Git address: cloned, set up and running in one go. Or start from a template (Laravel, Next.js, Django, Go). |
 | **Pulse** | Visits with status and time, emails caught, PHP warnings with file and line, dev servers' output, live. |
 | **Share it** | To your phone on the same Wi-Fi (with a QR code), to your Tailscale devices, or to anyone with a public link through a Cloudflare tunnel: no account, no router settings. |
-| **Ctrl+K** | Run, stop, share, switch, open, anything, by typing. |
+| **Backups, every hour** | Every project and database to another drive, a USB stick or a shared folder: incremental, deduplicated and encrypted (restic), so months of history stay small. Restore brings a project back beside the one you have, never over it. |
+| **Publish** | One click from a project to its site on your [Project OWN](https://github.com/zaimzamzuri/project-own) server: push what isn't pushed, deploy, follow it to the end. |
+| **Ctrl+K** | Run, stop, share, publish, back up, switch, open, anything, by typing. |
 | **Only what you pick** | Install PHP alone, Node alone, or a whole stack. No bundled web server you'll never use. |
 | **Official builds, checked** | Every tool comes from its makers' own downloads and must match a SHA-256 pinned in the release before anything is unpacked. |
 | **Versions side by side** | Each version lives in its own folder. "In use" is a folder link; switching re-points it, so PATH never changes. |
@@ -123,6 +125,7 @@ node = "24"
 | **Mailpit** | 1 | github.com/axllent/mailpit |
 | **Caddy** | 2 | github.com/caddyserver/caddy |
 | **Git** | 2 (MinGit) | gitforwindows.org |
+| **restic** (for Backups) | 0.20 | github.com/restic/restic |
 | **VS Code** | 1 | code.visualstudio.com |
 | **VSCodium** | 1 | github.com/VSCodium/vscodium |
 | **Sublime Text** | 4 | sublimetext.com |
@@ -266,6 +269,8 @@ The website is in [`docs/`](docs/), published with GitHub Pages.
 ## From your PC to your server
 
 OWN DevKit is part of [Project OWN (Open Web Node)](https://github.com/zaimzamzuri/project-own), a free control panel for your own Linux server. Build on your PC with OWN DevKit, then host the same PHP, Node.js, Python, Ruby and Go apps with Project OWN.
+
+**Publish** joins the two. In the panel, connect the site to its Git repository (the site's Deploy tab) and make an API token that may deploy it (Settings, API tokens). In OWN DevKit, Settings, Project OWN servers, **Connect a server** with the panel's address and that token; a panel with its own certificate shows its fingerprint first, to trust once. Then in the project's **Publish** tab, pick its site and press **Publish**: the commits you haven't pushed are pushed, the server deploys them, and you see the deploy through to its end.
 
 ## License
 

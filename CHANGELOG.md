@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.5.0 (2026-12-01)
+
+**Backups, and Publish to your server.**
+
+- **Backups**: every project and every database, every hour while OWN DevKit is open, or when you press **Back up now**. Pick where they go (another drive, a USB stick, a shared folder); they're kept in a folder called `OWN DevKit backups` there. Only what changed is stored, deduplicated and encrypted by [restic](https://restic.net), so months of history stay small: a backup where nothing changed costs a few kilobytes and seconds. Each project is its own history, with its database (a MariaDB or PostgreSQL dump) saved beside it; the kit's settings, Git identity and all databases are kept too. node_modules, vendor, .venv and build caches are left out, since a project gets them back by itself. Kept: hourly for a day, daily for two weeks, weekly for two months, monthly for a year.
+- **Restore** brings a project back as it was, **beside** the one you have (`shop-restored-2026-12-01-0900`), never over it; its database comes back as a `.sql` file to import when you want it. Every project's sheet has a **History** tab with its backups.
+- The backups' password is made for you and kept in the kit; **The password** shows it, to write down somewhere else, because it's the only way to open them if the kit is lost. restic is fetched with the first backup, pinned to its SHA-256.
+- **Publish**: connect a [Project OWN (Open Web Node)](https://github.com/zaimzamzuri/project-own) server with an API token that may deploy (made in the panel: Settings, API tokens), link a project to its site, and **Publish** pushes the commits you haven't pushed, has the server deploy them, and follows the deploy to its end, with the site's recent deploys in the project's **Publish** tab. It stops, and says why, when there are changes not committed, the server deploys another branch, or the remote has commits you don't. A panel with its own certificate is trusted once you've seen its fingerprint, and only that certificate is accepted from it after that.
+- **Ctrl+K**: Back up now, Publish a project, a project's History.
+- The window reads well whatever is behind it: with Mica, the desktop now shows only as a faint tint, so a bright wallpaper (or Windows' flat fill when transparency effects are off) no longer turns the window grey behind white text. The light theme's buttons are a little deeper, for contrast.
+
 ## v0.4.0 (2026-12-01)
 
 **Projects first.** OWN DevKit is no longer a list of tools to start and stop: it's your projects, and the tools follow.

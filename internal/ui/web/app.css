@@ -18,14 +18,17 @@
 :root[data-theme="light"] {
   --bg: #f5f6f8; --bar: #ffffff; --panel: #ffffff; --panel-2: #f1f3f6; --hover: #eceff3;
   --line: #e3e6eb; --line-2: #d3d8df; --ink: #14171c; --ink-2: #2f3540; --muted: #59616d; --dim: #6b7480;
-  --accent: #e2492f; --accent-2: #c93c24; --accent-ink: #ffffff; --accent-text: #c2341b; --accent-soft: rgba(226, 73, 47, .1);
+  --accent: #cf3d24; --accent-2: #b8331c; --accent-ink: #ffffff; --accent-text: #c2341b; --accent-soft: rgba(226, 73, 47, .1);
   --ok: #15803d; --warn: #a16207; --bad: #dc2626; --info: #2563eb; --violet: #7c3aed;
   --warn-bg: #fff8e6; --warn-line: #f1dca4; --bad-bg: #fef2f2; --bad-line: #f5c2c2;
   --shadow: 0 24px 60px rgba(20, 23, 28, .18);
   color-scheme: light;
 }
-html.mica:not([data-theme="light"]) { --bg: rgba(10, 11, 13, .62); --bar: rgba(12, 14, 17, .5); --panel: rgba(255, 255, 255, .045); --panel-2: rgba(255, 255, 255, .07); }
-html.mica[data-theme="light"] { --bg: rgba(245, 246, 248, .88); --bar: rgba(255, 255, 255, .72); }
+/* Mica shows through only as a tint: whatever is behind the window (a
+   bright desktop, or the flat fill Windows uses when transparency effects
+   are off) must never wash out the text. */
+html.mica:not([data-theme="light"]) { --bg: rgba(10, 11, 13, .94); --bar: rgba(12, 14, 17, .9); --panel: rgba(255, 255, 255, .045); --panel-2: rgba(255, 255, 255, .07); }
+html.mica[data-theme="light"] { --bg: rgba(245, 246, 248, .95); --bar: rgba(255, 255, 255, .9); }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -59,7 +62,7 @@ nav.side { width: 220px; flex: none; padding: 14px 10px; border-right: 1px solid
 .nav:hover { background: var(--hover); color: var(--ink); }
 .nav.on { background: var(--panel-2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-2); }
 .nav .grow { flex: 1; }
-.nav .n { font: 500 11px var(--mono); color: var(--dim); }
+.nav .n { font: 500 11px var(--mono); color: var(--muted); }
 .kitbox { margin-top: auto; border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: var(--panel); display: grid; gap: 7px; font-size: 12px; color: var(--muted); }
 .kitbox b { font: 500 12.5px var(--mono); color: var(--ink); word-break: break-all; }
 .meter { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
@@ -88,7 +91,7 @@ h2.sec { margin: 26px 0 10px; font-size: 12px; font-weight: 500; color: var(--mu
 .dot.warn { background: var(--warn); } .dot.bad { background: var(--bad); }
 .chip { font: 500 11px var(--mono); padding: 3px 8px; border-radius: 6px; background: var(--panel-2); color: var(--ink-2); white-space: nowrap; }
 .chip.accent { background: var(--accent-soft); color: var(--accent-text); }
-input[type=text], input[type=number], input[type=search], select { min-height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--line-2); background: var(--panel); outline: none; }
+input[type=text], input[type=password], input[type=number], input[type=search], select { min-height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--line-2); background: var(--panel); outline: none; }
 input:focus, select:focus { border-color: var(--accent); }
 ::placeholder { color: var(--dim); }
 .field { display: grid; gap: 6px; margin-bottom: 12px; }
@@ -145,8 +148,9 @@ html.mica .sheet { background: #0f1114; } html.mica[data-theme="light"] .sheet {
 .proc .what code { font-size: 12.5px; }
 .log { font: 12px/1.65 var(--mono); color: var(--ink-2); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; white-space: pre-wrap; word-break: break-word; max-height: 300px; overflow: auto; }
 html.mica .log { background: rgba(0, 0, 0, .3); }
-.kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 13px; }
-.kv dt { color: var(--muted); } .kv dd { margin: 0; font-family: var(--mono); font-size: 12.5px; text-align: right; }
+.kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; font-size: 13px; }
+.kv dt { color: var(--muted); white-space: nowrap; } .kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font-family: var(--mono); font-size: 12.5px; text-align: right; }
+.field select, .field input { width: 100%; min-width: 0; }
 .share { display: grid; gap: 8px; }
 .share .head { display: flex; align-items: center; gap: 12px; }
 .share .head div { flex: 1; display: grid; gap: 2px; }
@@ -178,6 +182,14 @@ html.mica .log { background: rgba(0, 0, 0, .3); }
 .list { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); overflow: hidden; }
 .trow { display: grid; grid-template-columns: 36px minmax(140px, 1.2fr) minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); }
 .trow:first-child { border-top: 0; }
+/* a backup run: its projects open under it */
+.run { border-top: 1px solid var(--line); } .run:first-child { border-top: 0; }
+.run > summary { list-style: none; display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr) auto 14px; gap: 12px; align-items: center; padding: 10px 14px; cursor: pointer; }
+.run > summary::-webkit-details-marker { display: none; }
+.run > summary:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.run > summary .nm b { display: block; font-size: 14px; font-weight: 600; } .run > summary .nm span { font-size: 12px; color: var(--muted); }
+.run .chev { color: var(--dim); font-size: 18px; line-height: 1; transition: transform .15s; } .run[open] .chev { transform: rotate(90deg); }
+.run > .trow { border-top: 1px dashed var(--line); padding-left: 30px; background: color-mix(in srgb, var(--ink) 2%, transparent); }
 .trow .nm b { display: block; font-size: 14px; font-weight: 600; } .trow .nm span { font-size: 12px; color: var(--muted); }
 .trow .ctl { display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
 .mark { width: 36px; height: 36px; border-radius: 9px; display: grid; place-items: center; font: 600 11px var(--mono); background: var(--panel-2); color: var(--ink-2); }

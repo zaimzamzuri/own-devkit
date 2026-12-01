@@ -36,6 +36,8 @@ const ICONS = {
   branch: '<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10M18 9a6 6 0 0 1-6 6H6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  history: '<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5"/><path d="M12 7.5V12l3 2"/>',
+  upload: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
 };
 function ico(name, size = 16) {
@@ -143,7 +145,7 @@ function render() {
   const d = S.d;
   if (!d) return;
   const running = S.projects.filter((p) => p.state.running).length;
-  const page = { projects: projectsPage, pulse: pulsePage, kit: kitPage, settings: settingsPage }[S.view]();
+  const page = { projects: projectsPage, pulse: pulsePage, kit: kitPage, backups: backupsPage, settings: settingsPage }[S.view]();
   const app = document.getElementById('app');
   const scroll = document.querySelector('.page')?.scrollTop || 0;
   app.replaceChildren(
@@ -159,6 +161,7 @@ function render() {
         navBtn('projects', 'Projects', 'folder', S.projects.length || null),
         navBtn('pulse', 'Pulse', 'pulse', null, running ? h('span', { class: 'dot ok' }) : null),
         navBtn('kit', 'My kit', 'kit'),
+        navBtn('backups', 'Backups', 'history', null, B.state && B.state.busy ? h('span', { class: 'dot ok' }) : null),
         navBtn('settings', 'Settings', 'gear'),
         h('div', { class: 'kitbox' }, h('span', {}, d.portable ? 'This kit runs from' : 'Installed for you in'), h('b', { title: d.root }, shortPath(d.root)),
           h('span', {}, d.portable ? 'Plug it in anywhere: tools, editor, projects and you come along.' : 'Your own AppData, no admin rights.'))),
@@ -345,9 +348,9 @@ function drawSheet() {
         h('button', { class: 'btn', onclick: () => act(api('POST', '/api/open', { what: 'code', name: p.name })) }, ico('code', 15), editorTitle()),
         h('button', { class: 'btn', onclick: () => act(api('POST', '/api/terminal', { name: p.name })) }, ico('terminal', 15), 'Terminal'),
         h('button', { class: 'btn icon', title: 'Folder', 'aria-label': 'Open its folder', onclick: () => act(api('POST', '/api/open', { what: 'project', name: p.name })) }, ico('folder', 15))),
-      h('div', { class: 'tabs', role: 'tablist' }, [['run', 'Run'], ['share', 'Share']].map(([id, t]) =>
-        h('button', { class: S.tab === id ? 'tab on' : 'tab', role: 'tab', 'aria-selected': S.tab === id ? 'true' : 'false', onclick: () => { S.tab = id; drawSheet(); loadSheet(); } }, t)))),
-    h('div', { class: 'sheet-body' }, S.tab === 'run' ? runTab(p) : shareTab(p)));
+      h('div', { class: 'tabs', role: 'tablist' }, [['run', 'Run'], ['share', 'Share'], ['publish', 'Publish'], ['history', 'History']].map(([id, t]) =>
+        h('button', { class: S.tab === id ? 'tab on' : 'tab', role: 'tab', 'aria-selected': S.tab === id ? 'true' : 'false', onclick: () => { S.tab = id; if (id === 'publish') delete B.pub[p.name]; if (id === 'history') loadBackups(); drawSheet(); loadSheet(); } }, t)))),
+    h('div', { class: 'sheet-body' }, { run: runTab, share: shareTab, publish: publishTab, history: historyTab }[S.tab](p)));
   document.body.append(h('div', { class: 'scrim sheet-scrim', onclick: closeSheet }), sheet);
 }
 
@@ -618,6 +621,7 @@ function settingsPage() {
           u.available ? h('button', { class: 'btn sm primary', onclick: updateNow }, 'Update and restart') : null,
           toggle(u.auto, 'Check once a day', (on) => act(api('POST', '/api/settings', { updateCheck: on })))),
         h('p', { class: 'small muted' }, 'A check asks GitHub which release is the latest; nothing about you or this PC is sent. An update is checked against its SHA-256 list.')]),
+    serversPanel(),
     h('section', { class: 'panel' }, h('h2', {}, 'About'),
       h('p', {}, `OWN DevKit ${d.version}, part of Project OWN (Open Web Node). Free and open source under the AGPL-3.0.`),
       h('p', { class: 'small muted' }, `Tools come from their makers' own downloads, checked against a SHA-256 pinned in this release (list of ${d.catalog}). Apart from those, the update check and the links you turn on, nothing is sent anywhere, and nothing runs as administrator.`))];
@@ -638,8 +642,11 @@ function commands() {
     add('Open', `Terminal in ${p.name}`, '', () => act(api('POST', '/api/terminal', { name: p.name })));
     if (p.url) add('Share', `Share ${p.name} to my phone`, 'QR', () => { openSheet(p.name, 'share'); if (!p.network) task(api('POST', '/api/projects/share', { name: p.name, network: true }), 'Sharing on your networks').then(loadSheet); });
     if (p.url) add('Share', `Public link for ${p.name}`, 'Cloudflare', () => { openSheet(p.name, 'share'); if (!p.public) task(api('POST', '/api/projects/share', { name: p.name, public: true }), 'Getting a public link').then(loadSheet); });
+    if (p.publish) add('Publish', `Publish ${p.name}`, p.publish, () => { openSheet(p.name, 'publish'); publish(p.name); });
+    add('Project', `History of ${p.name}`, 'backups', () => openSheet(p.name, 'history'));
     add('Project', `Show ${p.name}`, p.title, () => openSheet(p.name));
   }
+  add('Backups', 'Back up now', 'every project and database', () => { go('backups'); backupNow(); });
   for (const [id, t] of TEMPLATES) if (id) add('New', `New ${t} project`, '', () => newProject(id));
   add('New', 'Clone from Git…', '', () => { go('projects'); setTimeout(() => document.querySelector('.clone input')?.focus(), 30); });
   for (const t of S.d.tools) {
@@ -648,7 +655,7 @@ function commands() {
     if (!installedOf(t).length) add('Add', `Add ${t.title}`, t.kind, () => install(t, (t.versions.find((v) => v.line) || t.versions[0]).version));
     if (t.kind === 'editor' && t.active && t.name !== S.d.editor) add('Kit', `Open projects in ${t.title}`, '', () => act(api('POST', '/api/settings', { editor: t.name }), `Projects open in ${t.title}`));
   }
-  for (const [v, t] of [['projects', 'Projects'], ['pulse', 'Pulse'], ['kit', 'My kit'], ['settings', 'Settings']]) add('Go', t, '', () => go(v));
+  for (const [v, t] of [['projects', 'Projects'], ['pulse', 'Pulse'], ['kit', 'My kit'], ['backups', 'Backups'], ['settings', 'Settings']]) add('Go', t, '', () => go(v));
   add('Go', 'Light or dark', '', toggleTheme);
   if (!(S.d.update || {}).dev) add('Go', 'Check for updates', '', () => act(api('POST', '/api/update/check', {}), 'Checked'));
   return out;
@@ -699,5 +706,9 @@ setInterval(pollPulse, 1500);
 setInterval(() => {
   const a = document.activeElement;
   const typing = a && (a.tagName === 'INPUT' || a.tagName === 'SELECT' || a.tagName === 'TEXTAREA');
-  if (!document.hidden && !typing && !pal && !document.querySelector('.modal-bg')) { refresh(); if (S.sel) loadSheet(); }
+  if (!document.hidden && !typing && !pal && !document.querySelector('.modal-bg')) {
+    refresh(); if (S.sel) loadSheet();
+    // backups: their list asks restic, so every half minute is plenty
+    if ((S.view === 'backups' || S.tab === 'history') && Date.now() - (B.at || 0) > (B.state && B.state.busy ? 5000 : 30000)) loadBackups();
+  }
 }, 4000);
