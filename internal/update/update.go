@@ -165,6 +165,47 @@ func Fetch(ctx context.Context, rel Release, dir string, get Download, progress 
 	return out, nil
 }
 
+// CatalogTag is the release that carries the signed tool list (see
+// catalog/signed.go): a prerelease, never "latest", replaced each day by
+// .github/workflows/catalog.yml.
+const CatalogTag = "catalog"
+
+// ErrNoCatalog means no signed tool list has been published yet.
+var ErrNoCatalog = errors.New("no signed tool list has been published yet")
+
+// FetchCatalog downloads the signed tool list and its signature. It checks
+// nothing: catalog.Accept does.
+func FetchCatalog(ctx context.Context) (data, sig []byte, err error) {
+	base := Web + "/" + Repo + "/releases/download/" + CatalogTag + "/"
+	get := func(name string, limit int64) ([]byte, error) {
+		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, base+name, nil)
+		req.Header.Set("User-Agent", userAgent)
+		resp, err := client.Do(req)
+		if err != nil {
+			return nil, fmt.Errorf("couldn't reach GitHub: %w", err)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode == http.StatusNotFound {
+			return nil, ErrNoCatalog
+		}
+		if resp.StatusCode != http.StatusOK {
+			return nil, fmt.Errorf("GitHub answered %s for the tool list", resp.Status)
+		}
+		b, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+		if err == nil && int64(len(b)) > limit {
+			err = errors.New("the tool list is too big")
+		}
+		return b, err
+	}
+	if data, err = get("catalog.json", 8<<20); err != nil {
+		return nil, nil, err
+	}
+	if sig, err = get("catalog.json.sig", 1<<10); err != nil {
+		return nil, nil, err
+	}
+	return data, sig, nil
+}
+
 func small(ctx context.Context, url string) (string, error) {
 	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	req.Header.Set("User-Agent", userAgent)

@@ -732,11 +732,25 @@ function settingsPage() {
           u.available && !u.via ? h('button', { class: 'btn sm primary', onclick: updateNow }, 'Update and restart') : null,
           toggle(u.auto, 'Check once a day', (on) => act(api('POST', '/api/settings', { updateCheck: on })))),
         u.via ? h('p', { class: 'small' }, 'Installed with a package manager, which updates it: ', h('code', {}, u.via), '.') : null,
-        h('p', { class: 'small muted' }, 'A check asks GitHub which release is the latest; nothing about you or this PC is sent. An update is checked against its SHA-256 list.')]),
+        h('p', { class: 'small muted' }, 'A check asks GitHub which release is the latest; nothing about you or this PC is sent. An update is checked against its SHA-256 list.')],
+      toolsRow(u.tools)),
     serversPanel(),
     h('section', { class: 'panel' }, h('h2', {}, 'About'),
       h('p', {}, `OWN DevKit ${d.version}, part of Project OWN (Open Web Node). Free and open source under the AGPL-3.0.`),
-      h('p', { class: 'small muted' }, `Tools come from their makers' own downloads, checked against a SHA-256 pinned in this release (list of ${d.catalog}). Apart from those, the update check and the links you turn on, nothing is sent anywhere, and nothing runs as administrator.`))];
+      h('p', { class: 'small muted' }, `Tools come from their makers' own downloads, each checked against a SHA-256 pinned in the tool list (of ${(d.catalog || '').slice(0, 10)}). Apart from those, the update check and the links you turn on, nothing is sent anywhere, and nothing runs as administrator.`))];
+}
+
+// toolsRow is the tool list's date, and a look for newer tool versions.
+function toolsRow(t) {
+  if (!t) return null;
+  const date = new Date((t.date || '').length === 10 ? t.date + 'T00:00:00Z' : t.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  const when = t.checked ? new Date(t.checked).toLocaleString() : null;
+  return h('div', { style: { marginTop: '16px' } },
+    h('p', {}, h('b', {}, 'Tool versions: '), t.updated ? `the signed list of ${date}, newer than the one this release came with.` : `the list this release came with, of ${date}.`),
+    t.signing ? h('div', { class: 'row' },
+      h('button', { class: 'btn sm', onclick: () => act(api('POST', '/api/tools/check', {}), 'Checked') }, 'Check for new tool versions'),
+      h('span', { class: 'small muted' }, t.error ? `Couldn't check: ${t.error}` : when ? `Checked ${when}.` : '')) : null,
+    h('p', { class: 'small muted' }, 'Once a day, with the update check, OWN DevKit fetches the tool list from GitHub. It takes newer versions of its tools from it only when the list\'s signature checks out with the key built into OWN DevKit, and each download is still checked against its SHA-256.'));
 }
 
 // ------------------------------------------------------------ Ctrl+K

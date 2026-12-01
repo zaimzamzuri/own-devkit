@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/zaimzamzuri/own-devkit/internal/catalog"
 	"github.com/zaimzamzuri/own-devkit/internal/stack"
 	"github.com/zaimzamzuri/own-devkit/internal/update"
 )
@@ -27,6 +28,9 @@ type updateState struct {
 	latest  *update.Release
 	checked time.Time
 	err     string
+	// the signed tool list (newer tool versions between releases)
+	toolsChecked time.Time
+	toolsErr     string
 }
 
 // updatedBy is the command that updates OWN DevKit when a package manager
@@ -75,7 +79,44 @@ func (s *Server) updateView() map[string]any {
 	if s.upd.latest != nil && update.Newer(s.version, s.upd.latest.Tag) {
 		v["available"] = s.upd.latest
 	}
+	tools := map[string]any{"date": catalog.All().Generated, "updated": catalog.Updated(), "signing": catalog.Signing()}
+	if !s.upd.toolsChecked.IsZero() {
+		tools["checked"] = s.upd.toolsChecked.UTC().Format(time.RFC3339)
+	}
+	if s.upd.toolsErr != "" {
+		tools["error"] = s.upd.toolsErr
+	}
+	v["tools"] = tools
 	return v
+}
+
+// refreshTools fetches the signed tool list and, if it checks out and is
+// newer than the one in use, takes its newer tool versions and keeps it.
+func (s *Server) refreshTools(ctx context.Context) {
+	if !catalog.Signing() {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	data, sig, err := update.FetchCatalog(ctx)
+	if err == nil {
+		err = s.stack.KeepCatalog(data, sig)
+	}
+	if errors.Is(err, catalog.ErrNotNewer) || errors.Is(err, update.ErrNoCatalog) {
+		err = nil
+	}
+	s.upd.mu.Lock()
+	defer s.upd.mu.Unlock()
+	s.upd.toolsChecked, s.upd.toolsErr = time.Now(), ""
+	if err != nil {
+		s.upd.toolsErr = err.Error()
+	}
+}
+
+// toolsCheck looks for newer tool versions now.
+func (s *Server) toolsCheck(r *http.Request) (any, error) {
+	s.refreshTools(r.Context())
+	return s.updateView(), nil
 }
 
 func (s *Server) checkNow(ctx context.Context) {
@@ -92,11 +133,10 @@ func (s *Server) checkNow(ctx context.Context) {
 	s.upd.err, s.upd.latest = "", &rel
 }
 
-// updateLoop looks once soon after the start, then once a day.
+// updateLoop looks once soon after the start, then once a day: for newer
+// tool versions, and (in a release, not a development build) for a newer
+// OWN DevKit.
 func (s *Server) updateLoop(ctx context.Context) {
-	if update.Dev(s.version) {
-		return
-	}
 	wait := 20 * time.Second
 	for {
 		select {
@@ -105,7 +145,11 @@ func (s *Server) updateLoop(ctx context.Context) {
 		case <-time.After(wait):
 		}
 		wait = 24 * time.Hour
-		if !s.stack.Settings().NoUpdateCheck {
+		if s.stack.Settings().NoUpdateCheck {
+			continue
+		}
+		s.refreshTools(ctx)
+		if !update.Dev(s.version) {
 			s.checkNow(ctx)
 		}
 	}

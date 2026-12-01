@@ -160,3 +160,37 @@ func TestUnpackRefusesFolders(t *testing.T) {
 		t.Error("a path outside the folder was accepted")
 	}
 }
+
+func TestFetchCatalog(t *testing.T) {
+	big := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/" + Repo + "/releases/download/" + CatalogTag + "/catalog.json":
+			if big {
+				w.Write(make([]byte, 9<<20))
+				return
+			}
+			w.Write([]byte(`{"generated":"2026-12-01T03:00:00Z"}`))
+		case "/" + Repo + "/releases/download/" + CatalogTag + "/catalog.json.sig":
+			w.Write(make([]byte, 64))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	old := Web
+	Web = srv.URL
+	defer func() { Web = old }()
+	data, sig, err := FetchCatalog(context.Background())
+	if err != nil || !strings.Contains(string(data), "2026-12-01T03") || len(sig) != 64 {
+		t.Fatalf("fetch: %v %q %d", err, data, len(sig))
+	}
+	big = true
+	if _, _, err := FetchCatalog(context.Background()); err == nil || !strings.Contains(err.Error(), "too big") {
+		t.Errorf("a 9 MB list: %v", err)
+	}
+	Web = srv.URL + "/nothing"
+	if _, _, err := FetchCatalog(context.Background()); err != ErrNoCatalog {
+		t.Errorf("none published: %v", err)
+	}
+}

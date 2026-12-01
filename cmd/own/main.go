@@ -16,6 +16,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -25,6 +26,7 @@ import (
 
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
 	"github.com/zaimzamzuri/own-devkit/internal/stack"
+	"github.com/zaimzamzuri/own-devkit/internal/update"
 )
 
 var version = "dev"
@@ -311,6 +313,30 @@ func run(args []string) error {
 			return err
 		}
 		fmt.Printf("Your %s %s is added. In use: %s\n", t.Title, arg(2), st.Active(t.Name))
+	case "catalog":
+		if arg(1) == "update" {
+			data, sig, err := update.FetchCatalog(ctx)
+			if err == nil {
+				err = st.KeepCatalog(data, sig)
+			}
+			switch {
+			case errors.Is(err, catalog.ErrNotNewer):
+				fmt.Println("The tool list in use is the newest.")
+			case err != nil:
+				return err
+			default:
+				fmt.Println("Took the newer tool list.")
+			}
+		}
+		from := "the one this OWN DevKit came with"
+		if catalog.Updated() {
+			from = "signed, newer than the one this OWN DevKit came with"
+		}
+		fmt.Printf("Tool list of %s (%s).\n", catalog.All().Generated, from)
+		if !catalog.Signing() {
+			fmt.Println("This OWN DevKit has no key to check signed tool lists with, so it uses its own.")
+		}
+		return nil
 	case "ext":
 		v := st.Active("php")
 		if v == "" {
@@ -382,7 +408,7 @@ func setUp(ctx context.Context, st *stack.Stack, wants []want, start []string) e
 
 func list(st *stack.Stack) error {
 	set := st.Settings()
-	fmt.Printf("OWN DevKit %s · %s%s\n\n", version, st.Root, map[bool]string{true: " (portable)", false: ""}[st.Portable])
+	fmt.Printf("OWN DevKit %s · %s%s · tool list of %s\n\n", version, st.Root, map[bool]string{true: " (portable)", false: ""}[st.Portable], catalog.All().Generated)
 	for _, t := range catalog.All().Tools {
 		inst := st.Installed(t.Name)
 		active := st.Active(t.Name)
@@ -477,6 +503,7 @@ const usage = `OWN DevKit: your web dev stack on Windows. Pick only what you nee
   own stack load FILE         set up a stack someone saved
   own add-local TOOL VER PATH your own build, from a folder or a zip
   own ext [on|off NAME]       the PHP in use's extensions
+  own catalog [update]        the tool list in use, or fetch the newest signed one
 
 own.toml, in a project folder, keeps that project's versions:
 

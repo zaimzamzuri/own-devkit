@@ -108,14 +108,21 @@ func Open() (*Stack, error) {
 		return nil, err
 	}
 	dir := filepath.Dir(exe)
-	if _, err := os.Stat(filepath.Join(dir, "portable.txt")); err == nil {
-		return OpenAt(dir, true)
+	root, portable := dir, true
+	if _, err := os.Stat(filepath.Join(dir, "portable.txt")); err != nil {
+		base := os.Getenv("LOCALAPPDATA")
+		if base == "" {
+			base, _ = os.UserConfigDir()
+		}
+		root, portable = filepath.Join(base, "OWN DevKit"), false
 	}
-	base := os.Getenv("LOCALAPPDATA")
-	if base == "" {
-		base, _ = os.UserConfigDir()
+	s, err := OpenAt(root, portable)
+	if err != nil {
+		return nil, err
 	}
-	return OpenAt(filepath.Join(base, "OWN DevKit"), false)
+	// newer tool versions this kit took from a signed list
+	s.LoadCatalog()
+	return s, nil
 }
 
 // OpenAt opens a stack in a given folder.

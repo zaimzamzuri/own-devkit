@@ -131,6 +131,7 @@ func (s *Server) routes() http.Handler {
 	api("POST /api/settings", s.settings)
 	api("POST /api/update/check", s.updateCheck)
 	api("POST /api/update", s.updateInstall)
+	api("POST /api/tools/check", s.toolsCheck)
 	s.moreRoutes(api)
 	s.projectRoutes(api)
 	s.kitRoutes(api)
