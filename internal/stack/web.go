@@ -30,12 +30,16 @@ type webSite struct {
 	Proxy int    // its dev server's port, for proxy
 	Share int    // its share port, 0 when it isn't shared
 	Open  bool   // the share port answers on every network
+	// Apache is the port Apache serves it on, behind Caddy, when Apache
+	// serves PHP projects (0 otherwise).
+	Apache int
 }
 
 // webPlan is every project's address, as things are now.
 func (s *Stack) webPlan() []webSite {
 	var out []webSite
 	shares := s.Settings().Shares
+	apache := s.ApacheServesPHP()
 	for _, in := range project.Scan(s.Settings().Projects) {
 		w := webSite{Name: in.Name, Host: siteName(in.Name) + ".localhost", Serve: in.Serve, Root: in.Root}
 		switch in.Serve {
@@ -47,6 +51,8 @@ func (s *Stack) webPlan() []webSite {
 		case "php":
 			if w.PHP = s.versionFor("php", in.Dir); w.PHP == "" {
 				w.Serve = "static"
+			} else if apache {
+				w.Apache = s.ProjectPort(in.Name)
 			}
 		case "proxy":
 			w.Proxy = s.ProjectPort(in.Name)
@@ -100,6 +106,9 @@ func (s *Stack) startWeb(dir string, port int) error {
 				return fmt.Errorf("PHP %s's workers didn't start: %w", v, err)
 			}
 		}
+	}
+	if err := s.startApache(sites, workers); err != nil {
+		return err
 	}
 	https := s.HTTPSPort()
 	if err := os.WriteFile(filepath.Join(data, "index", "index.html"), []byte(indexPage(sites, tools, s.toolURL)), 0o644); err != nil {
@@ -168,6 +177,13 @@ func caddyfile(data string, port, https int, sites []webSite, php map[string][]s
 	q := func(p string) string { return `"` + filepath.ToSlash(p) + `"` }
 	logTo := fmt.Sprintf("\tlog {\n\t\toutput file %s {\n\t\t\troll_size 10MiB\n\t\t\troll_keep 2\n\t\t}\n\t\tformat json\n\t}\n", q(filepath.Join(data, "access.log")))
 	handle := func(b *strings.Builder, w webSite) {
+		switch {
+		case w.Apache > 0:
+			// Apache serves it (its .htaccess rules work), told by the
+			// X-Forwarded headers Caddy adds how the visit came
+			fmt.Fprintf(b, "\tencode gzip\n\treverse_proxy 127.0.0.1:%d\n", w.Apache)
+			return
+		}
 		switch w.Serve {
 		case "proxy":
 			// The dev server sees its own address, so Vite and friends

@@ -78,6 +78,9 @@ type Settings struct {
 	// site each project publishes to.
 	Servers []PublishServer        `json:"servers,omitempty"`
 	Publish map[string]PublishLink `json:"publish,omitempty"`
+	// PHPServer is what serves PHP projects behind Caddy: "" for Caddy
+	// itself, "apache" for Apache (their .htaccess rules work).
+	PHPServer string `json:"phpServer,omitempty"`
 	// HTTPS: projects also answer at https://NAME.localhost (on HTTPSPort,
 	// 443 when it's 0), with certificates from the web server's own
 	// authority, and their links use it.

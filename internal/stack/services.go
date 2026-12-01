@@ -335,6 +335,7 @@ func (s *Stack) Stop(ctx context.Context, t catalog.Tool) error {
 	if !s.ours(t) {
 		// Never anything else's: another program may hold the same port.
 		if t.Name == "caddy" {
+			s.stopPIDs("apache")
 			s.stopPIDs("php-cgi")
 		}
 		return nil
@@ -365,6 +366,7 @@ func (s *Stack) Stop(ctx context.Context, t catalog.Tool) error {
 		s.stopPIDs(t.Name)
 	case "caddy":
 		s.stopPIDs("caddy")
+		s.stopPIDs("apache")
 		s.stopPIDs("php-cgi")
 	default:
 		s.stopPIDs(t.Name)

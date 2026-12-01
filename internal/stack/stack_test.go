@@ -360,3 +360,31 @@ func TestMySQLStandsIn(t *testing.T) {
 		t.Errorf("Adminer on MySQL = %s", u)
 	}
 }
+
+func TestApache(t *testing.T) {
+	sites := []webSite{
+		{Name: "blog", Host: "blog.localhost", Serve: "php", Root: "/dk/www/blog", PHP: "8.4.28", Apache: 3104},
+		{Name: "landing", Host: "landing.localhost", Serve: "static", Root: "/dk/www/landing"},
+	}
+	php := phpWorkerPorts([]string{"8.4.28"})
+	conf := apacheConf("/dk/tools/apache/2.4.71", "/dk/data/apache", "/dk/logs", sites, php, func(m string) bool { return m != "remoteip" })
+	for _, want := range []string{`ServerRoot "/dk/tools/apache/2.4.71"`, "LoadModule rewrite_module modules/mod_rewrite.so", "LoadModule proxy_fcgi_module modules/mod_proxy_fcgi.so",
+		"Listen 127.0.0.1:3104", "<VirtualHost 127.0.0.1:3104>", "ServerName blog.localhost", "AllowOverride All", `SetEnvIf X-Forwarded-Proto "^https$" HTTPS=on`,
+		"<Proxy \"balancer://php-8.4.28/\">\n\tBalancerMember \"fcgi://127.0.0.1:9100\"", `SetHandler "proxy:balancer://php-8.4.28/"`,
+		"ProxyFCGIBackendType GENERIC", `SCRIPT_FILENAME "$1"`, "Require all denied"} {
+		if !strings.Contains(conf, want) {
+			t.Errorf("httpd.conf lacks %q:\n%s", want, conf)
+		}
+	}
+	if strings.Contains(conf, "landing") || strings.Contains(conf, "remoteip") || strings.Contains(conf, "Listen 0.0.0.0") || strings.Contains(conf, "Listen 80") {
+		t.Errorf("httpd.conf serves more than it should:\n%s", conf)
+	}
+	c := caddyfile("/dk/data/caddy", 80, 0, sites, php, nil)
+	if !strings.Contains(c, "http://blog.localhost {") || !strings.Contains(c, "reverse_proxy 127.0.0.1:3104") || strings.Contains(c, "php_fastcgi") {
+		t.Errorf("Caddy doesn't hand blog to Apache:\n%s", c)
+	}
+	s, _ := OpenAt(t.TempDir(), true)
+	if s.ApacheServesPHP() || s.SetPHPServer(true) == nil {
+		t.Error("Apache serves PHP without being in the kit")
+	}
+}

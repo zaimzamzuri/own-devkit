@@ -232,7 +232,7 @@ func (s *Server) state(r *http.Request) (any, error) {
 		editor = t.Name
 	}
 	return map[string]any{"version": s.version, "root": s.stack.Root, "portable": s.stack.Portable, "catalog": catalog.All().Generated,
-		"editor": editor, "update": s.updateView(), "noLinks": s.stack.NoLinks, "mica": Mica, "desktop": s.desktopView(), "https": s.httpsView(),
+		"editor": editor, "update": s.updateView(), "noLinks": s.stack.NoLinks, "mica": Mica, "desktop": s.desktopView(), "https": s.httpsView(), "phpServer": set.PHPServer,
 		"projectsDir": set.Projects, "webPort": set.WebPort, "tools": tools, "projects": projects, "windows": runtime.GOOS == "windows"}, nil
 }
 

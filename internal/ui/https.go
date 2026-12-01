@@ -8,12 +8,51 @@ import (
 	"time"
 
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
+	"github.com/zaimzamzuri/own-devkit/internal/stack"
 )
 
 func (s *Server) httpsRoutes(api func(string, func(*http.Request) (any, error))) {
 	api("POST /api/https", s.setHTTPS)
 	api("POST /api/https/trust", s.trustHTTPS)
 	api("POST /api/dbtool", s.openDBTool)
+	api("POST /api/phpserver", s.setPHPServer)
+}
+
+// setPHPServer has Apache serve PHP projects (added first if it isn't in
+// the kit), or Caddy itself, and restarts the web server if it runs.
+func (s *Server) setPHPServer(r *http.Request) (any, error) {
+	var a struct {
+		Apache bool `json:"apache"`
+	}
+	if err := decode(r, &a); err != nil {
+		return nil, err
+	}
+	return s.startJob("caddy", map[bool]string{true: "Serving PHP with Apache", false: "Serving PHP with Caddy"}[a.Apache], func(j *job, progress stack.Progress) error {
+		ctx := context.Background()
+		if a.Apache && s.stack.Active("apache") == "" {
+			s.mu.Lock()
+			j.Step = "Getting Apache"
+			s.mu.Unlock()
+			t, err := catalog.Get("apache")
+			if err != nil {
+				return err
+			}
+			b, err := t.Find("")
+			if err != nil {
+				return err
+			}
+			if err := s.stack.Install(ctx, t, b, progress); err != nil {
+				return err
+			}
+		}
+		if err := s.stack.SetPHPServer(a.Apache); err != nil {
+			return err
+		}
+		s.mu.Lock()
+		j.Step = "Restarting the web server"
+		s.mu.Unlock()
+		return s.restartWeb(ctx)
+	})
 }
 
 // httpsView is what the Settings page shows about HTTPS.

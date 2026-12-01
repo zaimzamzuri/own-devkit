@@ -114,7 +114,7 @@ function toggle(checked, label, onchange, title) {
 // ------------------------------------------------------------ state
 
 const S = { view: 'projects', sel: null, tab: 'run', d: null, projects: [], presets: [], pulse: [], seq: 0, log: null, share: null, kit: 'editors', open: null, ext: {}, extAll: false };
-const MARK = { php: 'php', node: 'js', python: 'py', go: 'go', java: 'jdk', bun: 'bun', deno: 'dno', composer: 'cmp', mariadb: 'mdb', postgresql: 'pg', garnet: 'kv', sqlite: 'sq3', dotnet: 'net', mysql: 'my', ruby: 'rb', '7zip': '7z', adminer: 'adm', phpmyadmin: 'pma', mailpit: '@', caddy: 'web',
+const MARK = { php: 'php', node: 'js', python: 'py', go: 'go', java: 'jdk', bun: 'bun', deno: 'dno', composer: 'cmp', mariadb: 'mdb', postgresql: 'pg', garnet: 'kv', sqlite: 'sq3', dotnet: 'net', mysql: 'my', ruby: 'rb', apache: 'apa', '7zip': '7z', adminer: 'adm', phpmyadmin: 'pma', mailpit: '@', caddy: 'web',
   git: 'git', cloudflared: 'cf', vscode: 'VS', vscodium: 'Vo', sublime: 'ST', notepadpp: 'N++', neovim: 'nv', phpstorm: 'PS', webstorm: 'WS', pycharm: 'PC', intellij: 'IJ', goland: 'GO' };
 const tool = (name) => S.d && S.d.tools.find((t) => t.name === name);
 const installedOf = (t) => t.versions.filter((v) => v.installed);
@@ -380,7 +380,7 @@ function runTab(p) {
       h('div', { class: 'what' }, h('code', {}, pr.show), h('span', { class: 'small muted' }, pr.running ? (pr.serves ? `${p.url} forwards to it (port ${p.state.port})` : 'running') : 'stopped'))));
   }
   if (!p.state.procs.length && p.serve) out.push(h('div', { class: 'box proc' }, h('span', { class: p.state.running ? 'dot ok' : 'dot' }),
-    h('div', { class: 'what' }, h('code', {}, p.url), h('span', { class: 'small muted' }, p.serve === 'php' ? `Caddy with PHP ${(p.versions || {}).php || ''}` : 'Caddy, its files as they are'))));
+    h('div', { class: 'what' }, h('code', {}, p.url), h('span', { class: 'small muted' }, p.serve === 'php' ? (S.d.phpServer === 'apache' ? `Apache with PHP ${(p.versions || {}).php || ''}, behind Caddy: its .htaccess works` : `Caddy with PHP ${(p.versions || {}).php || ''}`) : 'Caddy, its files as they are'))));
   for (const n of p.notes || []) out.push(h('p', { class: 'small muted', style: { margin: 0 } }, n));
   const logs = S.log ? Object.entries(S.log).filter(([, v]) => v && v.trim()) : [];
   for (const [k, v] of logs) {
@@ -681,7 +681,10 @@ function settingsPage() {
     h('section', { class: 'panel' }, h('h2', {}, 'Projects'),
       h('div', { class: 'field' }, h('label', {}, 'Projects folder: each folder in it is a project'), projects),
       h('div', { class: 'field' }, h('label', {}, 'Web port: 80 gives plain http://NAME.localhost; 8080 if something else has 80'), port),
-      h('button', { class: 'btn primary', onclick: () => act(api('POST', '/api/settings', { projects: projects.value.trim(), webPort: +port.value }), 'Saved') }, 'Save')),
+      h('button', { class: 'btn primary', onclick: () => act(api('POST', '/api/settings', { projects: projects.value.trim(), webPort: +port.value }), 'Saved') }, 'Save'),
+      h('div', { class: 'row', style: { marginTop: '16px' } }, toggle(d.phpServer === 'apache', 'Serve PHP projects with Apache, so their .htaccess rules work', (on) => task(api('POST', '/api/phpserver', { apache: on }),
+        on ? 'Serving PHP with Apache' : 'Serving PHP with Caddy', on ? 'PHP projects are served by Apache' : 'PHP projects are served by Caddy'))),
+      h('p', { class: 'small muted', style: { marginBottom: 0 } }, 'For WordPress permalinks and older PHP apps. Caddy stays in front (NAME.localhost, HTTPS, sharing) and hands PHP projects to Apache, which reads their .htaccess. Apache is added the first time, a 12 MB download. php_value lines in .htaccess are for mod_php, which Windows\' PHP doesn\'t have: put those settings in php.ini.')),
     httpsPanel(d),
     desktopPanel(d),
     h('section', { class: 'panel' }, h('h2', {}, 'Updates'),
