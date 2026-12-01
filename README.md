@@ -5,7 +5,7 @@
 # OWN DevKit
 
 **A portable local web development environment for Windows.**<br>
-Like Laragon, but free and open source, and you own it.
+Free and open source, and you own it.
 
 The PHP, Node.js, Python, Go and database versions you want, side by side, from their makers' official builds.<br>
 Drop a project in and it runs at `NAME.localhost`. Carry the whole kit on a USB stick, editor included. No admin rights.
@@ -91,7 +91,7 @@ node = "24"
 | | |
 |---|---|
 | **Projects first** | Every folder is a project: Laravel, Symfony, WordPress, Next.js, Nuxt, Vite, Astro, SvelteKit, Express, Django, Flask, FastAPI, Go or a static site, read from its own files. Run installs what it needs, sets it up (composer install, npm install, `.env`, migrations) and starts its dev servers behind `NAME.localhost`. |
-| **Like Laragon, free** | A portable local web development environment, free and open source: no licence key, no account, no paid tier. Your stack, your way, anywhere: the kit is one folder, and it's yours. |
+| **Free, and yours** | A portable local web development environment, free and open source: no licence key, no account, no paid tier. Your stack, your way, anywhere: the kit is one folder, and it's yours. |
 | **New or existing** | Drop a project folder in, or start from a template (Laravel, Next.js, Django, Go). |
 | **Pulse** | Visits with status and time, emails caught, PHP warnings with file and line, dev servers' output, live. |
 | **Share it** | To your phone on the same Wi-Fi (with a QR code), to your Tailscale devices, or to anyone with a public link through a Cloudflare tunnel: no account, no router settings. |

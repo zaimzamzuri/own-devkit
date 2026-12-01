@@ -8,7 +8,7 @@
 - **Start with Windows.** OWN DevKit starts in the tray when you sign in, with the services you set to start with it, and with no admin rights (it's your own sign-in entry). A portable kit on another drive letter points Windows at itself again the next time it's opened. One OWN DevKit starts with Windows: turning it on for a kit replaces another kit's.
 - Starting OWN DevKit while it runs opens its window, from the tray too.
 - The Projects page leads with your projects: cards no longer say "not in Git", and cloning from a repository is the second way in.
-- The README and the website say what OWN DevKit is: a portable local web development environment for Windows, like Laragon, but free, and you own it.
+- The README and the website say what OWN DevKit is: a portable local web development environment for Windows, free, and you own it.
 
 ## v0.6.0 (2026-12-01)
 

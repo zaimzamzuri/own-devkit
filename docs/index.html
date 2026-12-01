@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OWN DevKit: free portable local web development environment for Windows, like Laragon</title>
-<meta name="description" content="OWN DevKit is a free, portable local web development environment for Windows, like Laragon, and you own it. It installs official Windows builds of PHP, Node.js, Python, Go, Java, Bun, Deno, MariaDB, PostgreSQL, Composer, Mailpit, Caddy and portable editors (VS Code, Sublime Text, Neovim, JetBrains IDEs). Several versions side by side, switched with one command, per-project versions in own.toml. Backups of projects and databases on your schedule, and one-click publish to your own server. No admin rights, no telemetry. Free and open source.">
+<title>OWN DevKit: free portable local web development environment for Windows</title>
+<meta name="description" content="OWN DevKit is a free, portable local web development environment for Windows, and you own it. It installs official Windows builds of PHP, Node.js, Python, Go, Java, Bun, Deno, MariaDB, PostgreSQL, Composer, Mailpit, Caddy and portable editors (VS Code, Sublime Text, Neovim, JetBrains IDEs). Several versions side by side, switched with one command, per-project versions in own.toml. Backups of projects and databases on your schedule, and one-click publish to your own server. No admin rights, no telemetry. Free and open source.">
 <link rel="canonical" href="https://zaimzamzuri.github.io/own-devkit/">
 <meta property="og:url" content="https://zaimzamzuri.github.io/own-devkit/">
 <meta property="og:site_name" content="OWN DevKit">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="OWN DevKit: like Laragon, free, and you own it">
-<meta name="twitter:description" content="A free, portable local web development environment for Windows, like Laragon, and you own it: PHP, Node.js, Python, Go and databases side by side. No admin rights.">
+<meta name="twitter:title" content="OWN DevKit: portable, free, and you own it">
+<meta name="twitter:description" content="A free, portable local web development environment for Windows, and you own it: PHP, Node.js, Python, Go and databases side by side. No admin rights.">
 <meta name="twitter:image" content="https://zaimzamzuri.github.io/own-devkit/img/social.png">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "OWN DevKit",
-  "description": "A free, portable local web development environment for Windows, like Laragon, and you own it: official builds of PHP, Node.js, Python, Go, Java, MariaDB, PostgreSQL and more, several versions side by side, with portable editors such as VS Code, kept in one folder or on a USB stick.",
+  "description": "A free, portable local web development environment for Windows, and you own it: official builds of PHP, Node.js, Python, Go, Java, MariaDB, PostgreSQL and more, several versions side by side, with portable editors such as VS Code, kept in one folder or on a USB stick.",
   "url": "https://zaimzamzuri.github.io/own-devkit/",
   "downloadUrl": "https://github.com/zaimzamzuri/own-devkit/releases/latest",
   "softwareVersion": "0.7.0",
@@ -46,7 +46,7 @@
   "mainEntity": [
     {
       "@type": "Question",
-      "name": "How is it different from Laragon or XAMPP?",
+      "name": "How is it different from other local dev environments?",
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "It's free and open source (AGPL-3.0), with no licence key, no account and no paid tier, and the whole kit is yours: one folder you can copy anywhere. It installs only what you pick, each tool straight from its makers' official Windows build, and keeps several versions of each side by side, switched by a folder link rather than by editing PATH. Projects can pin their own versions in own.toml. There's no bundled web server you have to run: use each framework's own dev server, or turn Caddy on for NAME.localhost sites."
@@ -160,7 +160,7 @@
 }
 </script>
 <meta property="og:title" content="OWN DevKit: a free, portable local web development environment for Windows">
-<meta property="og:description" content="A free, portable local web development environment for Windows, like Laragon, and you own it: PHP, Node.js, Python, Go and databases side by side. No admin rights.">
+<meta property="og:description" content="A free, portable local web development environment for Windows, and you own it: PHP, Node.js, Python, Go and databases side by side. No admin rights.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://zaimzamzuri.github.io/own-devkit/img/social.png">
 <meta name="theme-color" content="#0e0e0b">
@@ -455,7 +455,7 @@ footer a { color: var(--ink-2); }
   <div class="wrap">
     <div>
       <div class="kicker"><span><span class="dot"></span><b>v0.7.0</b></span><span>Windows 10 · 11</span><span>Free and open source</span></div>
-      <h1><span class="line">Like Laragon.</span><span class="line">Free.</span><span class="line accent">And you own it.</span></h1>
+      <h1><span class="line">Portable.</span><span class="line">Free.</span><span class="line accent">And you own it.</span></h1>
       <p class="lead"><strong>OWN DevKit</strong> is a portable local web development environment for Windows. Pick the PHP, Node.js, Python, Go, Java and database versions you want, each from its makers' official build, and keep them <strong>side by side</strong>, switched with <code>own use php 8.3</code> or a click, or per project in <code>own.toml</code>. Drop a project in and it's set up and running at <code>NAME.localhost</code>. Your editor comes along (VS Code, VSCodium, Sublime Text, Neovim or a JetBrains IDE) with its extensions and settings, so a kit on a USB stick is the same on every PC. Your stack, your way, anywhere: free and open source, with no licence key, no account, no paid tier and nothing sent home.</p>
       <div class="cmd">
         <code><span class="p">PS&gt;</span><span class="k">irm</span> https://github.com/zaimzamzuri/own-devkit/releases/latest/download/install.ps1 | <span class="k">iex</span></code>
@@ -774,7 +774,7 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
       <div><h2>Questions developers ask.</h2></div>
     </div>
     <div class="faq rv">
-      <details><summary>How is it different from Laragon or XAMPP?</summary><div><p>It's free and open source (AGPL-3.0), with no licence key, no account and no paid tier, and the whole kit is yours: one folder you can copy anywhere. It installs only what you pick, each tool straight from its makers' official Windows build, and keeps several versions of each side by side, switched by a folder link rather than by editing PATH. Projects can pin their own versions in <code>own.toml</code>. There's no bundled web server you have to run: use each framework's own dev server, or turn Caddy on for <code>NAME.localhost</code> sites.</p></div></details>
+      <details><summary>How is it different from other local dev environments?</summary><div><p>It's free and open source (AGPL-3.0), with no licence key, no account and no paid tier, and the whole kit is yours: one folder you can copy anywhere. It installs only what you pick, each tool straight from its makers' official Windows build, and keeps several versions of each side by side, switched by a folder link rather than by editing PATH. Projects can pin their own versions in <code>own.toml</code>. There's no bundled web server you have to run: use each framework's own dev server, or turn Caddy on for <code>NAME.localhost</code> sites.</p></div></details>
       <details><summary>Will it touch my existing PHP, Node.js or MySQL?</summary><div><p>No. It installs into its own folder, puts a tool on PATH only when you switch that on (and puts PATH back exactly when you switch it off), and checks a service's port before starting it, so a MySQL, XAMPP or Herd already on 3306 or 80 is left alone. Give OWN DevKit's copy another port instead.</p></div></details>
       <details><summary>Does it need admin rights, WSL or Docker?</summary><div><p>None of them. It's two Windows programs (<code>OWN DevKit.exe</code> and <code>own.exe</code>) in your user's AppData, or in any folder when portable. The window needs WebView2, which Windows 11 has and Windows 10 gets with Microsoft Edge; without it, the window opens in your browser.</p></div></details>
       <details><summary>Can I use my own PHP build, or a nightly Node.js?</summary><div><p>Yes: <strong>add your own build</strong> under a tool's row, or <code>own add-local php 8.4.14-mine D:\Builds\php</code>. It's checked to really be that tool, becomes a version of its own, and switches like any other.</p></div></details>
