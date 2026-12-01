@@ -359,6 +359,119 @@
       ]
     },
     {
+      "name": "dotnet",
+      "title": ".NET Runtime",
+      "kind": "tool",
+      "description": "Microsoft's .NET runtime, which .NET apps such as Garnet run on. It's added with them, stays in the kit, and changes nothing on the PC.",
+      "homepage": "https://dotnet.microsoft.com",
+      "license": "MIT",
+      "bin": [],
+      "versions": [
+        {
+          "version": "10.0.15",
+          "line": "10.0",
+          "url": "https://builds.dotnet.microsoft.com/dotnet/Runtime/10.0.15/dotnet-runtime-10.0.15-win-x64.zip",
+          "sha256": "c9f219ad2ec570478f4b1950ae56f88a48e76cabba75e7f54764a1d8a9009e87",
+          "format": "zip",
+          "size": 36980907
+        }
+      ]
+    },
+    {
+      "name": "garnet",
+      "title": "Garnet",
+      "kind": "database",
+      "description": "Microsoft's Redis-compatible cache store: Redis clients, and Laravel's cache, queues and sessions, talk to it as to Redis. On this PC only, kept in memory.",
+      "homepage": "https://microsoft.github.io/garnet/",
+      "license": "MIT",
+      "bin": [],
+      "service": {
+        "port": 6379,
+        "note": "Host 127.0.0.1, port {port}, no password (Redis' protocol)"
+      },
+      "needs": [
+        "dotnet"
+      ],
+      "versions": [
+        {
+          "version": "2.2.14",
+          "line": "2",
+          "url": "https://github.com/microsoft/garnet/releases/download/v2.2.14/win-x64-based-readytorun.zip",
+          "sha256": "8d7a99ab34fce4ecdb6c63b54db03407fd442ac083514c752fe98328897e384a",
+          "format": "zip",
+          "strip": 1,
+          "size": 29357864
+        }
+      ]
+    },
+    {
+      "name": "sqlite",
+      "title": "SQLite",
+      "kind": "database",
+      "description": "SQLite's command line (sqlite3), to open and query SQLite databases. PHP and Python have SQLite built in already.",
+      "homepage": "https://sqlite.org",
+      "license": "Public domain",
+      "bin": [
+        ""
+      ],
+      "versions": [
+        {
+          "version": "3.54.1",
+          "line": "3",
+          "url": "https://sqlite.org/2026/sqlite-tools-win-x64-3540100.zip",
+          "sha256": "fb20997ade5583a5fbf1e36db7bc3c82c9416b3f314f16961e1572aa4e49487d",
+          "format": "zip",
+          "size": 6984432
+        }
+      ]
+    },
+    {
+      "name": "adminer",
+      "title": "Adminer",
+      "kind": "tool",
+      "description": "A database browser in one PHP file, for MariaDB, PostgreSQL and SQLite. OWN DevKit serves it at adminer.localhost, signed in to the kit's databases.",
+      "homepage": "https://www.adminer.org",
+      "license": "Apache-2.0 or GPL-2.0",
+      "bin": [],
+      "needs": [
+        "php"
+      ],
+      "versions": [
+        {
+          "version": "6.3.1",
+          "line": "6",
+          "url": "https://github.com/vrana/adminer/releases/download/v6.3.1/adminer-6.3.1-en.php",
+          "sha256": "edf3afcf58db7d8b41edff76ec1664de7a20fa1878cab3d05357724283bf6216",
+          "format": "file",
+          "file": "adminer.php",
+          "size": 434964
+        }
+      ]
+    },
+    {
+      "name": "phpmyadmin",
+      "title": "phpMyAdmin",
+      "kind": "tool",
+      "description": "The classic MariaDB and MySQL manager. OWN DevKit serves it at phpmyadmin.localhost, signed in to the kit's MariaDB, on the newest PHP it supports.",
+      "homepage": "https://www.phpmyadmin.net",
+      "license": "GPL-2.0",
+      "bin": [],
+      "needs": [
+        "php"
+      ],
+      "versions": [
+        {
+          "version": "5.2.3",
+          "line": "5.2",
+          "url": "https://files.phpmyadmin.net/phpMyAdmin/5.2.3/phpMyAdmin-5.2.3-english.zip",
+          "sha256": "a59e54436489a9676edc0a8b2294ade4092bdad1c25919f857b20ec96b944920",
+          "format": "zip",
+          "strip": 1,
+          "php": "8.3"
+        }
+      ]
+    },
+    {
       "name": "mailpit",
       "title": "Mailpit",
       "kind": "server",

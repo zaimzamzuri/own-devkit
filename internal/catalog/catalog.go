@@ -69,6 +69,9 @@ type Build struct {
 	Prefix string `json:"prefix,omitempty"`
 	File   string `json:"file,omitempty"` // for format file: the name to save it as
 	Size   int64  `json:"size,omitempty"` // bytes, for progress
+	// PHP is the newest PHP line a PHP app runs on, when it's not the
+	// newest of all (phpMyAdmin 5.2: 8.3).
+	PHP string `json:"php,omitempty"`
 }
 
 // Catalog is every tool, in the order they're shown.

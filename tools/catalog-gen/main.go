@@ -12,6 +12,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"flag"
 	"fmt"
 	"io"
 	"net/http"
@@ -509,7 +510,197 @@ func git() []catalog.Build {
 
 // ---- the catalog
 
+// ---- databases' companions: a cache, SQLite's command line, and two
+// database browsers that OWN DevKit serves at NAME.localhost
+
+func adminer() []catalog.Build {
+	r := github("vrana/adminer")
+	v := strings.TrimPrefix(r.TagName, "v")
+	url, _ := r.asset("adminer-" + v + "-en.php")
+	sum, size := hashOf(url) // no checksums published
+	return []catalog.Build{{Version: v, Line: line(v, 1), Format: "file", File: "adminer.php", URL: url, Size: size, SHA256: sum}}
+}
+
+// maxPHPLine is the newest PHP line a constraint such as ">=7.2,<8.4"
+// allows ("8.3"), or "" when it allows any.
+func maxPHPLine(c string) string {
+	for _, part := range strings.Split(c, ",") {
+		part = strings.TrimSpace(part)
+		if v, ok := strings.CutPrefix(part, "<="); ok {
+			return line(strings.TrimSpace(v), 2)
+		}
+		if v, ok := strings.CutPrefix(part, "<"); ok {
+			p := strings.Split(strings.TrimSpace(v), ".")
+			if len(p) >= 2 {
+				major, _ := strconv.Atoi(p[0])
+				minor, err := strconv.Atoi(p[1])
+				if err == nil && minor > 0 {
+					return fmt.Sprintf("%d.%d", major, minor-1)
+				}
+			}
+		}
+	}
+	return ""
+}
+
+func phpmyadmin() []catalog.Build {
+	var vj struct {
+		Version  string `json:"version"`
+		Releases []struct {
+			Version string `json:"version"`
+			PHP     string `json:"php_versions"`
+		} `json:"releases"`
+	}
+	getJSON("https://www.phpmyadmin.net/home_page/version.json", &vj)
+	v, php := vj.Version, ""
+	for _, r := range vj.Releases {
+		if r.Version == v {
+			php = maxPHPLine(r.PHP)
+		}
+	}
+	name := "phpMyAdmin-" + v + "-english.zip"
+	url := "https://files.phpmyadmin.net/phpMyAdmin/" + v + "/" + name
+	return []catalog.Build{{Version: v, Line: line(v, 2), Format: "zip", Strip: 1, URL: url, SHA256: sumFrom(getText(url+".sha256"), name), PHP: php}}
+}
+
+// dotnetChannel is the .NET line Garnet's Windows build is made for (its
+// zip's net10.0 folder): that build needs the runtime, it doesn't bring it.
+const dotnetChannel = "10.0"
+
+// dotnet is Microsoft's .NET runtime, from its own release list.
+func dotnet() []catalog.Build {
+	var rel struct {
+		Releases []struct {
+			Runtime *struct {
+				Version string `json:"version"`
+				Files   []struct {
+					Name string `json:"name"`
+					URL  string `json:"url"`
+				} `json:"files"`
+			} `json:"runtime"`
+		} `json:"releases"`
+	}
+	getJSON("https://builds.dotnet.microsoft.com/dotnet/release-metadata/"+dotnetChannel+"/releases.json", &rel)
+	for _, r := range rel.Releases {
+		if r.Runtime == nil {
+			continue
+		}
+		for _, f := range r.Runtime.Files {
+			if f.Name == "dotnet-runtime-win-x64.zip" {
+				sum, size := hashOf(f.URL) // Microsoft publishes SHA-512
+				return []catalog.Build{{Version: r.Runtime.Version, Line: dotnetChannel, Format: "zip", URL: f.URL, Size: size, SHA256: sum}}
+			}
+		}
+	}
+	die(".NET %s: no runtime zip for Windows", dotnetChannel)
+	return nil
+}
+
+func garnet() []catalog.Build {
+	r := github("microsoft/garnet")
+	v := strings.TrimPrefix(r.TagName, "v")
+	url, _ := r.asset("win-x64-based-readytorun.zip")
+	sum, size := hashOf(url) // no checksums published
+	// it runs on the .NET runtime (the dotnet tool), which the kit adds with it
+	return []catalog.Build{{Version: v, Line: line(v, 1), Format: "zip", Strip: 1, URL: url, Size: size, SHA256: sum}}
+}
+
+var sqliteRe = regexp.MustCompile(`PRODUCT,([0-9.]+),([0-9]{4}/sqlite-tools-win-x64-[0-9]+\.zip),([0-9]+),`)
+
+func sqlite() []catalog.Build {
+	m := sqliteRe.FindStringSubmatch(getText("https://sqlite.org/download.html"))
+	if m == nil {
+		die("sqlite.org: no Windows tools zip in the download list")
+	}
+	url := "https://sqlite.org/" + m[2]
+	sum, size := hashOf(url) // sqlite.org publishes SHA3-256
+	return []catalog.Build{{Version: m[1], Line: line(m[1], 1), Format: "zip", URL: url, Size: size, SHA256: sum}}
+}
+
+// extras are the tools added since v0.7, in order, after PostgreSQL; with
+// -only they're fetched alone and put into the catalog there is.
+var extras = []struct {
+	name string
+	tool func() catalog.Tool
+}{
+	{"dotnet", func() catalog.Tool {
+		return catalog.Tool{Name: "dotnet", Title: ".NET Runtime", Kind: "tool", License: "MIT", Homepage: "https://dotnet.microsoft.com",
+			Description: "Microsoft's .NET runtime, which .NET apps such as Garnet run on. It's added with them, stays in the kit, and changes nothing on the PC.",
+			Bin:         []string{}, Versions: dotnet()}
+	}},
+	{"garnet", func() catalog.Tool {
+		return catalog.Tool{Name: "garnet", Title: "Garnet", Kind: "database", License: "MIT", Homepage: "https://microsoft.github.io/garnet/",
+			Description: "Microsoft's Redis-compatible cache store: Redis clients, and Laravel's cache, queues and sessions, talk to it as to Redis. On this PC only, kept in memory.",
+			Bin:         []string{}, Needs: []string{"dotnet"}, Service: &catalog.Service{Port: 6379, Note: "Host 127.0.0.1, port {port}, no password (Redis' protocol)"}, Versions: garnet()}
+	}},
+	{"sqlite", func() catalog.Tool {
+		return catalog.Tool{Name: "sqlite", Title: "SQLite", Kind: "database", License: "Public domain", Homepage: "https://sqlite.org",
+			Description: "SQLite's command line (sqlite3), to open and query SQLite databases. PHP and Python have SQLite built in already.",
+			Bin:         []string{""}, Versions: sqlite()}
+	}},
+	{"adminer", func() catalog.Tool {
+		return catalog.Tool{Name: "adminer", Title: "Adminer", Kind: "tool", License: "Apache-2.0 or GPL-2.0", Homepage: "https://www.adminer.org", Needs: []string{"php"},
+			Description: "A database browser in one PHP file, for MariaDB, PostgreSQL and SQLite. OWN DevKit serves it at adminer.localhost, signed in to the kit's databases.",
+			Bin:         []string{}, Versions: adminer()}
+	}},
+	{"phpmyadmin", func() catalog.Tool {
+		return catalog.Tool{Name: "phpmyadmin", Title: "phpMyAdmin", Kind: "tool", License: "GPL-2.0", Homepage: "https://www.phpmyadmin.net", Needs: []string{"php"},
+			Description: "The classic MariaDB and MySQL manager. OWN DevKit serves it at phpmyadmin.localhost, signed in to the kit's MariaDB, on the newest PHP it supports.",
+			Bin:         []string{}, Versions: phpmyadmin()}
+	}},
+}
+
+// addExtras puts the extras (all, or the ones named) into a catalog's
+// tools: in place of an older entry, or after PostgreSQL.
+func addExtras(tools []catalog.Tool, names map[string]bool) []catalog.Tool {
+	at := len(tools)
+	for i, t := range tools {
+		if t.Name == "postgresql" {
+			at = i + 1
+		}
+	}
+	for _, x := range extras {
+		if names != nil && !names[x.name] {
+			continue
+		}
+		t := x.tool()
+		replaced := false
+		for i := range tools {
+			if tools[i].Name == t.Name {
+				tools[i], replaced = t, true
+			}
+		}
+		if !replaced {
+			tools = append(tools[:at], append([]catalog.Tool{t}, tools[at:]...)...)
+			at++
+		} else {
+			for i := range tools {
+				if tools[i].Name == t.Name {
+					at = i + 1
+				}
+			}
+		}
+	}
+	return tools
+}
+
 func main() {
+	only := flag.String("only", "", "fetch only these tools (comma-separated) and put them into the catalog.json there is, leaving the others as they are")
+	flag.Parse()
+	if *only != "" {
+		names := map[string]bool{}
+		for _, n := range strings.Split(*only, ",") {
+			names[strings.TrimSpace(n)] = true
+		}
+		var cur catalog.Catalog
+		b, err := os.ReadFile("internal/catalog/catalog.json")
+		must(err)
+		must(json.Unmarshal(b, &cur))
+		cur.Tools = addExtras(cur.Tools, names)
+		cur.Generated = time.Now().UTC().Format("2006-01-02")
+		write(cur)
+		return
+	}
 	tools := []catalog.Tool{
 		{Name: "php", Title: "PHP", Kind: "language", License: "PHP License", Homepage: "https://windows.php.net",
 			Description: "For WordPress, Laravel and any PHP app. Comes with php.ini set up for development and the usual extensions on (curl, mbstring, openssl, pdo_mysql, mysqli, pdo_pgsql, sqlite3, intl, gd, zip, fileinfo, sodium).",
@@ -587,10 +778,16 @@ func main() {
 			Bin:         []string{"bin"}, Editor: &catalog.Editor{Exe: "bin/" + jb.exe}, Versions: v})
 	}
 	tools = append(tools, editors...)
+	tools = addExtras(tools, nil)
 	ca := getText("https://curl.se/ca/cacert.pem.sha256")
-	out := catalog.Catalog{Generated: time.Now().UTC().Format("2006-01-02"), Tools: tools,
+	write(catalog.Catalog{Generated: time.Now().UTC().Format("2006-01-02"), Tools: tools,
 		CACert: &catalog.Build{Version: time.Now().UTC().Format("2006-01-02"), Format: "file", File: "cacert.pem",
-			URL: "https://curl.se/ca/cacert.pem", SHA256: sumFrom(ca, "cacert.pem")}}
+			URL: "https://curl.se/ca/cacert.pem", SHA256: sumFrom(ca, "cacert.pem")}})
+}
+
+// write checks a catalog (every tool has versions, every version a
+// SHA-256) and writes it, newest versions first.
+func write(out catalog.Catalog) {
 	for i := range out.Tools {
 		sort.Slice(out.Tools[i].Versions, func(a, b int) bool {
 			return catalog.Less(out.Tools[i].Versions[b].Version, out.Tools[i].Versions[a].Version)
