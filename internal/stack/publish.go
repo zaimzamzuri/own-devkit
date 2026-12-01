@@ -61,7 +61,10 @@ func PrettyFingerprint(fp string) string {
 
 // panelClient talks to a panel: public certificates as usual, its own
 // certificate only if it matches the pin.
-func panelClient(pin string) *http.Client {
+func panelClient(pin string) *http.Client { return panelClientTimeout(pin, 60*time.Second) }
+
+// panelClientTimeout is panelClient for longer transfers (a database).
+func panelClientTimeout(pin string, timeout time.Duration) *http.Client {
 	conf := &tls.Config{InsecureSkipVerify: true, VerifyConnection: func(cs tls.ConnectionState) error {
 		if len(cs.PeerCertificates) == 0 {
 			return errors.New("the panel sent no certificate")
@@ -81,7 +84,7 @@ func panelClient(pin string) *http.Client {
 		}
 		return &UntrustedError{Fingerprint: fp}
 	}}
-	return &http.Client{Timeout: 60 * time.Second, Transport: &http.Transport{TLSClientConfig: conf, Proxy: http.ProxyFromEnvironment}}
+	return &http.Client{Timeout: timeout, Transport: &http.Transport{TLSClientConfig: conf, Proxy: http.ProxyFromEnvironment}}
 }
 
 // NormalizeServer checks a panel address: https://host[:port], no path.
