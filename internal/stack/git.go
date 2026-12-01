@@ -26,6 +26,8 @@ type GitState struct {
 	Ahead   int    `json:"ahead,omitempty"`
 	Behind  int    `json:"behind,omitempty"`
 	Changed int    `json:"changed,omitempty"`
+	// Upstream: the branch has one on a remote (a new branch hasn't yet)
+	Upstream bool `json:"upstream,omitempty"`
 }
 
 var (
@@ -89,6 +91,7 @@ func parseGitStatus(out string) GitState {
 				branch = b
 			}
 			st.Branch = branch
+			st.Upstream = strings.Contains(head, "...")
 			if m := aheadRe.FindStringSubmatch(rest + head); m != nil {
 				st.Ahead, _ = strconv.Atoi(m[1])
 			}

@@ -274,13 +274,22 @@ func (s *Stack) Publish(ctx context.Context, name string, step func(string)) (st
 	if g.Behind > 0 {
 		return "", fmt.Errorf("the remote has %d commits this project doesn't: pull them first", g.Behind)
 	}
-	if g.Ahead > 0 {
-		step(fmt.Sprintf("git push (%d commits)", g.Ahead))
+	newBranch := !g.Upstream && g.Branch != ""
+	if g.Ahead > 0 || newBranch {
+		if newBranch {
+			step("git push (the new branch " + g.Branch + ")")
+		} else {
+			step(fmt.Sprintf("git push (%d commits)", g.Ahead))
+		}
 		gitExe, err := s.git()
 		if err != nil {
 			return "", err
 		}
-		cmd := exec.CommandContext(ctx, gitExe, "-C", dir, "push")
+		args := []string{"-C", dir, "push"}
+		if newBranch {
+			args = append(args, "-u", "origin", g.Branch)
+		}
+		cmd := exec.CommandContext(ctx, gitExe, args...)
 		env, _, _ := s.Env(dir)
 		cmd.Env = withEnv(env, []string{"GIT_TERMINAL_PROMPT=0"})
 		hide(cmd)

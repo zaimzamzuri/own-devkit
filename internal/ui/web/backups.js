@@ -398,7 +398,7 @@ function publishTab(p) {
   if (st.link) {
     const d = st.deploy;
     out.push(h('div', { class: 'box' }, h('dl', { class: 'kv', style: { margin: 0 } },
-      h('dt', {}, 'Here'), h('dd', {}, g.repo ? `${g.branch || '?'} · ${g.ahead ? g.ahead + ' to push' : 'pushed'}${g.changed ? ' · ' + g.changed + ' not committed' : ''}` : 'not a Git repository'),
+      h('dt', {}, 'Here'), h('dd', {}, g.repo ? `${g.branch || '?'} · ${!g.upstream ? 'a new branch, pushed by Publish' : g.ahead ? g.ahead + ' to push' : 'pushed'}${g.changed ? ' · ' + g.changed + ' not committed' : ''}` : 'not a Git repository'),
       h('dt', {}, 'The site'), h('dd', {}, st.link.domain),
       h('dt', {}, 'Deploys from'), h('dd', {}, d ? (d.connected ? `${d.repo.replace(/^https:\/\//, '').replace(/\.git$/, '')} · ${d.branch || 'default branch'}` : 'no repository yet') : '…'))));
     if (st.error) out.push(h('div', { class: 'notice bad' }, st.error));

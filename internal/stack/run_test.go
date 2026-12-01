@@ -10,10 +10,14 @@ import (
 
 func TestGitStatus(t *testing.T) {
 	st := parseGitStatus("## main...origin/main [ahead 2, behind 1]\n M app/Cart.php\n?? notes.txt\n")
-	if st.Branch != "main" || st.Ahead != 2 || st.Behind != 1 || st.Changed != 2 {
+	if st.Branch != "main" || st.Ahead != 2 || st.Behind != 1 || st.Changed != 2 || !st.Upstream {
 		t.Errorf("%+v", st)
 	}
-	if st := parseGitStatus("## No commits yet on main\n"); st.Branch != "main" || st.Changed != 0 {
+	if st := parseGitStatus("## No commits yet on main\n"); st.Branch != "main" || st.Changed != 0 || st.Upstream {
+		t.Errorf("%+v", st)
+	}
+	// a branch made here and not pushed yet
+	if st := parseGitStatus("## try-new-header\n"); st.Branch != "try-new-header" || st.Upstream || st.Ahead != 0 {
 		t.Errorf("%+v", st)
 	}
 }
