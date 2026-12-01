@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 )
 
 // Tool is something to install: a language, a database, a web server or a
@@ -85,20 +86,31 @@ type Catalog struct {
 //go:embed catalog.json
 var raw []byte
 
-var cat Catalog
+// builtin is the catalog this OWN DevKit was released with; cur is the one
+// in use: builtin, or builtin with newer versions from a signed tool list
+// (see signed.go).
+var (
+	builtin Catalog
+	cur     atomic.Pointer[Catalog]
+)
 
 func init() {
-	if err := json.Unmarshal(raw, &cat); err != nil {
+	if err := json.Unmarshal(raw, &builtin); err != nil {
 		panic("catalog.json: " + err.Error())
 	}
+	c := builtin
+	cur.Store(&c)
 }
 
 // All is the whole catalog.
-func All() Catalog { return cat }
+func All() Catalog { return *cur.Load() }
+
+// Builtin is the catalog this OWN DevKit was released with.
+func Builtin() Catalog { return builtin }
 
 // Get finds a tool.
 func Get(name string) (Tool, error) {
-	for _, t := range cat.Tools {
+	for _, t := range All().Tools {
 		if t.Name == name {
 			return t, nil
 		}
