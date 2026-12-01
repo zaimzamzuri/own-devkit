@@ -4,10 +4,10 @@
 
 # OWN DevKit
 
-**Clone it. Run it. Share it.**
+**Your stack. Your way. Anywhere.**
 
-Paste a Git address or drop a folder in: OWN DevKit reads what the project is, installs the PHP, Node.js, Python<br>
-or database it needs from official builds, and runs it at `NAME.localhost`. Portable, side by side, no admin rights.
+The PHP, Node.js, Python, Go and database versions you want, side by side, from their makers' official builds.<br>
+Drop a project in and it runs at `NAME.localhost`. Carry the whole kit on a USB stick, editor included. No admin rights.
 
 [![CI](https://github.com/zaimzamzuri/own-devkit/actions/workflows/ci.yml/badge.svg)](https://github.com/zaimzamzuri/own-devkit/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/zaimzamzuri/own-devkit?label=release&color=e4572e)](https://github.com/zaimzamzuri/own-devkit/releases/latest)
@@ -31,9 +31,9 @@ or database it needs from official builds, and runs it at `NAME.localhost`. Port
 |---|---|---|
 | <img src="docs/img/app-run-dark.webp" alt="The storefront project's sheet: npm run dev running on port 3100 behind storefront.localhost, its setup log and its output."> | <img src="docs/img/app-pulse-dark.webp" alt="Pulse: visits per minute, the slowest page, emails caught, warnings, and a live feed."> | <img src="docs/img/app-palette-dark.webp" alt="Ctrl+K with 'store' typed: stop storefront, open it in the browser or VS Code, a terminal in it, share it to a phone or with a public link."> |
 
-| Backups, every hour | Publish to your server |
-|---|---|
-| <img src="docs/img/app-backups-dark.webp" alt="The Backups page: hourly backups to drive H, and four backups minutes apart: no changes, 2 of 5 projects changed (landing and storefront, each with a Restore button), 1 of 5 changed (shop), and the first backup of all five."> | <img src="docs/img/app-publish-dark.webp" alt="The hub project's Publish tab: it publishes to hub.example.com on a Project OWN server, deployed from its GitHub repository, with a Publish button and the site's recent deploys."> |
+| Backups, on your schedule | Restore only what you pick | Publish to your server |
+|---|---|---|
+| <img src="docs/img/app-backups-dark.webp" alt="The Backups page: back up automatically every hour while OWN DevKit is open; keep every backup for 24 hours, one a day for 14 days, one a week for 8 weeks, one a month for 12 months; the backups locked with a password; and History: 5 backups take 144 KB on the drive, where full copies would take 912 KB."> | <img src="docs/img/app-restore-dark.webp" alt="The restore window for the shop project's latest backup, showing what changed: public/assets and public/assets/shop.js new, public/cart.php new, public/index.php changed; three picked, with Put back 3 and Restore 3 to a new folder."> | <img src="docs/img/app-publish-dark.webp" alt="The hub project's Publish tab: it publishes to hub.example.com on a Project OWN server, with a Publish button and the site's recent deploys."> |
 
 ## Install
 
@@ -90,11 +90,11 @@ node = "24"
 | | |
 |---|---|
 | **Projects first** | Every folder is a project: Laravel, Symfony, WordPress, Next.js, Nuxt, Vite, Astro, SvelteKit, Express, Django, Flask, FastAPI, Go or a static site, read from its own files. Run installs what it needs, sets it up (composer install, npm install, `.env`, migrations) and starts its dev servers behind `NAME.localhost`. |
-| **Clone and run** | Paste a Git address: cloned, set up and running in one go. Or start from a template (Laravel, Next.js, Django, Go). |
+| **New or existing** | Drop a project folder in, or start from a template (Laravel, Next.js, Django, Go). |
 | **Pulse** | Visits with status and time, emails caught, PHP warnings with file and line, dev servers' output, live. |
 | **Share it** | To your phone on the same Wi-Fi (with a QR code), to your Tailscale devices, or to anyone with a public link through a Cloudflare tunnel: no account, no router settings. |
-| **Backups, every hour** | Every project and database to another drive, a USB stick or a shared folder: incremental, deduplicated and encrypted (restic), so months of history stay small. Restore brings a project back beside the one you have, never over it. |
-| **Publish** | One click from a project to its site on your [Project OWN](https://github.com/zaimzamzuri/project-own) server: push what isn't pushed, deploy, follow it to the end. |
+| **Backups, on your schedule** | Every project and its database to another drive, a USB stick or a shared folder, from every 15 minutes to once a day, kept as long as you say. Each backup is complete, yet a file that didn't change is never stored again. Restore a whole project or only the files you pick. |
+| **Publish** | One click from a project to its site on your [Project OWN (Open Web Node)](https://github.com/zaimzamzuri/project-own) server, and you see the deploy through to its end. |
 | **Ctrl+K** | Run, stop, share, publish, back up, switch, open, anything, by typing. |
 | **Only what you pick** | Install PHP alone, Node alone, or a whole stack. No bundled web server you'll never use. |
 | **Official builds, checked** | Every tool comes from its makers' own downloads and must match a SHA-256 pinned in the release before anything is unpacked. |
@@ -103,7 +103,6 @@ node = "24"
 | **PATH, only if you want** | Each tool has its own switch, off by default. Off puts your PATH back exactly as it was. |
 | **Portable or installed** | Installed: your own AppData, no admin, ever. Portable: one folder on a USB stick (exFAT is fine), the same on every PC. |
 | **Your editor, in the kit** | VS Code, VSCodium, Sublime Text, Notepad++, Neovim or a JetBrains IDE, with its extensions and settings kept in the kit. Projects open in it with your tools on its PATH. |
-| **You, in the kit** | In a portable kit, your Git name and email live in the kit, not on the PC. |
 | **Up to date by itself** | A daily look at GitHub (switchable), and one click to update and restart. |
 | **Services that stay quiet** | MariaDB, PostgreSQL, Mailpit and Caddy run with no window, on 127.0.0.1 only. A port another program holds is spotted and explained. |
 | **Projects at `NAME.localhost`** | With Caddy, each folder in your projects folder is a site (from its `public` folder if it has one), with PHP. No hosts file to edit. |
@@ -270,11 +269,21 @@ The website is in [`docs/`](docs/), published with GitHub Pages.
 
 </details>
 
+## Backups
+
+- **Every backup is complete, but only changes take space.** Each backup has every project as it was at that moment, so any one of them can bring everything back. A file that didn't change since the backup before isn't stored again: the new backup points to the copy already on the drive. In the demo kit above, 5 backups of 5 projects take 144 KB, where 5 full copies would take 912 KB, and a backup where nothing changed adds a few kilobytes. The Backups page shows both numbers for yours.
+- **As often and as long as you like.** Every 15 minutes to once a day while OWN DevKit is open, or only when you press **Back up now**. Keep every backup for a number of hours, then one a day, one a week, one a month and one a year for as long as you say, or keep every backup forever.
+- **Restore only what you need.** Open a backup and browse its folders, or see just what changed in it, and pick files and folders (or nothing, for the whole project). Bring them back into a new folder beside the project, or put them back where they were: the project is backed up first, so what's replaced stays in History. A database comes back as a `.sql` file, to import.
+- **A password, or not.** With one (the default), everything in the backups, databases too, is encrypted and only the password opens it. Without one, anyone who has the drive can open them, and there's no password to lose. Switch either way whenever you like; the backups already made stay.
+- Made by [restic](https://restic.net). `node_modules`, `vendor`, `.venv` and build caches are left out, since a project gets them back by itself.
+
 ## From your PC to your server
 
 OWN DevKit is part of [Project OWN (Open Web Node)](https://github.com/zaimzamzuri/project-own), a free control panel for your own Linux server. Build on your PC with OWN DevKit, then host the same PHP, Node.js, Python, Ruby and Go apps with Project OWN.
 
-**Publish** joins the two. In the panel, connect the site to its Git repository (the site's Deploy tab) and make an API token that may deploy it (Settings, API tokens). In OWN DevKit, Settings, Project OWN servers, **Connect a server** with the panel's address and that token; a panel with its own certificate shows its fingerprint first, to trust once. Then in the project's **Publish** tab, pick its site and press **Publish**: the commits you haven't pushed are pushed, the server deploys them, and you see the deploy through to its end.
+**Publish** joins the two. In the panel, make an API token that may deploy the site (Settings, API tokens). In OWN DevKit, Settings, Project OWN servers, **Connect a server** with the panel's address and that token; a panel with its own certificate shows its fingerprint first, to trust once. Then pick the project's site in its **Publish** tab and press **Publish**: the server deploys what you've committed, and you see the deploy through to its end.
+
+OWN DevKit isn't **Project OWN Desktop** (`OwnDesktop.exe` in Project OWN's releases). That's a different program: it runs the whole Project OWN server inside WSL on Windows, to try the panel itself on your PC. OWN DevKit doesn't use it or need it. It's native Windows, with no WSL and no virtual machine.
 
 ## License
 
