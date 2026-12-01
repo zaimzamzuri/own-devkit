@@ -77,6 +77,13 @@ type Settings struct {
 	// site each project publishes to.
 	Servers []PublishServer        `json:"servers,omitempty"`
 	Publish map[string]PublishLink `json:"publish,omitempty"`
+	// NoTray: closing the window quits OWN DevKit. By default it stays in
+	// the tray, so backups keep their schedule.
+	NoTray bool `json:"noTray,omitempty"`
+	// StartWithWindows: OWN DevKit starts in the tray when you sign in.
+	StartWithWindows bool `json:"startWithWindows,omitempty"`
+	// TrayTold: the note that OWN DevKit stays in the tray was shown.
+	TrayTold bool `json:"trayTold,omitempty"`
 }
 
 // Open finds the root (portable if portable.txt is next to the program)

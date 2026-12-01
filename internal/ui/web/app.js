@@ -241,7 +241,7 @@ function stateOf(p) {
 }
 
 function projectsPage() {
-  const clone = h('input', { type: 'text', placeholder: 'https://github.com/you/app.git', 'aria-label': 'Git address to clone' });
+  const clone = h('input', { type: 'text', placeholder: 'Or bring one from a repository: https://github.com/you/app.git', 'aria-label': 'Repository address to clone' });
   const doClone = () => {
     const url = clone.value.trim();
     if (!url) { clone.focus(); return; }
@@ -249,10 +249,10 @@ function projectsPage() {
   };
   clone.addEventListener('keydown', (e) => { if (e.key === 'Enter') doClone(); });
   const head = h('div', { class: 'page-head' },
-    h('div', {}, h('h1', {}, 'Projects'), h('p', {}, 'Paste a Git address or drop a folder into the projects folder: OWN DevKit reads it, installs what it needs, and runs it.')),
+    h('div', {}, h('h1', {}, 'Projects'), h('p', {}, 'Every folder in your projects folder is a project: OWN DevKit reads what it is, installs the versions it needs, and runs it. Drop one in, or start a new one.')),
     h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => act(api('POST', '/api/open', { what: 'projects' })) }, ico('folder'), 'Folder'),
       h('button', { class: 'btn primary', onclick: newProject }, ico('plus'), 'New project')));
-  const bar = h('div', { class: 'clone' }, ico('branch'), clone, h('button', { class: 'btn primary', onclick: doClone }, 'Clone and run'));
+  const bar = h('div', { class: 'clone' }, ico('branch'), clone, h('button', { class: 'btn', onclick: doClone }, 'Clone and run'));
   if (!S.projects.length) {
     return [head, bar, h('div', { class: 'empty' }, h('h2', {}, 'No projects yet'),
       h('p', {}, 'Start one from a template, clone one, or put a folder in ', h('code', {}, S.d.projectsDir), '.'),
@@ -269,13 +269,13 @@ function card(p) {
   for (const [t, v] of Object.entries(p.versions || {})) if (v && t !== 'composer' && !(t === p.kind)) chips.push(h('span', { class: 'chip' }, `${(tool(t) || { title: t }).title} ${v.split('.').slice(0, 2).join('.')}`));
   if (p.dbTool) chips.push(h('span', { class: 'chip' }, (tool(p.dbTool) || { title: p.dbTool }).title));
   const g = p.git || {};
-  const gitLine = g.repo ? [g.branch || 'detached', g.ahead ? `${g.ahead} ahead` : null, g.behind ? `${g.behind} behind` : null, g.changed ? `${g.changed} changed` : 'clean'].filter(Boolean).join(' · ') : 'not in Git';
+  const gitLine = g.repo ? [g.branch || 'detached', g.ahead ? `${g.ahead} ahead` : null, g.behind ? `${g.behind} behind` : null, g.changed ? `${g.changed} changed` : 'clean'].filter(Boolean).join(' · ') : null;
   return h('button', { class: 'card', onclick: () => openSheet(p.name), 'aria-label': `${p.name}: ${p.title}, ${label}` },
     preview(p),
     h('div', { class: 'body2' },
       h('div', { class: 'title' }, h('b', {}, p.name), h('span', { class: 'pill' }, h('span', { class: dot }), label)),
       h('div', { class: 'chips' }, chips),
-      h('div', { class: 'git' }, ico('branch', 14), gitLine),
+      gitLine ? h('div', { class: 'git' }, ico('branch', 14), gitLine) : null,
       p.network || p.public ? h('div', { class: 'git' }, ico('share', 14), [p.network ? 'on your network' : null, p.public ? 'public link' : null].filter(Boolean).join(' · ')) : null));
 }
 
@@ -609,6 +609,17 @@ function youTab() {
 
 // ------------------------------------------------------------ settings
 
+// desktopPanel: the tray icon, and starting with Windows.
+function desktopPanel(d) {
+  const dk = d.desktop || {};
+  if (!dk.supported) return null;
+  return h('section', { class: 'panel' }, h('h2', {}, 'Tray and startup'),
+    h('div', { class: 'row' }, toggle(!!dk.tray, 'Keep running in the tray when the window is closed', (on) => act(api('POST', '/api/desktop', { tray: on }), on ? 'OWN DevKit stays in the tray when you close it' : 'Closing the window quits OWN DevKit'))),
+    h('p', { class: 'small muted' }, 'In the tray, backups keep their schedule and what you run keeps running. Click the tray icon, or start OWN DevKit again, to open the window; its menu backs up, stops everything or quits.'),
+    h('div', { class: 'row' }, toggle(!!dk.startWithWindows, 'Start with Windows', (on) => act(api('POST', '/api/desktop', { startWithWindows: on }), on ? 'OWN DevKit starts in the tray when you sign in' : 'OWN DevKit no longer starts with Windows'))),
+    h('p', { class: 'small muted', style: { marginBottom: 0 } }, `It starts in the tray when you sign in, with the services you set to start with it.${d.portable ? ' From a USB stick, it starts when the stick is in; on another drive letter, it finds itself again the next time you open it.' : ''}${dk.other ? ` Turning it on replaces the other OWN DevKit set to start with Windows (${dk.other}).` : ''}`));
+}
+
 function settingsPage() {
   const d = S.d, u = d.update || {};
   const projects = h('input', { type: 'text', value: d.projectsDir, 'aria-label': 'Projects folder' });
@@ -619,6 +630,7 @@ function settingsPage() {
       h('div', { class: 'field' }, h('label', {}, 'Projects folder: each folder in it is a project'), projects),
       h('div', { class: 'field' }, h('label', {}, 'Web port: 80 gives plain http://NAME.localhost; 8080 if something else has 80'), port),
       h('button', { class: 'btn primary', onclick: () => act(api('POST', '/api/settings', { projects: projects.value.trim(), webPort: +port.value }), 'Saved') }, 'Save')),
+    desktopPanel(d),
     h('section', { class: 'panel' }, h('h2', {}, 'Updates'),
       u.dev ? h('p', { class: 'small muted' }, 'A development build, which doesn\'t update itself.') : [
         h('p', {}, u.available ? `OWN DevKit ${u.available.version} is out.` : u.error ? `Couldn't check: ${u.error}` : when ? `Up to date (checked ${when}).` : 'Not checked yet.'),

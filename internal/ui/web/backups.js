@@ -62,7 +62,7 @@ function backupsPage() {
   if (!st) { loadBackups(); return [h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Backups'))), h('p', { class: 'muted' }, 'Loading…')]; }
   const snaps = st.snapshots || [];
   const head = h('div', { class: 'page-head' },
-    h('div', {}, h('h1', {}, 'Backups'), h('p', {}, `Every project and its database, ${st.auto ? everyText(st.every) + ' while OWN DevKit is open' : 'when you press Back up now'}. Each backup is complete, yet a file that didn't change is never stored again, so months of history stay small.`)),
+    h('div', {}, h('h1', {}, 'Backups'), h('p', {}, `Every project and its database, ${st.auto ? everyText(st.every) + ' while OWN DevKit runs, in the tray too' : 'when you press Back up now'}. Each backup is complete, yet a file that didn't change is never stored again, so months of history stay small.`)),
     h('div', { class: 'row' }, st.dest ? h('button', { class: 'btn icon', title: 'Their folder', 'aria-label': 'Show their folder', onclick: () => act(api('POST', '/api/open', { what: 'backups' })) }, ico('folder', 15)) : null,
       h('button', { class: 'btn primary', disabled: !st.dest || st.busy, onclick: backupNow }, st.busy ? 'Backing up…' : 'Back up now')));
 
@@ -88,7 +88,7 @@ function backupsPage() {
   const schedule = h('section', { class: 'panel' },
     h('h2', {}, 'How often, and for how long'),
     h('div', { class: 'row' }, toggle(!!st.auto, 'Back up automatically', (on) => act(api('POST', '/api/backup/settings', { auto: on }), on ? `Backing up ${everyText(st.every)}` : 'Automatic backups are off').then(loadBackups)),
-      every, h('span', { class: 'small muted' }, 'while OWN DevKit is open'), h('span', { class: 'small muted', style: { marginLeft: 'auto' } }, `Last backup: ${ago(st.last)}`)),
+      every, h('span', { class: 'small muted' }, 'while OWN DevKit runs, in the tray too'), h('span', { class: 'small muted', style: { marginLeft: 'auto' } }, `Last backup: ${ago(st.last)}`)),
     h('h3', { class: 'sub' }, 'Keep'),
     h('div', { class: 'keep' }, num('hours', 'Every backup', 'hours', 8784), num('days', 'One a day', 'days', 3660), num('weeks', 'One a week', 'weeks', 520), num('months', 'One a month', 'months', 1200), num('years', 'One a year', 'years', 100)),
     h('div', { class: 'row' }, toggle(!!k.all, 'Keep every backup, forever', (on) => { B.keep = { ...k, all: on }; render(); }),

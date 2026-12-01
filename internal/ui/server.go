@@ -71,6 +71,7 @@ func Start(ctx context.Context, st *stack.Stack, version string) (string, error)
 	}
 	s := &Server{stack: st, token: randomHex(24), addr: ln.Addr().String(), version: version, jobs: map[string]*job{}, busy: map[string]bool{}}
 	srv := &http.Server{Handler: s.routes(), ReadHeaderTimeout: 10 * time.Second}
+	current = s
 	go srv.Serve(ln)
 	go s.updateLoop(ctx)
 	go s.backupLoop(ctx)
@@ -134,6 +135,7 @@ func (s *Server) routes() http.Handler {
 	s.projectRoutes(api)
 	s.kitRoutes(api)
 	s.backupRoutes(api)
+	s.desktopRoutes(api)
 	return m
 }
 
@@ -229,7 +231,7 @@ func (s *Server) state(r *http.Request) (any, error) {
 		editor = t.Name
 	}
 	return map[string]any{"version": s.version, "root": s.stack.Root, "portable": s.stack.Portable, "catalog": catalog.All().Generated,
-		"editor": editor, "update": s.updateView(), "noLinks": s.stack.NoLinks, "mica": Mica,
+		"editor": editor, "update": s.updateView(), "noLinks": s.stack.NoLinks, "mica": Mica, "desktop": s.desktopView(),
 		"projectsDir": set.Projects, "webPort": set.WebPort, "tools": tools, "projects": projects, "windows": runtime.GOOS == "windows"}, nil
 }
 
