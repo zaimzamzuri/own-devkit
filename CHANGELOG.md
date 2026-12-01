@@ -9,6 +9,7 @@
 - The list in use is kept in the kit, checked again each time it opens, and shared by the window and `own`. Settings, **Updates** shows its date and **Check for new tool versions**; `own catalog` shows it and `own catalog update` fetches the newest. Turning the daily check off turns this off too.
 - The README says how to check the list's signature by hand.
 - `catalog-gen` reuses the SHA-256 of any download it has pinned before (`-prev`), so a daily run downloads only what's new; with `-tolerant`, a tool whose download site is down keeps its last versions instead of holding back every other tool. Lists are dated to the second.
+- The code signing section of the README and the website says plainly that releases aren't code-signed yet, and what to check instead (each release's `SHA256SUMS`, and the signed tool list). SignPath Foundation asked us to reapply once the project is better known; the release workflow's signing steps stay off until then.
 
 ## v0.13.1 (2026-12-01)
 
