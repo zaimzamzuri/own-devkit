@@ -360,7 +360,8 @@ func folderSize(dir string) int64 {
 func writeCopyReadme(base, server string) {
 	text := "A copy of the backups of the Project OWN server at " + server + ", kept by OWN DevKit.\r\n\r\n" +
 		"Each folder is one site's or app's backup store (restic), encrypted as it is on the server. To open one,\r\n" +
-		"you need that site's key from the server's recovery kit (Project OWN, Backups, Download the recovery kit).\r\n\r\n" +
+		"you need that site's key from the server's recovery kit (Project OWN, Backups, Download the recovery kit).\r\n" +
+		"OWN DevKit opens them with it: Backups, Copies of your servers' backups, Open.\r\n\r\n" +
 		"To bring a site back on a new server: put its folder back at /var/backups/own/SITE-ID on a server with\r\n" +
 		"Project OWN, then use Bring sites back with the recovery kit. Or look inside with restic:\r\n" +
 		"  restic -r \"<this folder>\\SITE-ID\" snapshots   (it asks for the key from the kit)\r\n\r\n" +

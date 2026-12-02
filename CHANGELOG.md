@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.20.0 (2026-12-02)
+
+**Open a server's backup here.**
+
+- **Open** on a copy of a Project OWN server's backups (Backups, Copies of your servers' backups), then pick the server's recovery kit: the .json file from its Backups page. Pick a site or app, one of its backups, and browse it folder by folder, its databases listed with its files.
+- **Bring back all of it, or what you pick.** Its files come back as a new project in your projects folder (`shop.example.com`, or `-2` beside it), so it opens in your editor and runs here. Its databases are loaded into MariaDB (or PostgreSQL) here, with their users and passwords as on the server, so the site's own settings (`wp-config.php`, `.env`) work unchanged; their dumps are kept too. Untick **Load its databases here** to only get the dumps.
+- Nothing is replaced, and nothing is written into the copy (restic reads it without locks). The recovery kit is held only while OWN DevKit runs, never saved next to the copy it opens; **Forget the recovery kit** lets go of it sooner.
+- On Windows, links from the Linux server (such as a Git deploy's `current`) need Developer Mode to be made; the rest comes back, and it says so.
+- Tested with a store laid out as a server's backup (a wrong kit refused, a wrong key told apart, folders and the database listed, all of it and one folder brought back, nothing outside it taken, no locks left in the copy), and with a real Project OWN server's copy, its site and database brought back and loaded.
+- The website's release list had v0.19.0 out of place; fixed.
+
 ## v0.19.0 (2026-12-02)
 
 **Copies of your servers' backups, here.**

@@ -31,6 +31,12 @@ func (s *Server) backupRoutes(api func(string, func(*http.Request) (any, error))
 	api("POST /api/servercopies", s.serverCopyAdd)
 	api("POST /api/servercopies/remove", s.serverCopyRemove)
 	api("POST /api/servercopies/run", s.serverCopyRun)
+	api("GET /api/servercopies/open", s.serverCopyOpen)
+	api("POST /api/servercopies/kit", s.serverCopyKit)
+	api("POST /api/servercopies/forget-kit", s.serverCopyForgetKit)
+	api("GET /api/servercopies/snapshots", s.serverCopySnapshots)
+	api("GET /api/servercopies/files", s.serverCopyFiles)
+	api("POST /api/servercopies/restore", s.serverCopyRestore)
 	api("GET /api/publish/servers", s.publishServers)
 	api("POST /api/publish/servers", s.publishConnect)
 	api("POST /api/publish/servers/remove", s.publishRemove)
@@ -354,6 +360,82 @@ func (s *Server) serverCopyRun(r *http.Request) (any, error) {
 		return nil, err
 	}
 	return s.startServerCopy(a.Server)
+}
+
+// ---- opening a server's backup here (with its recovery kit, held in
+// memory while OWN DevKit runs)
+
+func (s *Server) serverCopyOpen(r *http.Request) (any, error) {
+	stores, kit, err := s.stack.CopyStores(r.URL.Query().Get("server"))
+	return map[string]any{"stores": stores, "kit": kit}, err
+}
+
+func (s *Server) serverCopyKit(r *http.Request) (any, error) {
+	var a struct {
+		Server string `json:"server"`
+		Kit    string `json:"kit"` // the recovery kit file's contents
+	}
+	if err := decode(r, &a); err != nil {
+		return nil, err
+	}
+	if len(a.Kit) > 4<<20 {
+		return nil, errors.New("that file is too big to be a recovery kit")
+	}
+	if _, err := s.stack.SetCopyKit(a.Server, []byte(a.Kit)); err != nil {
+		return nil, err
+	}
+	stores, kit, err := s.stack.CopyStores(a.Server)
+	return map[string]any{"stores": stores, "kit": kit}, err
+}
+
+func (s *Server) serverCopyForgetKit(r *http.Request) (any, error) {
+	var a struct {
+		Server string `json:"server"`
+	}
+	if err := decode(r, &a); err != nil {
+		return nil, err
+	}
+	s.stack.ForgetCopyKit(a.Server)
+	return nil, nil
+}
+
+func (s *Server) serverCopySnapshots(r *http.Request) (any, error) {
+	q := r.URL.Query()
+	snaps, err := s.stack.CopySnapshots(r.Context(), q.Get("server"), q.Get("store"))
+	return map[string]any{"snapshots": snaps}, err
+}
+
+func (s *Server) serverCopyFiles(r *http.Request) (any, error) {
+	q := r.URL.Query()
+	files, err := s.stack.CopyFiles(r.Context(), q.Get("server"), q.Get("store"), q.Get("id"), q.Get("path"))
+	return map[string]any{"files": files}, err
+}
+
+func (s *Server) serverCopyRestore(r *http.Request) (any, error) {
+	var a struct {
+		Server string   `json:"server"`
+		Store  string   `json:"store"`
+		ID     string   `json:"id"`
+		Paths  []string `json:"paths"`
+		Load   bool     `json:"load"` // load its databases into the database servers here
+	}
+	if err := decode(r, &a); err != nil {
+		return nil, err
+	}
+	if len(a.Paths) > 10000 {
+		return nil, errors.New("too many picked: pick their folder instead")
+	}
+	return s.startJob("Restoring from the copy", "Bringing it back", func(j *job, _ stack.Progress) error {
+		res, err := s.stack.CopyRestore(context.Background(), a.Server, a.Store, a.ID, a.Paths, a.Load, func(t string) {
+			s.mu.Lock()
+			j.Step = t
+			s.mu.Unlock()
+		})
+		s.mu.Lock()
+		j.Result = res
+		s.mu.Unlock()
+		return err
+	})
 }
 
 func (s *Server) startServerCopy(server string) (any, error) {

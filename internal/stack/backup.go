@@ -682,6 +682,12 @@ func (s *Stack) SnapshotFiles(ctx context.Context, id, sub string) ([]SnapFile, 
 	if err != nil {
 		return nil, err
 	}
+	return lsFiles(out, dir, sub == "", isSQL), nil
+}
+
+// lsFiles reads restic ls --json of one folder: its entries, and at the
+// top, the database files the listing also asked for (isDB).
+func lsFiles(out []byte, dir string, top bool, isDB func(string) bool) []SnapFile {
 	files := []SnapFile{}
 	sc := bufio.NewScanner(strings.NewReader(string(out)))
 	sc.Buffer(make([]byte, 1<<20), 1<<20)
@@ -696,7 +702,7 @@ func (s *Stack) SnapshotFiles(ctx context.Context, id, sub string) ([]SnapFile, 
 		}
 		f := SnapFile{Name: n.Name, Path: n.Path, Dir: n.Type == "dir", Size: n.Size, MTime: n.Mtime}
 		if !strings.HasPrefix(n.Path, dir+"/") {
-			if sub != "" || !isSQL(n.Path) || n.Type != "file" {
+			if !top || !isDB(n.Path) || n.Type != "file" {
 				continue // a folder above the database's file, not in the project
 			}
 			f.DB = true
@@ -713,7 +719,7 @@ func (s *Stack) SnapshotFiles(ctx context.Context, id, sub string) ([]SnapFile, 
 		}
 		return strings.ToLower(a.Name) < strings.ToLower(b.Name)
 	})
-	return files, nil
+	return files
 }
 
 // SnapshotChanges are the files a project's backup found new, changed or

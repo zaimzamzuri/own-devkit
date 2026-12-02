@@ -130,6 +130,7 @@ function copiesPanel() {
         ` · ${everyText(x.every || 360)} while OWN DevKit runs · what the server removes stays ${plural(x.keepDays || 30, 'day')}`),
       x.error ? h('div', { class: 'small', style: { color: 'var(--bad)' } }, x.error) : null),
     h('button', { class: 'btn icon', title: 'Its folder', 'aria-label': 'Show its folder', onclick: () => act(api('POST', '/api/open', { what: 'servercopy', name: x.server })) }, ico('folder', 15)),
+    x.last ? h('button', { class: 'btn sm', onclick: () => serverOpenWindow(x.server) }, 'Open') : null,
     h('button', { class: 'btn sm', disabled: c.busy, onclick: () => run(x.server) }, c.busy ? 'Copying…' : 'Copy now'),
     h('button', { class: 'link', onclick: () => { if (confirm(`Stop copying ${hostOf(x.server)}'s backups? What's in the folder stays.`)) act(api('POST', '/api/servercopies/remove', { server: x.server }), 'Stopped').then(loadCopies); } }, 'Stop')));
   const free = c.servers.filter((u) => !c.copies.some((x) => x.server === u));
@@ -143,9 +144,106 @@ function copiesPanel() {
   }
   return h('section', { class: 'panel' },
     h('h2', {}, 'Copies of your servers\' backups'),
-    h('p', { class: 'small muted' }, 'Keep the backups of your Project OWN servers here too, on this PC, a drive or a NAS: OWN DevKit fetches what\'s new while it runs. The PC asks and the server answers, so it works behind your router, and a break-in on the server can\'t reach this copy. They stay encrypted: opening them takes the server\'s recovery kit, so keep it somewhere safe. It needs Project OWN v0.29.0 or newer, and the server connected with an owner\'s or admin\'s token (read-only is enough).'),
+    h('p', { class: 'small muted' }, 'Keep the backups of your Project OWN servers here too, on this PC, a drive or a NAS: OWN DevKit fetches what\'s new while it runs. The PC asks and the server answers, so it works behind your router, and a break-in on the server can\'t reach this copy. They stay encrypted: Open one with the server\'s recovery kit to bring a site\'s files and databases back here, so keep the kit somewhere safe. It needs Project OWN v0.29.0 or newer, and the server connected with an owner\'s or admin\'s token (read-only is enough).'),
     rows.length ? h('div', {}, rows) : null,
     add || (c.servers.length ? null : h('p', { class: 'small' }, 'Connect a server first (Settings, Project OWN servers).')));
+}
+
+// serverOpenWindow opens a server's copy: its recovery kit first (read
+// from the file, kept only while OWN DevKit runs), then a site, one of its
+// backups, and what to bring back from it: its files as a new project,
+// its databases loaded here with their users as on the server.
+function serverOpenWindow(server) {
+  const O = { step: 'loading', stores: [], store: null, snaps: null, snap: null, path: '', files: {}, sel: new Map(), load: true, err: '' };
+  const body = h('div');
+  const title = h('h3', {}, `${hostOf(server)}'s backups`);
+  const close = modal([title, body], 'wide');
+  const get = (u) => api('GET', u);
+  const q = (o) => Object.entries(o).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+  const show = async (fn) => { O.err = ''; try { await fn(); } catch (e) { O.err = e.message; } draw(); };
+  const opened = (r) => { O.stores = r.stores || []; O.step = r.kit ? 'stores' : 'kit'; };
+  const pickKit = () => {
+    const inp = h('input', { type: 'file', accept: '.json,application/json', 'aria-label': 'The recovery kit' });
+    inp.addEventListener('change', () => {
+      const f = inp.files && inp.files[0];
+      if (!f) return;
+      f.text().then((text) => show(async () => opened(await api('POST', '/api/servercopies/kit', { server, kit: text }))));
+    });
+    return inp;
+  };
+  const openStore = (st) => show(async () => { O.store = st; O.snaps = null; O.step = 'snaps'; draw(); O.snaps = (await get(`/api/servercopies/snapshots?${q({ server, store: st.id })}`)).snapshots; });
+  const openSnap = (sn) => { O.snap = sn; O.path = ''; O.files = {}; O.sel = new Map(); O.step = 'files'; loadFiles(); };
+  const loadFiles = () => show(async () => { draw(); if (!O.files[O.path]) O.files[O.path] = (await get(`/api/servercopies/files?${q({ server, store: O.store.id, id: O.snap.id, path: O.path })}`)).files; });
+  const holder = (p) => { for (const k of O.sel.keys()) if (p === k || p.startsWith(k + '/')) return k; return null; };
+  const back = (to, label) => h('button', { class: 'link', onclick: () => { O.step = to; O.err = ''; draw(); } }, label);
+  const draw = () => {
+    const parts = [];
+    if (O.err) parts.push(h('div', { class: 'notice bad', style: { margin: '0 0 10px' } }, O.err));
+    if (O.step === 'loading') parts.push(h('p', { class: 'muted small' }, 'Looking at the copy…'));
+    if (O.step === 'kit') {
+      parts.push(h('p', { class: 'small' }, `The copy is encrypted with the keys in ${hostOf(server)}'s recovery kit: the .json file from Download the recovery kit, on its Backups page. Pick it to open the copy. OWN DevKit keeps it only while it runs, and never next to the copy.`),
+        h('div', { class: 'row', style: { margin: '12px 0' } }, pickKit()),
+        O.stores.length ? h('p', { class: 'small muted' }, `In the copy: ${O.stores.map((s) => s.label).join(', ')}.`) : h('p', { class: 'small muted' }, 'The copy has nothing in it yet.'));
+    }
+    if (O.step === 'stores') {
+      parts.push(h('p', { class: 'small muted', style: { margin: '0 0 8px' } }, 'Pick a site or app to see its backups.'),
+        ...O.stores.map((st) => h('div', { class: 'row', style: { padding: '8px 0', borderTop: '1px solid var(--line)' } },
+          h('div', { style: { flex: '1', minWidth: '0' } }, h('b', {}, st.label),
+            h('div', { class: 'small muted' }, [st.kind, (st.databases || []).length + (st.pgDatabases || []).length ? plural((st.databases || []).length + (st.pgDatabases || []).length, 'database') : ''].filter(Boolean).join(' · ') || ' ')),
+          st.opens ? h('button', { class: 'btn sm', onclick: () => openStore(st) }, 'Backups') : h('span', { class: 'small muted' }, 'not in this recovery kit: a newer kit has it'))),
+        h('div', { class: 'actions' }, h('button', { class: 'link', onclick: () => { api('POST', '/api/servercopies/forget-kit', { server }).then(() => close()); } }, 'Forget the recovery kit'), h('span', { class: 'grow' }), h('button', { class: 'btn', onclick: () => close() }, 'Close')));
+    }
+    if (O.step === 'snaps') {
+      parts.push(h('p', { class: 'small', style: { margin: '0 0 8px' } }, back('stores', 'All sites'), ` / ${O.store.label}`));
+      if (!O.snaps) parts.push(h('p', { class: 'muted small' }, 'Reading its backups…'));
+      else if (!O.snaps.length) parts.push(h('p', { class: 'muted small' }, 'It has no backups in the copy yet.'));
+      else parts.push(...O.snaps.map((sn) => h('div', { class: 'row', style: { padding: '7px 0', borderTop: '1px solid var(--line)' } },
+        h('div', { style: { flex: '1' } }, h('b', {}, when(sn.time)), h('span', { class: 'small muted' }, ` · ${ago(sn.time)}${sn.bytes ? ` · ${size(sn.bytes)}, ${plural(sn.files, 'file')}` : ''}`)),
+        h('button', { class: 'btn sm', onclick: () => openSnap(sn) }, 'Open'))));
+    }
+    if (O.step === 'files') {
+      const segs = O.path ? O.path.split('/') : [];
+      const crumbs = h('div', { class: 'crumbs' }, ...[O.store.label, ...segs].flatMap((p, i, a) => i === a.length - 1 ? [h('b', {}, p)]
+        : [h('button', { onclick: () => { O.path = segs.slice(0, i).join('/'); loadFiles(); } }, p), h('span', { 'aria-hidden': 'true' }, '/')]));
+      const files = O.files[O.path];
+      const row = (f) => {
+        const held = holder(f.path);
+        const box = h('input', { type: 'checkbox', checked: !!held, disabled: held && held !== f.path, 'aria-label': `Pick ${f.name}` });
+        box.addEventListener('change', () => {
+          if (box.checked) { for (const k of [...O.sel.keys()]) if (k.startsWith(f.path + '/')) O.sel.delete(k); O.sel.set(f.path, f); } else O.sel.delete(f.path);
+          draw();
+        });
+        const icon = ico(f.db ? 'db' : f.dir ? 'folder' : 'file', 15);
+        const name = f.dir ? h('button', { class: 'fname', onclick: () => { O.path = (O.path ? O.path + '/' : '') + f.name; loadFiles(); } }, icon, f.name) : h('span', { class: 'fname' }, icon, f.name);
+        const note = f.db ? (f.name.endsWith('.pgsql') ? 'a PostgreSQL database' : 'a MariaDB database') : '';
+        return h('div', { class: 'frow' }, box, h('div', { class: 'nm' }, h('div', { class: 'row', style: { gap: '8px', flexWrap: 'nowrap' } }, name), note ? h('span', {}, note) : null),
+          h('span', { class: 'small muted num' }, f.dir ? '' : size(f.size)),
+          h('span', { class: 'small dim when' }, f.mtime && !f.mtime.startsWith('0001') ? when(f.mtime) : ''));
+      };
+      const list = h('div', { class: 'rw-list' }, ...(!files ? [h('p', { class: 'muted small pad' }, 'Reading the backup…')] : !files.length ? [h('p', { class: 'muted small pad' }, 'This folder is empty.')] : files.map(row)));
+      const n = O.sel.size, picked = [...O.sel.values()], anyDB = n ? picked.some((f) => f.db) : true;
+      const loadBox = h('input', { type: 'checkbox', checked: O.load, 'aria-label': 'Load its databases here', style: { accentColor: 'var(--accent)', width: '16px', height: '16px', margin: '0' } });
+      loadBox.addEventListener('change', () => { O.load = loadBox.checked; });
+      parts.push(h('p', { class: 'small', style: { margin: '0 0 6px' } }, back('stores', 'All sites'), ' / ', back('snaps', O.store.label), ` / as it was on ${when(O.snap.time)}`),
+        h('p', { class: 'small muted', style: { margin: '0 0 10px' } }, 'Pick files, folders or databases to bring back, or nothing for all of it. Its files come back as a new project in your projects folder; nothing here is replaced.'),
+        h('div', { class: 'rw-bar' }, crumbs), list,
+        h('div', { class: 'rw-foot' }, h('span', { class: 'small muted' }, n ? `${n} picked` : 'Nothing picked: all of it'),
+          n ? h('button', { class: 'link', onclick: () => { O.sel.clear(); draw(); } }, 'Clear') : null,
+          anyDB ? h('label', { class: 'small', style: { display: 'flex', gap: '6px', alignItems: 'center' } }, loadBox, 'Load its databases here, with their users') : null,
+          h('span', { class: 'grow' }),
+          h('button', { class: 'btn', onclick: () => close() }, 'Cancel'),
+          h('button', { class: 'btn primary', onclick: go }, n ? `Bring back ${n}` : 'Bring all of it back')));
+    }
+    body.replaceChildren(...parts);
+  };
+  const go = () => {
+    const paths = [...O.sel.keys()], label = O.store.label;
+    close();
+    follow(api('POST', '/api/servercopies/restore', { server, store: O.store.id, id: O.snap.id, paths, load: O.load }), `Bringing back ${label}`)
+      .then((j) => { const r = j.result || {}; toast(`${r.name ? 'Back as ' + r.name : 'Back'}${r.note ? '. ' + r.note : ''}`); refresh(); })
+      .catch((e) => toast(e.message));
+  };
+  show(async () => opened(await get(`/api/servercopies/open?${q({ server })}`)));
 }
 
 // ---- where backups go: a folder, S3-compatible storage or an SFTP server.
