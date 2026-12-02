@@ -580,7 +580,7 @@ footer a { color: var(--ink-2); }
     <div class="head rv">
       <div class="label"><b>02</b>Backups &amp; Publish</div>
       <div><h2>Backed up your way. <span class="accent">Published in one click.</span></h2>
-      <p class="intro">Each project and its database is saved to another drive, a USB stick, a shared folder, S3-compatible storage (AWS S3, Backblaze B2, Cloudflare R2, Wasabi, MinIO) or your own SFTP server, from every 15 minutes to once a day, even while OWN DevKit sits in the tray, and kept for as long as you say. Every backup is complete, yet a file that didn't change is never stored again, so a backup where little changed costs a few kilobytes. Open any backup to bring back the whole project, or only the files and folders you pick, into a new folder or right where they were. Lock them with a password, or don't. When a project is ready, Publish sends it to its site on your <a href="https://zaimzamzuri.github.io/project-own/">Project OWN (Open Web Node)</a> server, and makes that site first if there isn't one; its database goes up or comes down with one click.</p></div>
+      <p class="intro">Each project and its database is saved to another drive, a USB stick, a shared folder, S3-compatible storage (AWS S3, Backblaze B2, Cloudflare R2, Wasabi, MinIO) or your own SFTP server, from every 15 minutes to once a day, even while OWN DevKit sits in the tray, and kept for as long as you say. Every backup is complete, yet a file that didn't change is never stored again, so a backup where little changed costs a few kilobytes. Open any backup to bring back the whole project, or only the files and folders you pick, into a new folder or right where they were. Lock them with a password, or don't. When a project is ready, Publish sends it to its site on your <a href="https://zaimzamzuri.github.io/project-own/">Project OWN (Open Web Node)</a> server, and makes that site first if there isn't one; its database goes up or comes down with one click. And it can keep a copy of that server's backups here, fetched every few hours: your PC asks, so it works behind your router, and a break-in on the server can't reach it.</p></div>
     </div>
     <div class="pair">
       <figure class="shot rv" style="margin:0">
@@ -861,6 +861,7 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
       <li class="latest"><span class="v">v0.18.0</span><span class="d">Dec 2</span><p>Publish to a staging copy first, from any branch, then push it to the live site.</p></li>
       <li><span class="v">v0.17.1</span><span class="d">Dec 1</span><p>Downloads carry on where they broke off, and a silent server is noticed.</p></li>
       <li><span class="v">v0.17.0</span><span class="d">Dec 1</span><p>Publish with PostgreSQL: the site gets a PostgreSQL database, and its database syncs both ways.</p></li>
+      <li><span class="v">v0.19.0</span><span class="d">Dec 2</span><p>Keep a copy of your Project OWN servers' backups on this PC, a drive or a NAS.</p></li>
       <li><span class="v">v0.16.0</span><span class="d">Dec 1</span><p>Backups off this PC: to S3-compatible storage or an SFTP server, keys kept in the kit.</p></li>
       <li><span class="v">v0.15.0</span><span class="d">Dec 1</span><p>New tool versions between releases, from a signed list checked by OWN DevKit.</p></li>
       <li><span class="v">v0.14.0</span><span class="d">Dec 1</span><p>Publish makes the site on your server (database, build, .env); the database goes up and comes down, WordPress's address kept right.</p></li>
@@ -898,7 +899,7 @@ mailpit     <span class="c-ok">running</span>  port 1035  SMTP on 127.0.0.1:1035
       <p>OWN DevKit sends nothing about you or your PC anywhere. It reaches these places, and only these:</p>
 <ul><li><b>GitHub</b>, once a day, to see whether a newer OWN DevKit is out and to fetch the signed tool list (Settings, Updates turns both off), and to fetch OWN DevKit when you update.</li>
 <li><b>The makers' own download sites</b> (windows.php.net, nodejs.org, python.org, mariadb.org and the rest in the list above), when you add a tool or a project needs one.</li>
-<li>Only when you turn them on or ask: <b>Cloudflare</b> (a project's public link), <b>your own Project OWN servers</b> (Publish), <b>wordpress.org</b> (a new WordPress site), <b>your editor's extension marketplace</b> (Set VS Code up), and <b>where your backups go</b> (the folder you pick, or your own S3-compatible storage or SFTP server).</li></ul>
+<li>Only when you turn them on or ask: <b>Cloudflare</b> (a project's public link), <b>your own Project OWN servers</b> (Publish, and copies of their backups), <b>wordpress.org</b> (a new WordPress site), <b>your editor's extension marketplace</b> (Set VS Code up), and <b>where your backups go</b> (the folder you pick, or your own S3-compatible storage or SFTP server).</li></ul>
 
 <p>There's no account, no analytics and no telemetry.</p>
       </div>

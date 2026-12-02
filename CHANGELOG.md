@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.19.0 (2026-12-02)
+
+**Copies of your servers' backups, here.**
+
+- **Keep a copy of a Project OWN server's backups on this PC**, a drive or a NAS share. On the Backups page, **Copies of your servers' backups**: pick a connected server and a folder. Every 6 hours (12, or once a day) while OWN DevKit runs, in the tray too, it asks the server for its backup stores and fetches only what's new, carrying on where a broken download stopped. Every file is checked: each is named after the SHA-256 of its contents. A file the server's keep rule removed stays here 30 more days.
+- **Why here:** your PC asks and the server answers, so it works behind a home router with nothing to open, and the server holds no key to this copy, so a break-in there can't delete it. The files stay encrypted as on the server: its recovery kit opens them, and a site comes back from them on a new server (put its folder in `/var/backups/own` there). A README in the folder says how.
+- Needs Project OWN v0.29.0 or newer, connected with a token of an owner or admin (read-only is enough).
+- Tested against a stand-in panel (a broken download carried on, a spoiled file fetched again, a file the server removed kept and then let go, a wrong token refused) and a real Project OWN server.
+
 ## v0.18.0 (2026-12-02)
 
 **Publish to a staging copy.**
