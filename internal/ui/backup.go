@@ -27,6 +27,10 @@ func (s *Server) backupRoutes(api func(string, func(*http.Request) (any, error))
 	api("GET /api/backup/changes", s.backupChanges)
 	api("GET /api/backup/password", s.backupPassword)
 	api("POST /api/backup/password", s.backupSetPassword)
+	api("GET /api/servercopies", s.serverCopies)
+	api("POST /api/servercopies", s.serverCopyAdd)
+	api("POST /api/servercopies/remove", s.serverCopyRemove)
+	api("POST /api/servercopies/run", s.serverCopyRun)
 	api("GET /api/publish/servers", s.publishServers)
 	api("POST /api/publish/servers", s.publishConnect)
 	api("POST /api/publish/servers/remove", s.publishRemove)
@@ -298,6 +302,74 @@ func (s *Server) backupSetPassword(r *http.Request) (any, error) {
 	})
 }
 
+// ---- copies of servers' backups
+
+func (s *Server) serverCopies(r *http.Request) (any, error) {
+	set := s.stack.Settings()
+	servers := []string{}
+	for _, x := range set.Servers {
+		servers = append(servers, x.URL)
+	}
+	copies := set.ServerCopies
+	if copies == nil {
+		copies = []stack.ServerCopy{}
+	}
+	s.mu.Lock()
+	busy := s.busy["servercopy"]
+	s.mu.Unlock()
+	return map[string]any{"copies": copies, "servers": servers, "busy": busy}, nil
+}
+
+func (s *Server) serverCopyAdd(r *http.Request) (any, error) {
+	var a struct {
+		Server   string `json:"server"`
+		Dest     string `json:"dest"`
+		KeepDays int    `json:"keepDays"`
+		Every    int    `json:"every"`
+	}
+	if err := decode(r, &a); err != nil {
+		return nil, err
+	}
+	if err := s.stack.AddServerCopy(a.Server, a.Dest, a.KeepDays, a.Every); err != nil {
+		return nil, err
+	}
+	return s.startServerCopy(a.Server)
+}
+
+func (s *Server) serverCopyRemove(r *http.Request) (any, error) {
+	var a struct {
+		Server string `json:"server"`
+	}
+	if err := decode(r, &a); err != nil {
+		return nil, err
+	}
+	return nil, s.stack.RemoveServerCopy(a.Server)
+}
+
+func (s *Server) serverCopyRun(r *http.Request) (any, error) {
+	var a struct {
+		Server string `json:"server"`
+	}
+	if err := decode(r, &a); err != nil {
+		return nil, err
+	}
+	return s.startServerCopy(a.Server)
+}
+
+func (s *Server) startServerCopy(server string) (any, error) {
+	return s.startJob("servercopy", "Copying the server's backups", func(j *job, progress stack.Progress) error {
+		res, err := s.stack.CopyServerBackups(context.Background(), server, func(t string) {
+			s.mu.Lock()
+			j.Step, j.Done, j.Total = t, 0, 0
+			s.mu.Unlock()
+		}, progress)
+		s.mu.Lock()
+		j.Result = res
+		s.mu.Unlock()
+		return err
+	})
+}
+
 // backupLoop backs up on its schedule while the window is open, when
 // that's on.
 func (s *Server) backupLoop(ctx context.Context) {
@@ -323,6 +395,19 @@ func (s *Server) backupLoop(ctx context.Context) {
 				tried = time.Now()
 				s.startBackup()
 			}
+		}
+		// copies of servers' backups, each on its own schedule, when its
+		// drive is here (one that failed is tried again after an hour)
+		for _, c := range s.stack.Settings().ServerCopies {
+			due := time.Since(c.Last) >= c.Interval()
+			if c.Error != "" {
+				due = time.Since(c.Last) >= min(c.Interval(), time.Hour)
+			}
+			if _, err := os.Stat(c.Dest); err != nil || !due {
+				continue
+			}
+			s.startServerCopy(c.Server) // busy: next minute
+			break
 		}
 	}
 }

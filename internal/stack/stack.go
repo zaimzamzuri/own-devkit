@@ -84,6 +84,8 @@ type Settings struct {
 	// site each project publishes to.
 	Servers []PublishServer        `json:"servers,omitempty"`
 	Publish map[string]PublishLink `json:"publish,omitempty"`
+	// ServerCopies are copies of servers' backups kept on this PC.
+	ServerCopies []ServerCopy `json:"serverCopies,omitempty"`
 	// PHPServer is what serves PHP projects behind Caddy: "" for Caddy
 	// itself, "apache" for Apache (their .htaccess rules work).
 	PHPServer string `json:"phpServer,omitempty"`

@@ -408,6 +408,16 @@ func (s *Server) open(r *http.Request) (any, error) {
 		if target == "" {
 			return nil, errors.New("add the key in your Git host's settings for the repository")
 		}
+	case "servercopy": // a copy of a server's backups, by the server's address
+		for _, c := range set.ServerCopies {
+			if c.Server == a.Name {
+				target = c.Folder()
+			}
+		}
+		if target == "" {
+			return nil, errors.New("there's no copy of that server's backups")
+		}
+		os.MkdirAll(target, 0o755)
 	case "backups":
 		target = filepath.Join(s.stack.Root, "data", "backup")
 		if set.Backup.Dest != "" && !set.Backup.Remote() { // remote backups: the kit's own part of them

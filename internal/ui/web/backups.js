@@ -104,7 +104,48 @@ function backupsPage() {
       : `${all.length === 1 ? '1 backup takes' : all.length + ' backups take'} ${size(st.usage)} ${st.kind ? 'there' : 'on the drive'}. A file that didn't change is stored once, however many backups have it.`) : null;
   const list = snaps.length ? h('div', { class: 'list' }, all.slice(0, 60).map(runRow))
     : h('div', { class: 'notice soft' }, st.configured ? 'No backups yet: Back up now makes the first one.' : 'Pick where backups go, then Back up now.');
-  return [head, where, schedule, lock, h('h2', { class: 'sec' }, 'History'), usage, list];
+  return [head, where, schedule, lock, copiesPanel(), h('h2', { class: 'sec' }, 'History'), usage, list];
+}
+
+// ---- copies of Project OWN servers' backups, kept on this PC
+
+async function loadCopies() {
+  if (B.copiesLoading) return;
+  B.copiesLoading = true;
+  try { B.copies = await api('GET', '/api/servercopies'); } catch (e) { B.copies = { copies: [], servers: [], error: e.message }; }
+  B.copiesLoading = false;
+  if (S.view === 'backups') render();
+}
+
+const hostOf = (u) => { try { return new URL(u).host; } catch (_) { return u; } };
+
+function copiesPanel() {
+  const c = B.copies;
+  if (!c) { loadCopies(); return h('section', { class: 'panel' }, h('h2', {}, 'Copies of your servers\' backups'), h('p', { class: 'small muted' }, 'Loading…')); }
+  const run = (server) => task(api('POST', '/api/servercopies/run', { server }), `Copying ${hostOf(server)}'s backups`, 'Copied').then(loadCopies).catch(loadCopies);
+  const rows = c.copies.map((x) => h('div', { class: 'row', style: { padding: '8px 0', borderTop: '1px solid var(--line)' } },
+    h('div', { style: { flex: '1', minWidth: '0' } },
+      h('div', {}, h('b', {}, hostOf(x.server)), h('span', { class: 'small muted' }, ` → ${x.dest}`)),
+      h('div', { class: 'small muted' }, x.last ? `Copied ${ago(x.last)}${x.stores ? ` · ${plural(x.stores, 'site or app', 'sites and apps')}, ${size(x.bytes || 0)}` : ''}` : 'Not copied yet',
+        ` · ${everyText(x.every || 360)} while OWN DevKit runs · what the server removes stays ${plural(x.keepDays || 30, 'day')}`),
+      x.error ? h('div', { class: 'small', style: { color: 'var(--bad)' } }, x.error) : null),
+    h('button', { class: 'btn icon', title: 'Its folder', 'aria-label': 'Show its folder', onclick: () => act(api('POST', '/api/open', { what: 'servercopy', name: x.server })) }, ico('folder', 15)),
+    h('button', { class: 'btn sm', disabled: c.busy, onclick: () => run(x.server) }, c.busy ? 'Copying…' : 'Copy now'),
+    h('button', { class: 'link', onclick: () => { if (confirm(`Stop copying ${hostOf(x.server)}'s backups? What's in the folder stays.`)) act(api('POST', '/api/servercopies/remove', { server: x.server }), 'Stopped').then(loadCopies); } }, 'Stop')));
+  const free = c.servers.filter((u) => !c.copies.some((x) => x.server === u));
+  let add = null;
+  if (free.length) {
+    const server = h('select', { 'aria-label': 'Server' }, free.map((u) => h('option', { value: u }, hostOf(u))));
+    const dest = h('input', { type: 'text', placeholder: 'D:\\Server backups', 'aria-label': 'Folder', style: { flex: '1', minWidth: '12em' } });
+    const every = h('select', { 'aria-label': 'How often' }, [[360, 'every 6 hours'], [720, 'every 12 hours'], [1440, 'once a day']].map(([m, t]) => h('option', { value: m }, t)));
+    add = h('div', { class: 'row', style: { marginTop: '10px', flexWrap: 'wrap' } }, server, dest, every,
+      h('button', { class: 'btn primary', onclick: () => task(api('POST', '/api/servercopies', { server: server.value, dest: dest.value, every: +every.value, keepDays: 30 }), `Copying ${hostOf(server.value)}'s backups`, 'Copied').then(loadCopies).catch(loadCopies) }, 'Keep a copy here'));
+  }
+  return h('section', { class: 'panel' },
+    h('h2', {}, 'Copies of your servers\' backups'),
+    h('p', { class: 'small muted' }, 'Keep the backups of your Project OWN servers here too, on this PC, a drive or a NAS: OWN DevKit fetches what\'s new while it runs. The PC asks and the server answers, so it works behind your router, and a break-in on the server can\'t reach this copy. They stay encrypted: opening them takes the server\'s recovery kit, so keep it somewhere safe. It needs Project OWN v0.29.0 or newer, and the server connected with an owner\'s or admin\'s token (read-only is enough).'),
+    rows.length ? h('div', {}, rows) : null,
+    add || (c.servers.length ? null : h('p', { class: 'small' }, 'Connect a server first (Settings, Project OWN servers).')));
 }
 
 // ---- where backups go: a folder, S3-compatible storage or an SFTP server.
