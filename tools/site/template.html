@@ -1,0 +1,1910 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OWN DevKit: free portable local web development environment for Windows</title>
+<meta name="description" content="OWN DevKit is a free, portable local web development environment for Windows, and you own it. Official builds of PHP, Node.js, Python, Ruby, Go, Java, MariaDB, MySQL and PostgreSQL, several versions side by side; drop a project in and it runs at NAME.localhost; carry the whole kit on a USB stick, editor included. No admin rights, no telemetry.">
+<link rel="canonical" href="https://zaimzamzuri.github.io/own-devkit/">
+<meta name="theme-color" content="#e9ecf0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1012" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="devkit-mark.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://zaimzamzuri.github.io/own-devkit/">
+<meta property="og:site_name" content="OWN DevKit">
+<meta property="og:title" content="OWN DevKit: portable, free, and you own it">
+<meta property="og:description" content="A free, portable local web development environment for Windows: PHP, Node.js, Python, Go and databases side by side, projects at NAME.localhost, the whole kit on a USB stick. No admin rights.">
+<meta property="og:image" content="https://zaimzamzuri.github.io/own-devkit/img/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="OWN DevKit: portable, free, and you own it. A local web development environment for Windows.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="OWN DevKit: portable, free, and you own it">
+<meta name="twitter:description" content="A free, portable local web development environment for Windows: PHP, Node.js, Python, Go and databases side by side, projects at NAME.localhost, the whole kit on a USB stick. No admin rights.">
+<meta name="twitter:image" content="https://zaimzamzuri.github.io/own-devkit/img/social.png">
+<link rel="preload" href="fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/plex-sans-700.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+(function () {
+  var t = null; try { t = localStorage.getItem('devkit-theme'); } catch (e) {}
+  if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+  document.documentElement.className += ' js';
+})();
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "OWN DevKit",
+  "description": "A free, portable local web development environment for Windows, and you own it: official builds of PHP, Node.js, Python, Go, Java, Ruby, MariaDB, MySQL, PostgreSQL and more, several versions side by side, projects at NAME.localhost, with portable editors, kept in one folder or on a USB stick.",
+  "url": "https://zaimzamzuri.github.io/own-devkit/",
+  "downloadUrl": "https://github.com/zaimzamzuri/own-devkit/releases/latest",
+  "softwareVersion": "{{VERSION}}",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Windows 10, Windows 11",
+  "isAccessibleForFree": true,
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+  "codeRepository": "https://github.com/zaimzamzuri/own-devkit",
+  "image": "https://zaimzamzuri.github.io/own-devkit/img/social.png",
+  "screenshot": "https://zaimzamzuri.github.io/own-devkit/img/app-projects-dark.webp",
+  "featureList": ["Several versions of PHP, Node.js, Python, Go, Java and Ruby side by side", "Projects detected from their own files and served at NAME.localhost", "Portable on a USB stick, editor included", "MariaDB, MySQL, PostgreSQL, Garnet, Mailpit, Adminer and phpMyAdmin", "HTTPS for local projects", "Step debugging with Xdebug", "Backups on a schedule, to a drive, S3-compatible storage or SFTP", "Publish to a Project OWN (Open Web Node) server", "No admin rights, no telemetry"],
+  "author": { "@type": "Person", "name": "zaimzamzuri", "url": "https://github.com/zaimzamzuri" }
+}
+</script>
+<script type="application/ld+json">
+{{FAQ_JSONLD}}
+</script>
+<style>
+@font-face { font-family: "IBM Plex Sans"; src: url("fonts/plex-sans-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "IBM Plex Sans"; src: url("fonts/plex-sans-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "IBM Plex Sans"; src: url("fonts/plex-sans-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "IBM Plex Sans"; src: url("fonts/plex-sans-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url("fonts/plex-mono-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url("fonts/plex-mono-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+:root {
+  --sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --bg: #e9ecf0; --bg-2: #dfe3e9; --panel: #f7f8fa; --panel-2: #eef1f4;
+  --ink: #101317; --ink-2: #353b44; --muted: #535a65; --rule: #cbd1d9; --rule-2: #aeb6c1;
+  --lime: #c4ef2f; --lime-soft: #e6f8a6; --lime-ink: #3b5a0a; --on-lime: #101317;
+  --blue: #1b4fcf; --red: #b8321b; --red-soft: #f8ddd7; --amber: #8a5300; --amber-soft: #f6e6c6; --ok: #2b6f2b; --ok-soft: #dbefd5;
+  --key: #fbfcfd; --key-2: #eef1f4; --key-edge: #b9c1cb; --key-drop: #8f98a4;
+  --term: #0d0f12; --term-2: #171a1e; --term-ink: #dde2e8; --term-dim: #939ba6; --term-lime: #c4ef2f; --term-blue: #9cbcff; --term-red: #ff9a8b; --term-amber: #f2c46e;
+  --shadow: 0 1px 2px rgba(16,19,23,.06), 0 24px 48px -28px rgba(16,19,23,.35);
+  --dots: rgba(16,19,23,.13);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1012; --bg-2: #131619; --panel: #181b1f; --panel-2: #1f2328;
+    --ink: #e8ebee; --ink-2: #c3c9d0; --muted: #959da7; --rule: #2a2f35; --rule-2: #3c434c;
+    --lime-soft: #26300f; --lime-ink: #c4ef2f;
+    --blue: #9cbcff; --red: #ff9a8b; --red-soft: #3a1c17; --amber: #f2c46e; --amber-soft: #33270f; --ok: #8fd68f; --ok-soft: #17301a;
+    --key: #2b3036; --key-2: #23272c; --key-edge: #14171a; --key-drop: #050607;
+    --term: #08090b; --term-2: #121417;
+    --shadow: 0 1px 0 rgba(0,0,0,.5), 0 26px 50px -26px rgba(0,0,0,.85);
+    --dots: rgba(232,235,238,.09);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1012; --bg-2: #131619; --panel: #181b1f; --panel-2: #1f2328;
+  --ink: #e8ebee; --ink-2: #c3c9d0; --muted: #959da7; --rule: #2a2f35; --rule-2: #3c434c;
+  --lime-soft: #26300f; --lime-ink: #c4ef2f;
+  --blue: #9cbcff; --red: #ff9a8b; --red-soft: #3a1c17; --amber: #f2c46e; --amber-soft: #33270f; --ok: #8fd68f; --ok-soft: #17301a;
+  --key: #2b3036; --key-2: #23272c; --key-edge: #14171a; --key-drop: #050607;
+  --term: #08090b; --term-2: #121417;
+  --shadow: 0 1px 0 rgba(0,0,0,.5), 0 26px 50px -26px rgba(0,0,0,.85);
+  --dots: rgba(232,235,238,.09);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation: none !important; transition: none !important; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.6 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+a { color: var(--blue); text-underline-offset: 3px; }
+code, kbd, pre, samp { font-family: var(--mono); }
+code { font-size: .88em; background: var(--panel-2); border: 1px solid var(--rule); border-radius: 5px; padding: 0 5px; overflow-wrap: anywhere; }
+h1, h2, h3, h4 { margin: 0; line-height: 1.1; letter-spacing: -.015em; }
+p { margin: 0 0 1em; }
+button, input, select, textarea { font: inherit; color: inherit; }
+img { max-width: 100%; height: auto; display: block; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip { position: absolute; left: 12px; top: -60px; z-index: 50; background: var(--lime); color: var(--on-lime); padding: 8px 14px; border-radius: 8px; font-weight: 600; }
+.skip:focus { top: 12px; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.wrap { max-width: 1200px; margin: 0 auto; padding: 0 28px; }
+@media (max-width: 600px) { .wrap { padding: 0 18px; } body { font-size: 16px; } }
+svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* ---------- keycaps: the site's mark of a section */
+.key { display: inline-grid; place-items: center; min-width: 2.4em; height: 2.4em; padding: 0 .6em; border-radius: .42em; font: 600 .78rem/1 var(--mono); color: var(--ink); background: linear-gradient(var(--key), var(--key-2)); border: 1px solid var(--key-edge); box-shadow: 0 .16em 0 var(--key-edge), 0 .3em .5em -.2em var(--key-drop); white-space: nowrap; }
+.key.big { font-size: 1.3rem; min-width: 2.6em; height: 2.6em; border-radius: .38em; box-shadow: 0 .14em 0 var(--key-edge), 0 .22em 0 var(--key-edge), 0 .5em .9em -.3em var(--key-drop); }
+.key.lime { background: linear-gradient(#d6f75c, var(--lime)); border-color: #93b51c; box-shadow: 0 .16em 0 #8aab14, 0 .3em .5em -.2em var(--key-drop); color: var(--on-lime); }
+.key.big.lime { box-shadow: 0 .14em 0 #8aab14, 0 .22em 0 #7c9a10, 0 .5em .9em -.3em var(--key-drop); }
+kbd.k { display: inline-block; font: 600 .78em/1 var(--mono); padding: .3em .5em .26em; border-radius: .35em; background: linear-gradient(var(--key), var(--key-2)); border: 1px solid var(--key-edge); box-shadow: 0 .14em 0 var(--key-edge); color: var(--ink); vertical-align: .08em; }
+
+/* ---------- header */
+.bar { position: sticky; top: 0; z-index: 30; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: saturate(1.4) blur(12px); -webkit-backdrop-filter: saturate(1.4) blur(12px); border-bottom: 1px solid transparent; transition: border-color .2s; }
+.bar.scrolled { border-bottom-color: var(--rule); }
+.bar .wrap { display: flex; align-items: center; gap: 18px; height: 62px; }
+.brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-weight: 700; font-size: 1.06rem; letter-spacing: -.01em; }
+.brand img { width: 28px; height: 28px; }
+.brand small { font: 500 .7rem var(--mono); color: var(--muted); letter-spacing: .04em; border: 1px solid var(--rule-2); border-radius: 5px; padding: 1px 6px; }
+.bar nav { margin-left: auto; display: flex; gap: 2px; }
+.bar nav a { color: var(--ink-2); text-decoration: none; font-size: .9rem; font-weight: 500; padding: 7px 10px; border-radius: 7px; }
+.bar nav a:hover { background: var(--panel-2); color: var(--ink); }
+.bar nav a[aria-current="true"] { background: var(--lime-soft); color: var(--ink); }
+.tbtn { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; border: 1px solid var(--rule); background: var(--panel); color: var(--ink); cursor: pointer; }
+.tbtn:hover { border-color: var(--rule-2); }
+.theme-dark { display: none; }
+:root[data-theme="dark"] .theme-dark { display: block; } :root[data-theme="dark"] .theme-light { display: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .theme-dark { display: block; } :root:not([data-theme="light"]) .theme-light { display: none; } }
+.dl { display: inline-flex; align-items: center; gap: 8px; background: var(--lime); color: var(--on-lime); text-decoration: none; font-weight: 600; font-size: .9rem; padding: 9px 14px; border-radius: 9px; border: 1px solid #93b51c; box-shadow: 0 2px 0 #8aab14; }
+.dl:hover { filter: brightness(1.04); }
+@media (max-width: 1060px) { .bar nav { display: none; } .bar .tbtn { margin-left: auto; } }
+@media (max-width: 420px) { .brand small { display: none; } .bar .dl span { display: none; } }
+
+/* ---------- buttons and fields */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font: 600 .9rem var(--sans); padding: 10px 16px; border-radius: 9px; border: 1px solid var(--ink); background: var(--ink); color: var(--bg); cursor: pointer; text-decoration: none; }
+.btn:hover { filter: brightness(1.15); }
+.btn.ghost { background: var(--panel); color: var(--ink); border-color: var(--rule-2); }
+.btn.ghost:hover { border-color: var(--ink-2); filter: none; }
+.btn.lime { background: var(--lime); color: var(--on-lime); border-color: #93b51c; box-shadow: 0 2px 0 #8aab14; }
+.btn.sm { padding: 6px 11px; font-size: .82rem; border-radius: 7px; }
+.btn:disabled { background: transparent; color: var(--muted); border: 1px dashed var(--rule-2); box-shadow: none; cursor: not-allowed; filter: none; }
+.lbl { display: block; font: 600 .72rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+.field { width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--rule-2); background: var(--panel); color: var(--ink); font: 500 .92rem var(--mono); }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 3px; padding: 3px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--rule); }
+.seg button { border: 0; background: transparent; padding: 6px 11px; border-radius: 7px; font-size: .84rem; font-weight: 500; color: var(--ink-2); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.14), inset 0 -2px 0 var(--lime); }
+.chip { display: inline-flex; align-items: center; gap: 6px; font: 500 .76rem var(--mono); padding: 3px 8px; border-radius: 6px; border: 1px solid var(--rule-2); color: var(--ink-2); background: var(--panel); }
+.pill { display: inline-block; font: 600 .7rem var(--mono); letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border-radius: 5px; }
+.pill.ok { background: var(--ok-soft); color: var(--ok); } .pill.no { background: var(--red-soft); color: var(--red); } .pill.wait { background: var(--amber-soft); color: var(--amber); } .pill.lime { background: var(--lime-soft); color: var(--lime-ink); } .pill.dim { background: var(--panel-2); color: var(--muted); }
+
+/* ---------- Windows 11 style window, the frame every demo lives in */
+.w11 { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; box-shadow: var(--shadow); overflow: hidden; min-width: 0; }
+.w11-t { display: flex; align-items: center; gap: 10px; height: 38px; padding-left: 12px; background: linear-gradient(90deg, var(--panel-2), color-mix(in srgb, var(--panel-2) 70%, var(--lime-soft))); border-bottom: 1px solid var(--rule); font-size: .8rem; color: var(--ink-2); }
+.w11-t img { width: 16px; height: 16px; }
+.w11-t span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.w11-t .try { font: 600 .66rem var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--lime-ink); background: var(--lime-soft); padding: 2px 7px; border-radius: 5px; flex: none; }
+.w11-c { display: flex; align-self: stretch; flex: none; }
+.w11-c i { width: 44px; display: grid; place-items: center; }
+.w11-c i::before { content: ""; display: block; }
+.w11-c i:nth-child(1)::before { width: 10px; height: 1px; background: var(--ink-2); }
+.w11-c i:nth-child(2)::before { width: 9px; height: 9px; border: 1px solid var(--ink-2); border-radius: 2px; }
+.w11-c i:nth-child(3)::before { width: 11px; height: 11px; background: linear-gradient(45deg, transparent calc(50% - .6px), var(--ink-2) calc(50% - .6px), var(--ink-2) calc(50% + .6px), transparent calc(50% + .6px)), linear-gradient(-45deg, transparent calc(50% - .6px), var(--ink-2) calc(50% - .6px), var(--ink-2) calc(50% + .6px), transparent calc(50% + .6px)); }
+@media (max-width: 520px) { .w11-c i { width: 30px; } .w11-c i:nth-child(2) { display: none; } }
+.w11-b { padding: 22px; }
+@media (max-width: 600px) { .w11-b { padding: 16px; } }
+
+/* ---------- Windows Terminal style console */
+.wt { background: var(--term); color: var(--term-ink); border-radius: 10px; overflow: hidden; box-shadow: var(--shadow); border: 1px solid color-mix(in srgb, var(--term-ink) 12%, transparent); min-width: 0; }
+.wt-t { display: flex; align-items: flex-end; height: 38px; background: var(--term-2); padding: 0 0 0 8px; }
+.wt-tab { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 14px; background: var(--term); border-radius: 8px 8px 0 0; font: 500 .76rem var(--sans); color: var(--term-ink); }
+.wt-tab b { min-width: 14px; padding: 0 2px; height: 14px; border-radius: 3px; background: #2b5797; display: grid; place-items: center; font: 700 .55rem var(--mono); color: #fff; }
+.wt-plus { align-self: center; margin-left: 6px; color: var(--term-dim); font-size: 1rem; }
+.wt-t .w11-c { margin-left: auto; align-self: stretch; --ink-2: #c3c9d0; }
+.wt pre { margin: 0; padding: 16px 18px 18px; font: 400 .84rem/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; min-height: 4em; }
+.wt .p { color: var(--term-blue); } .wt .g { color: var(--term-lime); } .wt .d { color: var(--term-dim); } .wt .r { color: var(--term-red); } .wt .y { color: var(--term-amber); } .wt .w { color: #fff; font-weight: 600; }
+.wt .bar-p { color: var(--term-lime); }
+.caret { display: inline-block; width: .55em; height: 1.05em; vertical-align: -.18em; background: var(--term-lime); animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+</style>
+<style>
+/* ---------- hero */
+.hero { position: relative; padding: 56px 0 30px; background-image: radial-gradient(var(--dots) 1.2px, transparent 1.3px); background-size: 22px 22px; background-position: -11px -11px; }
+.hero::after { content: ""; position: absolute; inset: auto 0 0 0; height: 120px; background: linear-gradient(transparent, var(--bg)); pointer-events: none; }
+.hero > .wrap { position: relative; z-index: 1; }
+.hero-g { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 52px; align-items: center; }
+.hero-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 22px; }
+.hero-tags .new { background: var(--lime); color: var(--on-lime); border-color: #93b51c; text-decoration: none; font-weight: 600; }
+.hero h1 { font-size: clamp(2.7rem, 5.4vw, 4.6rem); font-weight: 700; letter-spacing: -.035em; line-height: .98; margin: 0 0 24px; }
+.hero h1 span { display: block; }
+mark { background: linear-gradient(transparent 58%, var(--lime) 58%, var(--lime) 92%, transparent 92%); color: inherit; padding: 0 .04em; }
+:root[data-theme="dark"] .hero mark { background: linear-gradient(transparent 90%, var(--lime) 90%, var(--lime) 98%, transparent 98%); color: var(--lime); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hero mark { background: linear-gradient(transparent 90%, var(--lime) 90%, var(--lime) 98%, transparent 98%); color: var(--lime); } }
+.lead { font-size: 1.15rem; color: var(--ink-2); max-width: 36em; margin: 0 0 26px; }
+.lead b { color: var(--ink); }
+.ps { display: flex; align-items: center; gap: 10px; background: #012456; color: #eef2f7; border-radius: 10px; padding: 8px 8px 8px 14px; border: 1px solid #0b3a7a; box-shadow: var(--shadow); max-width: 640px; }
+.ps code { flex: 1; min-width: 0; background: none; border: 0; padding: 0; color: #eef2f7; font-size: .84rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-p { font: 600 .84rem var(--mono); color: #f2e74a; }
+.ps.sm { box-shadow: none; padding: 6px 6px 6px 12px; }
+.ps-note { font-size: .86rem; color: var(--muted); margin: 10px 0 24px; }
+.hero-cta { display: flex; flex-wrap: wrap; gap: 10px; }
+.hero-cap { font-size: .86rem; color: var(--muted); margin: 12px 4px 0; }
+@media (max-width: 980px) { .hero-g { grid-template-columns: minmax(0, 1fr); gap: 34px; } }
+
+.kit-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 16px; border-bottom: 1px solid var(--rule); }
+.kit-tools .lbl { margin: 0; width: 100%; }
+.kit-fs { display: flex; align-items: center; gap: 7px; font-size: .84rem; color: var(--ink-2); cursor: pointer; }
+.kit-fs input, .sf-sw input, .bk-set input { accent-color: #7ea30f; width: 16px; height: 16px; }
+.kit-tree { list-style: none; margin: 0; padding: 10px 8px 12px; font: 400 .84rem/1.5 var(--mono); min-height: 318px; }
+.kit-tree li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 3px 8px; border-radius: 6px; animation: rowin .35s ease both; }
+.kit-tree li:hover { background: var(--panel-2); }
+.kit-tree li svg { width: 16px; height: 16px; fill: none; stroke-width: 1.8; }
+.kit-tree .dir svg { stroke: #c9951b; fill: color-mix(in srgb, #f3c64f 40%, transparent); }
+.kit-tree .fil svg { stroke: var(--muted); }
+.kit-tree .lnk svg { stroke: var(--lime-ink); }
+.kit-tree .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.kit-tree .nm i { font-style: normal; color: var(--muted); }
+.kit-tree .tg { font: 500 .7rem var(--sans); color: var(--muted); white-space: nowrap; }
+.kit-tree .tg.lk { color: var(--lime-ink); background: var(--lime-soft); padding: 1px 6px; border-radius: 4px; font-weight: 600; }
+@keyframes rowin { from { opacity: 0; transform: translateX(-6px); } }
+.kit-status { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 10px 16px; border-top: 1px solid var(--rule); background: var(--panel-2); font-size: .78rem; color: var(--ink-2); }
+.kit-status span::before { content: "✓ "; color: var(--ok); font-weight: 700; }
+
+.facts { list-style: none; margin: 46px 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1px solid var(--rule); border-radius: 12px; background: var(--panel); overflow: hidden; }
+.facts li { padding: 18px 18px 16px; border-right: 1px solid var(--rule); }
+.facts li:last-child { border-right: 0; }
+.facts b { display: block; font-size: 2.1rem; font-weight: 700; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.facts b small { font-size: .45em; font-weight: 600; color: var(--muted); margin-left: 2px; letter-spacing: 0; }
+.facts span { display: block; margin-top: 6px; font-size: .84rem; color: var(--muted); line-height: 1.35; }
+@media (max-width: 900px) { .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .facts li { border-bottom: 1px solid var(--rule); } .facts li:nth-child(2n) { border-right: 0; } .facts li:last-child { grid-column: 1 / -1; border-bottom: 0; } }
+
+/* ---------- function-key row */
+.fkeys { position: relative; z-index: 2; padding: 26px 0 8px; }
+.fkeys-row { display: flex; gap: 8px; overflow-x: auto; padding-top: 4px; padding-bottom: 12px; scrollbar-width: thin; }
+.fkeys a { display: grid; justify-items: center; gap: 7px; text-decoration: none; color: var(--muted); flex: none; }
+.fkeys a small { font-size: .72rem; font-weight: 500; }
+.fkeys a:hover .key, .fkeys a[aria-current="true"] .key { transform: translateY(2px); box-shadow: 0 .04em 0 var(--key-edge), 0 .1em .2em -.1em var(--key-drop); }
+.fkeys a[aria-current="true"] small { color: var(--ink); font-weight: 600; }
+.fkeys a[aria-current="true"] .key:not(.lime) { background: linear-gradient(var(--lime-soft), var(--lime-soft)); }
+.fkeys .key { transition: transform .12s, box-shadow .12s; min-width: 3.1em; height: 2.7em; }
+.fkeys .gap { flex: none; width: 14px; }
+
+/* ---------- sections */
+section.s { padding: 92px 0; position: relative; }
+section.s.alt { background: var(--bg-2); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.sh { display: grid; grid-template-columns: 6.6rem minmax(0, 1fr); gap: 24px; align-items: start; margin-bottom: 40px; margin-left: -8.1rem; }
+.sh .key.big { margin-top: 6px; justify-self: end; }
+@media (max-width: 1500px) { .sh { margin-left: 0; } }
+.path { font: 500 .78rem var(--mono); color: var(--muted); margin: 0 0 10px; overflow-wrap: anywhere; }
+.path::before { content: "› "; color: var(--lime-ink); font-weight: 700; }
+h2 { font-size: clamp(2rem, 4.2vw, 3.3rem); font-weight: 700; letter-spacing: -.03em; line-height: 1.04; max-width: 20em; }
+h2 em { font-style: normal; color: var(--muted); }
+.intro { font-size: 1.08rem; color: var(--ink-2); max-width: 46em; margin: 16px 0 0; }
+@media (max-width: 700px) { section.s { padding: 64px 0; } .sh { grid-template-columns: minmax(0, 1fr); gap: 14px; } .sh .key.big { justify-self: start; } .key.big { font-size: 1.05rem; } }
+.note { font-size: .88rem; color: var(--muted); max-width: 60em; margin: 18px 0 0; }
+.spec { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 40px 0 0; border-top: 1px solid var(--rule-2); }
+.spec div { padding: 16px 18px 4px 0; }
+.spec div + div { padding-left: 18px; border-left: 1px solid var(--rule); }
+.spec dt { font-weight: 600; margin-bottom: 4px; }
+.spec dd { margin: 0; font-size: .9rem; color: var(--ink-2); }
+@media (max-width: 900px) { .spec { grid-template-columns: repeat(2, minmax(0, 1fr)); } .spec div:nth-child(3) { border-left: 0; padding-left: 0; } .spec div { border-bottom: 1px solid var(--rule); padding-bottom: 14px; } }
+@media (max-width: 520px) { .spec { grid-template-columns: minmax(0, 1fr); } .spec div + div { border-left: 0; padding-left: 0; } }
+.ticks { list-style: none; margin: 0; padding: 0; }
+.ticks li { position: relative; padding-left: 24px; margin: 0 0 7px; }
+.ticks li::before { content: ""; position: absolute; left: 2px; top: .42em; width: 11px; height: 6px; border-left: 2.2px solid var(--lime-ink); border-bottom: 2.2px solid var(--lime-ink); transform: rotate(-45deg); }
+.shot { margin: 34px 0 0; }
+.shot img { border-radius: 10px; border: 1px solid var(--rule); box-shadow: var(--shadow); }
+.shot figcaption { font-size: .84rem; color: var(--muted); margin-top: 10px; }
+.duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+.duo .shot { margin-top: 30px; }
+@media (max-width: 760px) { .duo { grid-template-columns: minmax(0, 1fr); } }
+img.theme-dark { display: none; }
+:root[data-theme="dark"] img.theme-dark { display: block; } :root[data-theme="dark"] img.theme-light { display: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) img.theme-dark { display: block; } :root:not([data-theme="light"]) img.theme-light { display: none; } }
+
+/* F1 */
+.what-g { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 26px; align-items: start; }
+@media (max-width: 900px) { .what-g { grid-template-columns: minmax(0, 1fr); } }
+.mode { margin: 18px 0 0; display: grid; gap: 0; }
+.mode div { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 14px; padding: 11px 0; border-bottom: 1px solid var(--rule); animation: rowin .3s ease both; }
+.mode dt { font: 600 .74rem var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--muted); padding-top: 2px; }
+.mode dd { margin: 0; font-size: .92rem; }
+@media (max-width: 520px) { .mode div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+.tree { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 18px 20px; }
+.tree ul { list-style: none; margin: 0; padding: 0; font-family: var(--mono); font-size: .84rem; }
+.tree li { display: grid; grid-template-columns: minmax(0, 13em) minmax(0, 1fr); gap: 12px; padding: 6px 0; border-bottom: 1px dashed var(--rule); }
+.tree li.l1 b { padding-left: 1.4em; position: relative; }
+.tree li.l1 b::before { content: "└"; position: absolute; left: .2em; color: var(--rule-2); }
+.tree b { font-weight: 600; overflow-wrap: anywhere; }
+.tree li.lnk b { color: var(--lime-ink); }
+.tree span { font-family: var(--sans); color: var(--ink-2); font-size: .86rem; }
+.tree-note { font-size: .84rem; color: var(--muted); margin: 14px 0 0; }
+@media (max-width: 520px) { .tree li { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+
+/* F2 */
+.who { display: grid; grid-template-columns: 280px minmax(0, 1fr); background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); }
+.who-tabs { display: flex; flex-direction: column; padding: 8px; gap: 2px; background: var(--panel-2); border-right: 1px solid var(--rule); }
+.who-tabs button { text-align: left; border: 0; border-radius: 8px; background: none; padding: 10px 12px; cursor: pointer; display: grid; gap: 1px; position: relative; }
+.who-tabs button b { font-weight: 600; font-size: .96rem; }
+.who-tabs button span { font-size: .8rem; color: var(--muted); }
+.who-tabs button:hover { background: var(--panel); }
+.who-tabs button[aria-selected="true"] { background: var(--panel); box-shadow: 0 1px 2px rgba(0,0,0,.1); }
+.who-tabs button[aria-selected="true"]::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--lime); }
+.who-panes { padding: 28px 32px 30px; min-width: 0; }
+.who-p h3 { font-size: clamp(1.35rem, 2.4vw, 1.8rem); letter-spacing: -.02em; margin-bottom: 10px; }
+.who-p > p { color: var(--ink-2); max-width: 44em; }
+.who-cols { display: grid; grid-template-columns: minmax(0, .7fr) minmax(0, 2fr); gap: 24px; border-top: 1px solid var(--rule-2); padding-top: 16px; margin-top: 6px; }
+.who-cols h4 { font: 600 .72rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.who-cols p { font-weight: 600; margin: 0; }
+.who-on { margin: 18px 0 0; font: 500 .8rem var(--mono); color: var(--ink-2); padding-top: 12px; border-top: 1px dashed var(--rule-2); }
+.who-on b { color: var(--lime-ink); text-transform: uppercase; letter-spacing: .08em; margin-right: 8px; }
+@media (max-width: 860px) {
+  .who { grid-template-columns: minmax(0, 1fr); }
+  .who-tabs { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--rule); }
+  .who-tabs button { flex: none; }
+  .who-tabs button[aria-selected="true"]::before { left: 10px; right: 10px; top: auto; bottom: 0; width: auto; height: 3px; }
+  .who-panes { padding: 22px 18px 24px; }
+  .who-cols { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+}
+
+/* F3 */
+.pj { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 2fr); gap: 22px; align-items: start; }
+@media (max-width: 900px) { .pj { grid-template-columns: minmax(0, 1fr); } }
+.pj-drop { border: 2px dashed var(--rule-2); border-radius: 12px; padding: 16px; background: var(--panel); }
+.pj-folders { display: grid; gap: 6px; }
+@media (max-width: 900px) { .pj-folders { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } }
+.pj-folders button { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: center; gap: 10px; text-align: left; border: 1px solid var(--rule); border-radius: 9px; background: var(--panel-2); padding: 9px 11px; cursor: pointer; }
+.pj-folders button svg { width: 20px; height: 20px; stroke: #c9951b; fill: color-mix(in srgb, #f3c64f 40%, transparent); stroke-width: 1.8; }
+.pj-folders button b { display: block; font: 600 .86rem var(--mono); }
+.pj-folders button span { font-size: .76rem; color: var(--muted); }
+.pj-folders button[aria-pressed="true"] { border-color: var(--ink); background: var(--panel); box-shadow: inset 3px 0 0 var(--lime); }
+.pj-b { min-height: 470px; }
+.pj-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+.pj-head > div { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pj-head b { font: 600 1.15rem var(--mono); }
+.pj-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-bottom: 14px; }
+@media (max-width: 560px) { .pj-cols { grid-template-columns: minmax(0, 1fr); } }
+.pj-read, .pj-needs { list-style: none; margin: 0; padding: 0; font-size: .86rem; }
+.pj-read li { display: flex; gap: 8px; padding: 4px 0; border-bottom: 1px dashed var(--rule); animation: rowin .3s ease both; }
+.pj-read code { flex: none; }
+.pj-read span { color: var(--ink-2); }
+.pj-needs li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px dashed var(--rule); animation: rowin .3s ease both; }
+.pj-needs b { font-weight: 600; }
+.pj-steps { list-style: none; margin: 0; padding: 0; counter-reset: st; }
+.pj-steps li { counter-increment: st; display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--rule); font-size: .88rem; }
+.pj-steps li::before { content: counter(st); width: 22px; height: 22px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--rule); display: grid; place-items: center; font: 600 .7rem var(--mono); color: var(--muted); }
+.pj-steps li.done::before { content: "✓"; background: var(--lime); border-color: #93b51c; color: var(--on-lime); }
+.pj-steps li.now::before { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.pj-steps code { background: none; border: 0; padding: 0; font-size: .86rem; }
+.pj-steps .why { font-size: .78rem; color: var(--muted); }
+.pj-steps .run { font: 600 .66rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ok); }
+.pj-url { margin: 16px 0 0; font: 600 .95rem var(--mono); min-height: 1.6em; }
+.pj-url a { color: var(--blue); }
+
+/* F4 */
+.vs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 22px; align-items: stretch; }
+@media (max-width: 960px) { .vs { grid-template-columns: minmax(0, 1fr); } }
+.vs-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.vs-list label { cursor: pointer; }
+.vs-list input { position: absolute; opacity: 0; pointer-events: none; }
+.vs-list span { display: block; text-align: center; padding: 10px 6px; border-radius: 9px; border: 1px solid var(--rule-2); background: var(--panel-2); font: 600 .9rem var(--mono); }
+.vs-list span small { display: block; font: 500 .68rem var(--sans); color: var(--muted); margin-top: 1px; }
+.vs-list input:checked + span { background: var(--lime); border-color: #93b51c; color: var(--on-lime); box-shadow: 0 2px 0 #8aab14; }
+.vs-list input:checked + span small { color: var(--on-lime); }
+.vs-list input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
+.vs-link { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 18px 0 8px; padding: 12px 14px; border-radius: 9px; background: var(--panel-2); border: 1px dashed var(--rule-2); font: 600 .88rem var(--mono); }
+.vs-link svg { color: var(--lime-ink); }
+.vs-to { color: var(--lime-ink); }
+.vs-to.flash { animation: flash .6s ease; }
+@keyframes flash { 0% { background: var(--lime); color: var(--on-lime); } 100% { background: transparent; } }
+.vs-say { font-size: .9rem; color: var(--ink-2); min-height: 3em; }
+.toml { margin-top: 14px; }
+.toml-ed { background: var(--term); color: var(--term-ink); border-radius: 9px; padding: 12px 14px; font: 400 .86rem/1.9 var(--mono); display: grid; }
+.toml-ed .d { color: var(--term-dim); }
+.toml-ed select { background: var(--term-2); color: var(--term-lime); border: 1px solid #3a4048; border-radius: 5px; font: 600 .86rem var(--mono); padding: 0 4px; }
+.vs-t pre { min-height: 420px; }
+
+/* F5 */
+.ed { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 2fr); gap: 22px; align-items: start; }
+@media (max-width: 900px) { .ed { grid-template-columns: minmax(0, 1fr); } }
+.ed-pick { display: grid; gap: 6px; }
+@media (max-width: 900px) { .ed-pick { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); } }
+.ed-pick label { cursor: pointer; }
+.ed-pick input { position: absolute; opacity: 0; pointer-events: none; }
+.ed-pick span { display: flex; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--rule); background: var(--panel); font-weight: 600; font-size: .92rem; }
+.ed-pick span small { font: 500 .72rem var(--mono); color: var(--muted); }
+.ed-pick input:checked + span { border-color: var(--ink); box-shadow: inset 3px 0 0 var(--lime); }
+.ed-pick input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
+.ed-out { margin: 0; }
+.ed-out div { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 14px; padding: 11px 0; border-bottom: 1px solid var(--rule); animation: rowin .3s ease both; }
+.ed-out dt { font: 600 .74rem var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--muted); padding-top: 2px; }
+.ed-out dd { margin: 0; font-size: .92rem; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .ed-out div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+
+/* F6 */
+.pk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; align-items: stretch; }
+@media (max-width: 960px) { .pk { grid-template-columns: minmax(0, 1fr); } }
+.pal-b { background: color-mix(in srgb, var(--panel-2) 60%, transparent); min-height: 420px; }
+.pal { background: var(--panel); border: 1px solid var(--rule-2); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
+.pal-in { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--rule); }
+.pal-in input { flex: 1; min-width: 0; border: 0; background: transparent; font-size: 1rem; outline: none; }
+.pal-k { display: flex; gap: 3px; flex: none; }
+.pal-list { list-style: none; margin: 0; padding: 6px; max-height: 300px; overflow: auto; }
+.pal-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: .92rem; }
+.pal-list li small { font: 500 .72rem var(--mono); color: var(--muted); }
+.pal-list li[aria-selected="true"] { background: var(--lime-soft); }
+.pal-list li mark { background: none; color: var(--lime-ink); font-weight: 700; padding: 0; }
+.pal-list .none { color: var(--muted); cursor: default; }
+.pal-done { margin: 0; padding: 10px 14px; border-top: 1px solid var(--rule); font-size: .86rem; color: var(--ok); min-height: 2.6em; }
+.pulse-b { display: flex; flex-direction: column; min-height: 420px; }
+.pulse-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.pulse-legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: .76rem; color: var(--muted); align-items: center; }
+.pulse-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: -6px; }
+.pulse-legend .v, .pulse li.v::before { background: var(--blue); } .pulse-legend .m, .pulse li.m::before { background: var(--lime-ink); } .pulse-legend .w, .pulse li.w::before { background: var(--amber); } .pulse-legend .o, .pulse li.o::before { background: var(--muted); }
+.pulse { list-style: none; margin: 0; padding: 0; flex: 1; overflow: hidden; font: 400 .8rem/1.45 var(--mono); }
+.pulse li { position: relative; display: grid; grid-template-columns: 4.4em 7.5em minmax(0, 1fr); gap: 10px; padding: 6px 0 6px 14px; border-bottom: 1px solid var(--rule); animation: rowin .3s ease both; }
+.pulse li::before { content: ""; position: absolute; left: 0; top: .85em; width: 7px; height: 7px; border-radius: 50%; }
+.pulse li .t { color: var(--muted); }
+.pulse li .p { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pulse li .x { overflow-wrap: anywhere; }
+.pulse li .x b { font-weight: 600; }
+.pulse li .s2 { color: var(--ok); } .pulse li .s4 { color: var(--amber); } .pulse li .s5 { color: var(--red); }
+.pulse-note { font-size: .76rem; color: var(--muted); margin: 8px 0 0; }
+@media (max-width: 520px) { .pulse li { grid-template-columns: 4.2em minmax(0, 1fr); } .pulse li .p { display: none; } }
+
+/* F7 */
+.sv { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 22px; align-items: stretch; }
+@media (max-width: 960px) { .sv { grid-template-columns: minmax(0, 1fr); } }
+.sv-list { list-style: none; margin: 0; padding: 0; }
+.sv-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--rule); }
+.sv-list b { font-weight: 600; } .sv-list small { display: block; font: 500 .74rem var(--mono); color: var(--muted); }
+.sv-port { margin-top: 16px; padding: 14px; border-radius: 10px; background: var(--amber-soft); border: 1px solid color-mix(in srgb, var(--amber) 40%, transparent); }
+.sv-port[hidden] { display: none; }
+.sv-row { display: flex; gap: 8px; } .sv-row .field { max-width: 8em; }
+.sv-t pre { min-height: 300px; }
+.cards4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin-top: 34px; border-top: 1px solid var(--rule-2); }
+.c4 { padding: 18px 18px 0 0; }
+.c4 + .c4 { padding-left: 18px; border-left: 1px solid var(--rule); }
+.c4-a { display: inline-block; font: 600 .72rem var(--mono); color: var(--lime-ink); background: var(--lime-soft); padding: 2px 7px; border-radius: 5px; margin-bottom: 10px; }
+.c4 h3 { font-size: 1.08rem; margin-bottom: 6px; }
+.c4 p { font-size: .9rem; color: var(--ink-2); }
+@media (max-width: 960px) { .cards4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .c4:nth-child(3) { border-left: 0; padding-left: 0; } }
+@media (max-width: 560px) { .cards4 { grid-template-columns: minmax(0, 1fr); } .c4 + .c4 { border-left: 0; padding-left: 0; } }
+
+/* F8 */
+.sh-g { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 26px; align-items: start; }
+@media (max-width: 900px) { .sh-g { grid-template-columns: minmax(0, 1fr); } }
+.share-ops { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 18px; }
+@media (max-width: 600px) { .share-ops { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.share-ops label { cursor: pointer; }
+.share-ops input { position: absolute; opacity: 0; pointer-events: none; }
+.share-ops span { display: grid; gap: 2px; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--rule); background: var(--panel-2); height: 100%; }
+.share-ops span b { font-size: .92rem; } .share-ops span small { font-size: .74rem; color: var(--muted); }
+.share-ops input:checked + span { border-color: var(--ink); background: var(--panel); box-shadow: inset 0 -3px 0 var(--lime); }
+.share-ops input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
+.share-out { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 20px; align-items: center; }
+@media (max-width: 480px) { .share-out { grid-template-columns: minmax(0, 1fr); } }
+.qr { width: 150px; height: 150px; background: #fff; padding: 8px; border-radius: 8px; border: 1px solid var(--rule); transition: opacity .2s; }
+.qr.off { opacity: .14; }
+.share-url { font: 600 1rem var(--mono); overflow-wrap: anywhere; margin: 0 0 8px; }
+.share-who { font-size: .9rem; color: var(--ink-2); margin: 0; }
+.share-facts { list-style: none; margin: 0; padding: 0; }
+.share-facts li { padding: 12px 0; border-bottom: 1px solid var(--rule); display: grid; gap: 2px; }
+.share-facts b { font-weight: 600; } .share-facts span { font-size: .9rem; color: var(--ink-2); }
+
+/* F9 */
+.bk { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+@media (max-width: 900px) { .bk { grid-template-columns: minmax(0, 1fr); } }
+.bk-set { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 600px) { .bk-set { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.bk-set .field { font-family: var(--sans); font-size: .88rem; padding: 7px 9px; }
+.bk-strip { position: relative; height: 66px; margin-top: 22px; border-radius: 9px; background: var(--panel-2); border: 1px solid var(--rule); overflow: hidden; }
+.bk-strip i { position: absolute; bottom: 0; width: 2px; background: var(--ink); border-radius: 1px 1px 0 0; }
+.bk-strip i.h { background: #7ea30f; }
+.bk-axis { display: flex; justify-content: space-between; font: 500 .7rem var(--mono); color: var(--muted); margin-top: 6px; }
+.bk-say { margin: 14px 0 0; font-size: .94rem; }
+.bk-say b { font-weight: 700; }
+.bk-side { display: grid; gap: 14px; }
+.bk-num { padding: 16px 18px; border-radius: 12px; background: var(--lime); color: var(--on-lime); border: 1px solid #93b51c; }
+.bk-num b { display: block; font-size: 2.2rem; font-weight: 700; letter-spacing: -.03em; line-height: 1; }
+.bk-num span { font-size: .86rem; }
+.bk-num.dim { background: var(--panel); color: var(--ink); border-color: var(--rule); }
+.bk-num.dim b { text-decoration: line-through; text-decoration-thickness: 3px; text-decoration-color: var(--red); color: var(--muted); }
+.bk-side p { font-size: .88rem; color: var(--ink-2); margin: 0; }
+
+/* F10 */
+.pb { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 22px; align-items: start; }
+@media (max-width: 860px) { .pb { grid-template-columns: minmax(0, 1fr); } }
+.pb-tabs { display: grid; gap: 6px; }
+@media (max-width: 860px) { .pb-tabs { display: flex; overflow-x: auto; padding-bottom: 6px; } .pb-tabs button { flex: none; } }
+.pb-tabs button { text-align: left; border: 1px solid var(--rule); border-radius: 9px; background: var(--panel); padding: 11px 13px; font-weight: 600; font-size: .92rem; cursor: pointer; }
+.pb-tabs button[aria-selected="true"] { border-color: var(--ink); box-shadow: inset 3px 0 0 var(--lime); }
+.pb-p { min-height: 340px; }
+.pb-p h3 { font-size: 1.2rem; margin-bottom: 6px; }
+.pb-p > p { color: var(--ink-2); font-size: .94rem; }
+.flow { list-style: none; margin: 14px 0 0; padding: 0; border-left: 2px solid var(--rule-2); }
+.flow li { position: relative; padding: 7px 0 7px 20px; font-size: .9rem; color: var(--muted); transition: color .25s; }
+.flow li::before { content: ""; position: absolute; left: -7px; top: .9em; width: 12px; height: 12px; border-radius: 50%; background: var(--panel); border: 2px solid var(--rule-2); }
+.flow li.on { color: var(--ink); }
+.flow li.on::before { background: var(--lime); border-color: #7ea30f; }
+.flow li.bad::before { background: var(--red); border-color: var(--red); }
+.flow li code { font-size: .82rem; }
+.flow-go { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+.flow-go span { font-size: .84rem; color: var(--muted); }
+
+/* F11 */
+.st { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 22px; align-items: stretch; }
+@media (max-width: 900px) { .st { grid-template-columns: minmax(0, 1fr); } }
+.st-pre { margin-bottom: 16px; }
+.st-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+@media (max-width: 560px) { .st-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.st-tools label { cursor: pointer; }
+.st-tools input { position: absolute; opacity: 0; pointer-events: none; }
+.st-tools span { display: grid; gap: 1px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--rule); background: var(--panel-2); }
+.st-tools span b { font-size: .86rem; font-weight: 600; } .st-tools span small { font: 500 .7rem var(--mono); color: var(--muted); }
+.st-tools input:checked + span { background: var(--lime-soft); border-color: #93b51c; }
+.st-tools input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
+.st pre { min-height: 300px; }
+
+/* F12 */
+.sf { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+@media (max-width: 900px) { .sf { grid-template-columns: minmax(0, 1fr); } }
+.sf pre { min-height: 250px; }
+.sf-go { display: flex; gap: 8px; flex-wrap: wrap; padding: 0 18px 16px; }
+.sf-go .btn.ghost { background: transparent; color: var(--term-ink); border-color: #3a4048; }
+.sf-sw { display: flex; align-items: center; gap: 8px; font-size: .9rem; font-weight: 500; margin-bottom: 12px; cursor: pointer; }
+.sf-net { list-style: none; margin: 0; padding: 0; }
+.sf-net li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--rule); font-size: .9rem; }
+.sf-net li small { display: block; font-size: .78rem; color: var(--muted); }
+.sf-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 34px; margin-top: 40px; padding-top: 26px; border-top: 1px solid var(--rule-2); }
+.sf-cols h3 { font-size: 1.25rem; margin-bottom: 10px; }
+.sf-cols p, .sf-cols li { font-size: .92rem; color: var(--ink-2); }
+.sf-cols b { color: var(--ink); }
+@media (max-width: 800px) { .sf-cols { grid-template-columns: minmax(0, 1fr); } }
+
+/* Ctrl F: the feature index, as folders */
+.dk-find { position: sticky; top: 62px; z-index: 5; background: var(--bg); padding: 10px 0 12px; }
+.dk-q { display: flex; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--rule-2); border-radius: 10px; padding: 4px 8px 4px 14px; box-shadow: var(--shadow); }
+.dk-q:focus-within { border-color: var(--ink); box-shadow: 0 0 0 3px var(--lime-soft); }
+.dk-q input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 10px 0; font-size: 1rem; outline: none; }
+.dk-q input::-webkit-search-cancel-button { filter: grayscale(1); }
+.dk-qk { display: flex; gap: 3px; }
+@media (max-width: 520px) { .dk-qk { display: none; } }
+.dk-tools { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; font: 500 .8rem var(--mono); color: var(--muted); }
+.dk-index { border: 1px solid var(--rule); border-radius: 12px; background: var(--panel); overflow: hidden; }
+.dk-dir { border-bottom: 1px solid var(--rule); }
+.dk-dir:last-child { border-bottom: 0; }
+.dk-dir > summary { list-style: none; display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 14px 18px; cursor: pointer; }
+.dk-dir > summary::-webkit-details-marker { display: none; }
+.dk-dir > summary:hover { background: var(--panel-2); }
+.dk-ico { width: 28px; height: 22px; position: relative; border-radius: 3px 5px 5px 5px; background: #f3c64f; border: 1px solid #c9951b; }
+.dk-ico::before { content: ""; position: absolute; left: -1px; top: -6px; width: 12px; height: 6px; border-radius: 3px 3px 0 0; background: #e2b03a; border: 1px solid #c9951b; border-bottom: 0; }
+.dk-dir[open] .dk-ico { background: #ffd970; transform: skewX(-6deg); }
+.dk-dn b { display: block; font-weight: 600; font-size: 1.04rem; }
+.dk-dn span { display: block; font-size: .88rem; color: var(--muted); }
+.dk-dc { font: 600 1rem var(--mono); text-align: right; white-space: nowrap; }
+.dk-dc small { font: 500 .72rem var(--sans); color: var(--muted); }
+.dk-files { list-style: none; margin: 0; padding: 4px 18px 16px 60px; columns: 2; column-gap: 34px; }
+.dk-files li { break-inside: avoid; position: relative; padding: 7px 0 7px 22px; font-size: .9rem; color: var(--ink-2); border-bottom: 1px dashed var(--rule); }
+.dk-files li::before { content: ""; position: absolute; left: 0; top: .78em; width: 12px; height: 14px; border: 1.5px solid var(--rule-2); border-radius: 2px; background: linear-gradient(var(--rule-2), var(--rule-2)) 2px 4px / 6px 1.5px no-repeat, linear-gradient(var(--rule-2), var(--rule-2)) 2px 7px / 6px 1.5px no-repeat; }
+.dk-files li b { color: var(--ink); font-weight: 600; }
+.dk-files li:target { background: var(--lime-soft); }
+.dk-files li[hidden] { display: none; }
+.dk-dir[hidden] { display: none; }
+.dk-files mark { background: var(--lime); color: var(--on-lime); padding: 0 1px; border-radius: 2px; }
+.dk-none { display: none; text-align: center; color: var(--muted); padding: 24px 0 0; }
+@media (max-width: 760px) { .dk-files { columns: 1; padding-left: 18px; } .dk-dir > summary { grid-template-columns: 30px minmax(0, 1fr); } .dk-dc { grid-column: 2; text-align: left; } }
+
+/* Fn */
+.arch { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 22px; align-items: center; margin-bottom: 34px; }
+.ar-col { display: grid; gap: 10px; }
+.ar-col .lbl { margin: 0; }
+.ar-box { padding: 12px 14px; border-radius: 10px; background: var(--panel); border: 1px solid var(--rule); }
+.ar-box b { display: block; font: 600 .9rem var(--mono); } .ar-box span { font-size: .82rem; color: var(--ink-2); }
+.ar-box.lime { background: var(--lime); border-color: #93b51c; color: var(--on-lime); text-align: center; padding: 22px 16px; }
+.ar-box.lime span { color: var(--on-lime); font-family: var(--mono); font-size: .76rem; }
+.ar-mid { position: relative; }
+.ar-line { position: absolute; left: -22px; right: -22px; top: 50%; height: 2px; background: repeating-linear-gradient(90deg, var(--rule-2) 0 6px, transparent 6px 12px); z-index: -1; }
+@media (max-width: 860px) { .arch { grid-template-columns: minmax(0, 1fr); } .ar-line { display: none; } }
+.tools-t { border: 1px solid var(--rule); border-radius: 12px; overflow: auto; background: var(--panel); }
+.tools-t table { width: 100%; border-collapse: collapse; font-size: .88rem; min-width: 560px; }
+.tools-t th, .tools-t td { text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.tools-t thead th { font: 600 .72rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--panel-2); }
+.tools-t tbody th { font-weight: 600; white-space: nowrap; width: 22%; }
+.tools-t tbody td:nth-child(2) { width: 34%; }
+.tools-t td small { display: block; color: var(--muted); font-size: .76rem; margin-top: 3px; }
+.dk-vers { display: flex; flex-wrap: wrap; gap: 4px; }
+.dk-vers span { font: 500 .76rem var(--mono); padding: 1px 6px; border-radius: 4px; background: var(--panel-2); border: 1px solid var(--rule); }
+.dk-vers span:first-child { background: var(--lime-soft); border-color: color-mix(in srgb, var(--lime-ink) 35%, transparent); }
+.cli { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 26px; margin-top: 34px; align-items: start; }
+.cli pre { white-space: pre; overflow-x: auto; font-size: .8rem; }
+.cli-side h3 { font-size: 1.25rem; margin-bottom: 10px; }
+.cli-side p { color: var(--ink-2); font-size: .94rem; }
+@media (max-width: 900px) { .cli { grid-template-columns: minmax(0, 1fr); } }
+
+/* Enter */
+.go3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+@media (max-width: 900px) { .go3 { grid-template-columns: minmax(0, 1fr); } }
+.go { background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+.go h3 { font-size: 1.2rem; }
+.go p { font-size: .92rem; color: var(--ink-2); margin: 0; flex: 1; }
+.go .key { align-self: flex-start; }
+.go .ps { max-width: none; }
+.rel { margin-top: 40px; }
+.rel h3 { font-size: 1.25rem; margin-bottom: 6px; }
+.rel > p { color: var(--ink-2); font-size: .94rem; }
+.rel-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 26px; }
+.rel-list li { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; padding: 12px 0; border-top: 1px solid var(--rule); }
+.rel-list a { font: 600 .9rem var(--mono); }
+.rel-list span { font: 500 .78rem var(--mono); color: var(--muted); align-self: center; }
+.rel-list p { grid-column: 1 / -1; margin: 4px 0 0; font-size: .88rem; color: var(--ink-2); }
+@media (max-width: 900px) { .rel-list { grid-template-columns: minmax(0, 1fr); } }
+
+/* ? */
+.faq { border-top: 1px solid var(--rule-2); }
+.faq details { border-bottom: 1px solid var(--rule); }
+.faq summary { list-style: none; cursor: pointer; padding: 18px 40px 18px 0; font-weight: 600; font-size: 1.06rem; position: relative; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; position: absolute; right: 4px; top: 13px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 7px; font: 600 1rem var(--mono); background: linear-gradient(var(--key), var(--key-2)); border: 1px solid var(--key-edge); box-shadow: 0 2px 0 var(--key-edge); }
+.faq details[open] summary::after { content: "−"; background: var(--lime); border-color: #93b51c; box-shadow: 0 2px 0 #8aab14; color: var(--on-lime); }
+.faq details > div { padding: 0 0 16px; max-width: 52em; color: var(--ink-2); }
+
+/* closing band and footer: dark graphite in both themes */
+.final, footer { --ink: #e8ebee; --ink-2: #c3c9d0; --muted: #a2a9b3; --rule: #2a2f35; --panel: #181b1f; --blue: #9cbcff; --bg: #0b0d0f; }
+.final { background: #0b0d0f; color: var(--ink); padding: 96px 0; background-image: radial-gradient(rgba(232,235,238,.07) 1.2px, transparent 1.3px); background-size: 22px 22px; }
+.final-g { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 44px; align-items: end; }
+.final h2 { font-size: clamp(2.6rem, 6vw, 4.6rem); letter-spacing: -.035em; line-height: 1; color: #fff; }
+.final mark, :root[data-theme="dark"] .final mark { background: linear-gradient(transparent 90%, #c4ef2f 90%, #c4ef2f 98%, transparent 98%); color: #c4ef2f; }
+.final p { color: var(--ink-2); }
+.final-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.final-links a { color: var(--ink); text-decoration: none; border: 1px solid #3c434c; border-radius: 8px; padding: 7px 12px; font-size: .86rem; }
+.final-links a:hover { border-color: var(--lime); color: var(--lime); }
+@media (max-width: 860px) { .final-g { grid-template-columns: minmax(0, 1fr); } }
+footer { background: #0b0d0f; color: var(--ink-2); border-top: 1px solid #22262b; padding: 26px 0 30px; font-size: .84rem; }
+footer a { color: var(--ink); }
+.own-more { display: grid; gap: 12px; padding-bottom: 20px; border-bottom: 1px solid var(--rule); }
+.own-more > b { font: 600 .74rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.own-more div { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.own-more a { display: grid; gap: 2px; text-decoration: none; color: var(--ink); font-weight: 600; font-size: .88rem; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 9px; background: var(--panel); box-shadow: 0 2px 0 #050607; }
+.own-more a span { font-weight: 400; font-size: .78rem; color: var(--ink-2); }
+.own-more a:hover { border-color: var(--lime); }
+@media (max-width: 1000px) { .own-more div { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .own-more div { grid-template-columns: minmax(0, 1fr); } }
+.foot { display: grid; gap: 4px; margin-top: 16px; }
+.foot p { margin: 0; color: var(--muted); }
+.foot-links { display: flex; flex-wrap: wrap; gap: 14px; }
+.toast { position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 30px); opacity: 0; background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: .9rem; transition: all .25s; z-index: 60; pointer-events: none; }
+.toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+/* reveal */
+.js .rv { opacity: 0; transform: translateY(14px); transition: opacity .55s ease, transform .55s ease; }
+.js .rv.in { opacity: 1; transform: none; }
+@media print { .js .rv { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v12M6 10l6 6 6-6M5 20h14"/></symbol>
+  <symbol id="i-gh" viewBox="0 0 24 24"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-dir" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+</svg>
+
+<header class="bar" id="bar">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="devkit-mark.svg" alt="" width="28" height="28">OWN DevKit <small>v{{VERSION}}</small></a>
+    <nav aria-label="Sections">
+      <a href="#projects">Projects</a><a href="#versions">Versions</a><a href="#portable">Portable</a><a href="#services">Services</a><a href="#backups">Backups</a><a href="#publish">Publish</a><a href="#features">Features</a><a href="#faq">FAQ</a>
+    </nav>
+    <button class="tbtn" id="theme" type="button" aria-label="Switch between light and dark"><svg class="i theme-light"><use href="#i-moon"/></svg><svg class="i theme-dark"><use href="#i-sun"/></svg></button>
+    <a class="dl" href="https://github.com/zaimzamzuri/own-devkit/releases/latest"><svg class="i"><use href="#i-down"/></svg><span>Download</span></a>
+  </div>
+</header>
+
+<main id="main">
+<section class="hero" id="top" aria-labelledby="hero-h">
+  <div class="wrap hero-g">
+    <div class="hero-l">
+      <p class="hero-tags"><a class="chip new" href="https://github.com/zaimzamzuri/own-devkit/releases/tag/v{{VERSION}}">v{{VERSION}}, out now</a><span class="chip">Windows 10 · 11, x64</span><span class="chip">AGPL-3.0</span><span class="chip">No admin rights</span></p>
+      <h1 id="hero-h"><span>Portable.</span> <span>Free.</span> <span>And <mark>you own it.</mark></span></h1>
+      <p class="lead"><b>OWN DevKit</b> is a portable local web development environment for Windows. The PHP, Node.js, Python, Go and database versions you want, side by side, from their makers' official builds. Drop a project in and it runs at <code>NAME.localhost</code>. Carry the whole kit on a USB stick, editor included.</p>
+      <div class="ps" role="group" aria-label="Install with PowerShell">
+        <span class="ps-p" aria-hidden="true">PS&gt;</span><code id="psCmd">irm https://github.com/zaimzamzuri/own-devkit/releases/latest/download/install.ps1 | iex</code>
+        <button class="btn lime sm copy" type="button" data-copy="irm https://github.com/zaimzamzuri/own-devkit/releases/latest/download/install.ps1 | iex">Copy</button>
+      </div>
+      <p class="ps-note">Checked against the release's SHA-256 list, installed in your own AppData, no admin rights. Or <a href="#install">Scoop, or a portable zip</a>.</p>
+      <div class="hero-cta"><a class="btn" href="https://github.com/zaimzamzuri/own-devkit/releases/latest"><svg class="i"><use href="#i-down"/></svg>Download v{{VERSION}}</a><a class="btn ghost" href="#features">All {{FEATURE_COUNT}} features</a><a class="btn ghost" href="#projects">Try it in the page ↓</a></div>
+    </div>
+    <div class="hero-r">
+      <div class="w11 kit" aria-label="The kit on a USB stick, a demo">
+        <div class="w11-t"><img src="devkit-mark.svg" alt=""><span id="kitTitle">E:\OWN DevKit</span><em class="try">Try it</em><span class="w11-c" aria-hidden="true"><i></i><i></i><i></i></span></div>
+        <div class="kit-tools">
+          <span class="lbl">Plug the stick into</span>
+          <div class="seg" id="kitPc" role="group" aria-label="Which PC"><button type="button" aria-pressed="true" data-d="E" data-n="your laptop">Your laptop</button><button type="button" aria-pressed="false" data-d="F" data-n="the office PC">Office PC</button><button type="button" aria-pressed="false" data-d="D" data-n="a school lab PC">School lab</button></div>
+          <label class="kit-fs"><input type="checkbox" id="kitFat"> Stick formatted exFAT</label>
+        </div>
+        <ul class="kit-tree" id="kitTree" aria-live="polite"></ul>
+        <div class="kit-status" id="kitStatus"></div>
+      </div>
+      <p class="hero-cap">One folder is the whole kit: tools, databases, your editor and its settings, your projects. Move it to another PC and it's the same kit.</p>
+    </div>
+  </div>
+  <div class="wrap">
+    <ul class="facts" aria-label="In numbers">
+      <li><b data-count="{{TOOL_COUNT}}">{{TOOL_COUNT}}</b><span>tools, each from its makers' official build</span></li>
+      <li><b data-count="6">6</b><span>PHP versions, 8.1 to 8.6, side by side</span></li>
+      <li><b data-count="17">17</b><span>kinds of project it reads and runs</span></li>
+      <li><b>0</b><span>admin rights, accounts or telemetry</span></li>
+      <li><b>~20<small>MB</small></b><span>for OWN DevKit itself in the tray, window closed</span></li>
+    </ul>
+  </div>
+</section>
+
+<nav class="fkeys" aria-label="The page, key by key">
+  <div class="wrap fkeys-row">
+    <a href="#what"><span class="key">F1</span><small>What</small></a>
+    <a href="#who"><span class="key">F2</span><small>Who</small></a>
+    <a href="#projects"><span class="key">F3</span><small>Projects</small></a>
+    <a href="#versions"><span class="key">F4</span><small>Versions</small></a>
+    <a href="#portable"><span class="key">F5</span><small>Portable</small></a>
+    <a href="#pulse"><span class="key">F6</span><small>Pulse</small></a>
+    <a href="#services"><span class="key">F7</span><small>Services</small></a>
+    <a href="#share"><span class="key">F8</span><small>Share</small></a>
+    <a href="#backups"><span class="key">F9</span><small>Backups</small></a>
+    <a href="#publish"><span class="key">F10</span><small>Publish</small></a>
+    <a href="#light"><span class="key">F11</span><small>Light</small></a>
+    <a href="#safe"><span class="key">F12</span><small>Safe</small></a>
+    <i class="gap" aria-hidden="true"></i>
+    <a href="#features"><span class="key">Ctrl F</span><small>Features</small></a>
+    <a href="#inside"><span class="key">Fn</span><small>Inside</small></a>
+    <a href="#install"><span class="key lime">Enter</span><small>Install</small></a>
+    <a href="#faq"><span class="key">?</span><small>FAQ</small></a>
+  </div>
+</nav>
+
+<!-- F1 what -->
+<section class="s" id="what" aria-labelledby="what-h" data-k="F1">
+  <div class="wrap">
+    <div class="sh rv"><span class="key big">F1</span><div><p class="path">%LOCALAPPDATA%\OWN DevKit</p><h2 id="what-h">One folder. <em>Every tool.</em> Any PC.</h2>
+      <p class="intro">OWN DevKit installs the tools you pick into one folder, each version in a folder of its own, and runs your projects from there. Installed, that folder is in your own AppData; portable, it's wherever you put it. Either way, it's yours: free and open source, with no licence key, no account and no paid tier.</p></div></div>
+    <div class="what-g">
+      <div class="w11 rv">
+        <div class="w11-t"><img src="devkit-mark.svg" alt=""><span>Where OWN DevKit lives</span><em class="try">Try it</em><span class="w11-c" aria-hidden="true"><i></i><i></i><i></i></span></div>
+        <div class="w11-b">
+          <div class="seg" id="modeSeg" role="group" aria-label="Installed or portable"><button type="button" aria-pressed="true" data-m="inst">Installed</button><button type="button" aria-pressed="false" data-m="port">Portable</button><button type="button" aria-pressed="false" data-m="scoop">With Scoop</button></div>
+          <dl class="mode" id="modeOut" aria-live="polite"></dl>
+        </div>
+      </div>
+      <div class="tree rv" id="files">
+        <p class="lbl">Where everything lives</p>
+        <ul>
+          <li class="dir"><b>OWN DevKit\</b><span>%LOCALAPPDATA%, or the program's folder when portable</span></li>
+          <li class="dir l1"><b>tools\NAME\VERSION\</b><span>each version, as unpacked from its official build</span></li>
+          <li class="lnk l1"><b>current\NAME</b><span>a link to the version in use: what PATH points at</span></li>
+          <li class="dir l1"><b>data\</b><span>databases and Mailpit's mail; in a portable kit, your Git settings too</span></li>
+          <li class="dir l1"><b>www\</b><span>your projects (or a folder you choose)</span></li>
+          <li class="dir l1"><b>logs\</b><span>each service's output</span></li>
+          <li class="fil l1"><b>bin\own.exe</b><span>the command line</span></li>
+        </ul>
+        <p class="tree-note">Removing a version deletes its folder; a database's data stays in <code>data\</code>. To remove OWN DevKit, stop its services, turn its tools off PATH, and delete the folder. Nothing else is left behind.</p>
+      </div>
+    </div>
+    <dl class="spec">
+      <div><dt>No admin rights, ever</dt><dd>Installed, it lives in your own AppData; portable, in its own folder. Nothing runs as administrator.</dd></div>
+      <div><dt>Two programs, one stack</dt><dd><code>OWN DevKit.exe</code> for clicking, <code>own</code> for typing. Whatever one does, the other sees.</dd></div>
+      <div><dt>A native window</dt><dd>WebView2, built into Windows 11 and into Windows 10 with Microsoft Edge. Without it, the window opens in your browser.</dd></div>
+      <div><dt>Free, and yours</dt><dd>AGPL-3.0, no licence key, no account, no paid tier. Each tool it installs keeps its own licence.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<!-- F2 who -->
+<section class="s alt" id="who" aria-labelledby="who-h" data-k="F2">
+  <div class="wrap">
+    <div class="sh rv"><span class="key big">F2</span><div><p class="path">E:\OWN DevKit\www</p><h2 id="who-h">Built for the PC <em>you actually have.</em></h2>
+      <p class="intro">A locked-down lab PC, a laptop full of client sites, a team that needs the same versions everywhere. Pick the one that sounds like you.</p></div></div>
+    <div class="who rv">
+      <div class="who-tabs" role="tablist" aria-label="Who uses it" aria-orientation="vertical">
+        <button role="tab" id="wt1" aria-controls="wp1" aria-selected="true" type="button"><b>A student</b><span>on a school or lab PC</span></button>
+        <button role="tab" id="wt2" aria-controls="wp2" aria-selected="false" tabindex="-1" type="button"><b>A freelancer</b><span>many client sites</span></button>
+        <button role="tab" id="wt3" aria-controls="wp3" aria-selected="false" tabindex="-1" type="button"><b>A Laravel developer</b><span>app, queue, mail, debugger</span></button>
+        <button role="tab" id="wt4" aria-controls="wp4" aria-selected="false" tabindex="-1" type="button"><b>A front-end developer</b><span>Next.js, Vite, Astro</span></button>
+        <button role="tab" id="wt5" aria-controls="wp5" aria-selected="false" tabindex="-1" type="button"><b>A Python developer</b><span>Django, Flask, FastAPI</span></button>
+        <button role="tab" id="wt6" aria-controls="wp6" aria-selected="false" tabindex="-1" type="button"><b>A Rails developer</b><span>on Windows, really</span></button>
+        <button role="tab" id="wt7" aria-controls="wp7" aria-selected="false" tabindex="-1" type="button"><b>A team lead</b><span>same versions everywhere</span></button>
+        <button role="tab" id="wt8" aria-controls="wp8" aria-selected="false" tabindex="-1" type="button"><b>A teacher</b><span>a class of USB sticks</span></button>
+      </div>
+      <div class="who-panes">
+        <div class="who-p" role="tabpanel" id="wp1" aria-labelledby="wt1">
+          <h3>Your whole setup, on a stick, on any PC</h3>
+          <p>The lab PC won't let you install anything. It doesn't need to: OWN DevKit runs from the stick with no admin rights, your editor and its extensions included, and keeps everything in its folder on the stick.</p>
+          <div class="who-cols"><div><h4>You bring</h4><p>A USB stick and the portable zip.</p></div><div><h4>OWN DevKit does</h4><ul class="ticks"><li>Runs PHP, Node.js, Python and their databases from the stick</li><li>Keeps VS Code, its extensions and settings in the kit</li><li>Carries your Git identity in the kit, not on the PC</li><li>Works on exFAT sticks too</li></ul></div></div>
+          <p class="who-on"><b>Turn on</b> Portable zip · Your editor · Git</p>
+        </div>
+        <div class="who-p" role="tabpanel" id="wp2" aria-labelledby="wt2" hidden>
+          <h3>Every client on the PHP version their host runs</h3>
+          <p>One client is on PHP 8.1, another on 8.4. Each project pins its own versions in <code>own.toml</code>, and its terminal uses them. WordPress permalinks work through Apache when a site needs <code>.htaccess</code>.</p>
+          <div class="who-cols"><div><h4>You bring</h4><p>A folder per client.</p></div><div><h4>OWN DevKit does</h4><ul class="ticks"><li>PHP 8.6 to 8.1 side by side, switched without touching PATH</li><li>A WordPress site from the template, checksum-checked</li><li>Import a client's <code>.sql</code> dump into its database</li><li>Publish to your own server, and pull its database down</li></ul></div></div>
+          <p class="who-on"><b>Turn on</b> PHP versions · Apache · Publish</p>
+        </div>
+        <div class="who-p" role="tabpanel" id="wp3" aria-labelledby="wt3" hidden>
+          <h3>Press Run, and the whole app is up</h3>
+          <p>Composer, the <code>.env</code>, the key, migrations, Vite, the queue and the scheduler: a Laravel app gets what its own dev script would start, behind <code>NAME.localhost</code>.</p>
+          <div class="who-cols"><div><h4>You bring</h4><p>A Laravel app, or a new one from the template.</p></div><div><h4>OWN DevKit does</h4><ul class="ticks"><li><code>composer install</code>, <code>.env</code>, <code>key:generate</code>, <code>migrate</code></li><li><code>npm run dev</code>, <code>queue:listen</code> and <code>schedule:work</code> when the app uses them</li><li>Mail to Mailpit, a cache in Garnet, MariaDB or PostgreSQL</li><li>Xdebug and VS Code set up with one click: F5, a breakpoint, reload</li></ul></div></div>
+          <p class="who-on"><b>Turn on</b> Laravel stack · Xdebug · HTTPS</p>
+        </div>
+        <div class="who-p" role="tabpanel" id="wp4" aria-labelledby="wt4" hidden>
+          <h3>Your dev server, at a real address, on your phone</h3>
+          <p>Next.js, Nuxt, Vite, Astro, SvelteKit and Express are read from <code>package.json</code> and started with their own dev script, behind <code>NAME.localhost</code>. Show it on your phone with a QR code, or send a client a public link.</p>
+          <div class="who-cols"><div><h4>You bring</h4><p>A project with a <code>package.json</code>.</p></div><div><h4>OWN DevKit does</h4><ul class="ticks"><li>Node.js 26, 24 or 22, and Bun and Deno, side by side</li><li><code>npm install</code> and <code>npm run dev</code>, its output in the window</li><li>Your phone on the same Wi-Fi, with a QR code</li><li>A public link through a Cloudflare tunnel, no account</li></ul></div></div>
+          <p class="who-on"><b>Turn on</b> Node.js · Share · Pulse</p>
+        </div>
+        <div class="who-p" role="tabpanel" id="wp5" aria-labelledby="wt5" hidden>
+          <h3>A virtual environment and a database, made for you</h3>
+          <p>Django, Flask and FastAPI are read from <code>manage.py</code>, <code>requirements.txt</code> or <code>pyproject.toml</code>. The project gets its own <code>.venv</code>, its packages and its dev server.</p>
+          <div class="who-cols"><div><h4>You bring</h4><p>A Python project, or a new Django one.</p></div><div><h4>OWN DevKit does</h4><ul class="ticks"><li>Python 3.15, 3.14 or 3.13, from python.org's own package</li><li><code>python -m venv .venv</code> and <code>pip install</code></li><li><code>manage.py migrate</code> and <code>runserver</code>, or uvicorn or Flask</li><li>PostgreSQL 19 or 18, with no password on this PC</li></ul></div></div>
+          <p class="who-on"><b>Turn on</b> Python + PostgreSQL stack</p>
+        </div>
+        <div class="who-p" role="tabpanel" id="wp6" aria-labelledby="wt6" hidden>
+          <h3>Rails on Windows, compilers and all</h3>
+          <p>Ruby comes from RubyInstaller, and the gems that need compiling are built with MSYS2, which OWN DevKit keeps in the kit and sets up for you, once.</p>
+          <div class="who-cols"><div><h4>You bring</h4><p>A Rails, Sinatra or Rack app, or a new Rails one.</p></div><div><h4>OWN DevKit does</h4><ul class="ticks"><li>Ruby 4.0 or 3.4, MSYS2's compilers when the gems need them</li><li><code>bundle install</code> and <code>bin/rails db:prepare</code></li><li>The kit's database through <code>DATABASE_URL</code></li><li><code>bin/rails server</code> behind <code>NAME.localhost</code></li></ul></div></div>
+          <p class="who-on"><b>Turn on</b> Ruby · MSYS2 · MariaDB or PostgreSQL</p>
+        </div>
+        <div class="who-p" role="tabpanel" id="wp7" aria-labelledby="wt7" hidden>
+          <h3>"Works on my machine" becomes every machine</h3>
+          <p>Save the stack once, and a teammate loads the same versions with one command. New tool versions come from a list only the project can sign.</p>
+          <div class="who-cols"><div><h4>You bring</h4><p>A stack that works.</p></div><div><h4>OWN DevKit does</h4><ul class="ticks"><li><code>own stack save</code> writes <code>own-stack.json</code></li><li><code>own stack load</code> installs what's missing on their PC</li><li>Ready-made stacks: Laravel, WordPress, Node.js, Python or Go with PostgreSQL</li><li><code>own.toml</code> in the repository pins each project's versions</li></ul></div></div>
+          <p class="who-on"><b>Turn on</b> Stacks · own.toml</p>
+        </div>
+        <div class="who-p" role="tabpanel" id="wp8" aria-labelledby="wt8" hidden>
+          <h3>One kit, copied to every stick in the room</h3>
+          <p>Set the kit up once, copy the folder to each student's stick, and every PC in the room has the same stack without installing anything.</p>
+          <div class="who-cols"><div><h4>You bring</h4><p>A kit, and a stick per student.</p></div><div><h4>OWN DevKit does</h4><ul class="ticks"><li>Runs without admin rights on locked-down PCs</li><li>New projects from templates: Laravel, WordPress, Next.js, Django, Rails, Go</li><li>Each student's editor settings and Git identity on their own stick</li><li>Backups of their work to another drive, on a schedule</li></ul></div></div>
+          <p class="who-on"><b>Turn on</b> Portable zip · Templates · Backups</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- F3 projects -->
+<section class="s" id="projects" aria-labelledby="projects-h" data-k="F3">
+  <div class="wrap">
+    <div class="sh rv"><span class="key big">F3</span><div><p class="path">E:\OWN DevKit\www\shop</p><h2 id="projects-h">Drop a folder in. <em>It runs.</em></h2>
+      <p class="intro">Every folder is a project, read from its own files: Laravel, Symfony, WordPress, Next.js, Nuxt, Vite, Astro, SvelteKit, Express, Django, Flask, FastAPI, Rails, Sinatra or any Rack app, Go, or a static site. Run installs what it needs, sets it up and starts it behind <code>NAME.localhost</code>. Nothing in the folder is changed to find out what it is. Pick a folder and watch.</p></div></div>
+    <div class="pj rv">
+      <div class="pj-drop" role="group" aria-label="Pick a project folder">
+        <p class="lbl">Drop a folder</p>
+        <div class="pj-folders" id="pjPick"></div>
+      </div>
+      <div class="w11 pj-w">
+        <div class="w11-t"><img src="devkit-mark.svg" alt=""><span id="pjTitle">OWN DevKit · Projects</span><em class="try">Try it</em><span class="w11-c" aria-hidden="true"><i></i><i></i><i></i></span></div>
+        <div class="w11-b pj-b">
+          <div class="pj-head"><div><b id="pjName">shop</b><span id="pjKind" class="pill lime">Laravel 12</span></div><button class="btn lime sm" type="button" id="pjRun">Run</button></div>
+          <div class="pj-cols">
+            <div><p class="lbl">Read from its files</p><ul class="pj-read" id="pjRead"></ul></div>
+            <div><p class="lbl">Needs</p><ul class="pj-needs" id="pjNeeds"></ul></div>
+          </div>
+          <p class="lbl">Setup and running</p>
+          <ol class="pj-steps" id="pjSteps"></ol>
+          <p class="pj-url" id="pjUrl"></p>
+        </div>
+      </div>
+    </div>
+    <figure class="shot rv"><img class="theme-light" src="img/app-projects-light.webp" width="1280" height="800" loading="lazy" alt="The OWN DevKit window, Projects: clinic (Django on Python 3.15), landing (a static site), shop (PHP 8.4) and storefront (Node.js), each at its .localhost address, with live visits in the Pulse strip."><img class="theme-dark" src="img/app-projects-dark.webp" width="1280" height="800" loading="lazy" alt="The OWN DevKit window, Projects: clinic (Django on Python 3.15), landing (a static site), shop (PHP 8.4) and storefront (Node.js), each at its .localhost address, with live visits in the Pulse strip."><figcaption>The real window: four projects of four kinds, each at its own <code>.localhost</code> address.</figcaption></figure>
+    <dl class="spec">
+      <div><dt>New or existing</dt><dd>Drop a project folder in, or start from a template: Laravel, WordPress, Next.js, Django, Rails or Go.</dd></div>
+      <div><dt>No hosts file</dt><dd>With Caddy, each folder in your projects folder is a site at <code>NAME.localhost</code>, served from its <code>public</code> folder if it has one.</dd></div>
+      <div><dt>HTTPS, locally</dt><dd>Every project at <code>https://NAME.localhost</code> too, with a certificate from the kit's own authority, trusted on your PC with one click.</dd></div>
+      <div><dt>.htaccess when you need it</dt><dd>Turn on Apache for PHP projects: Caddy stays in front, Apache reads each project's <code>.htaccess</code>.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<!-- F4 versions -->
+<section class="s alt" id="versions" aria-labelledby="versions-h" data-k="F4">
+  <div class="wrap">
+    <div class="sh rv"><span class="key big">F4</span><div><p class="path">E:\OWN DevKit\current\php</p><h2 id="versions-h">Every version, side by side. <em>Switched by a link.</em></h2>
+      <p class="intro">Each version lives in its own folder. "In use" is a folder link; switching re-points it, so PATH never changes. A project can ask for its own versions in <code>own.toml</code>, and its terminal puts them first.</p></div></div>
+    <div class="vs rv">
+      <div class="w11 vs-w">
+        <div class="w11-t"><img src="devkit-mark.svg" alt=""><span>PHP · versions on this kit</span><em class="try">Try it</em><span class="w11-c" aria-hidden="true"><i></i><i></i><i></i></span></div>
+        <div class="w11-b">
+          <p class="lbl">Installed, from windows.php.net</p>
+          <div class="vs-list" id="vsList" role="radiogroup" aria-label="PHP version in use"></div>
+          <div class="vs-link" aria-live="polite"><span class="vs-from">current\php</span><svg class="i"><use href="#i-link"/></svg><span class="vs-to" id="vsTo">tools\php\8.4.28</span></div>
+          <p class="vs-say" id="vsSay">Every terminal with PHP on PATH now runs PHP 8.4.28. PATH itself didn't change.</p>
+          <div class="toml">
+            <p class="lbl">A project's own.toml</p>
+            <div class="toml-ed"><span class="d"># the versions this project uses</span><label>php = "<select id="tomlPhp" aria-label="PHP version for this project"><option>8.4</option><option selected>8.3</option><option>8.1</option></select>"</label><label>node = "<select id="tomlNode" aria-label="Node.js version for this project"><option>26</option><option selected>24</option><option>22</option></select>"</label></div>
+          </div>
+        </div>
+      </div>
+      <div class="wt vs-t" aria-label="PowerShell, real output">
+        <div class="wt-t"><span class="wt-tab"><b>&gt;_</b>PowerShell</span><span class="wt-plus" aria-hidden="true">+</span><span class="w11-c" aria-hidden="true"><i></i><i></i><i></i></span></div>
+        <pre id="vsTerm" aria-live="polite"></pre>
+      </div>
+    </div>
+    <p class="note rv">The terminal replays real output from a portable copy: two PHP versions added, then a switch. Then it's yours: pick a version, or change the project's <code>own.toml</code>, and its <code>own shell</code> follows.</p>
+    <dl class="spec">
+      <div><dt>PATH, only if you want</dt><dd>Each tool has its own switch, off by default. Off puts your PATH back exactly as it was.</dd></div>
+      <div><dt>Your own builds</dt><dd>A PHP with extra extensions, or a nightly Node.js, from a folder or a zip: checked to really be that tool, then a version like any other.</dd></div>
+      <div><dt>PHP extensions, switched</dt><dd><code>own ext on ldap</code>, <code>own ext off xdebug</code>, or a switch in the window, per PHP version.</dd></div>
+      <div><dt>Up to date by itself</dt><dd>New tool versions arrive from a signed list, the day they're out; one click updates OWN DevKit and restarts it.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<!-- F5 portable -->
+<section class="s" id="portable" aria-labelledby="portable-h" data-k="F5">
+  <div class="wrap">
+    <div class="sh rv"><span class="key big">F5</span><div><p class="path">E:\OWN DevKit\tools\vscode\1.148.0\data</p><h2 id="portable-h">Your editor travels <em>with the kit.</em></h2>
+      <p class="intro">Portable means the whole thing: your tools, your databases, and your editor with its extensions and settings, in one folder on a USB stick. Projects open in it with the kit's tools on its PATH. Pick an editor to see where it keeps itself.</p></div></div>
+    <div class="ed rv">
+      <div class="ed-pick" id="edPick" role="radiogroup" aria-label="Editor"></div>
+      <div class="w11 ed-w">
+        <div class="w11-t"><img src="devkit-mark.svg" alt=""><span id="edTitle">My kit · Editor</span><span class="w11-c" aria-hidden="true"><i></i><i></i><i></i></span></div>
+        <div class="w11-b">
+          <dl class="ed-out" id="edOut" aria-live="polite"></dl>
+        </div>
+      </div>
+    </div>
+    <dl class="spec">
+      <div><dt>exFAT is fine</dt><dd>exFAT has no folder links, so on an exFAT stick the kit uses each tool straight from its versioned folder.</dd></div>
+      <div><dt>Git travels too</dt><dd>MinGit in the kit; in a portable kit, your Git settings and identity live in <code>data\git\gitconfig</code>, not on the PC.</dd></div>
+      <div><dt>Open in your editor</dt><dd><code>own code</code>, or the button on a project: it opens with the kit's PHP, Node.js and the rest on its PATH.</dd></div>
+      <div><dt>Bring your own</dt><dd>An editor that only ships as an installer can still join the kit as your own build, from its folder.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<!-- F6 pulse -->
+<section class="s alt" id="pulse" aria-labelledby="pulse-h" data-k="F6">
+  <div class="wrap">
+    <div class="sh rv"><span class="key big">F6</span><div><p class="path">E:\OWN DevKit\logs</p><h2 id="pulse-h">See everything. <em>Do anything by typing.</em></h2>
+      <p class="intro">Pulse is a live feed of what your projects are doing: visits with their status and time, emails caught, PHP warnings with the file and line, dev servers' output. And <kbd class="k">Ctrl</kbd> <kbd class="k">K</kbd> does anything the window can, by typing. Try it here: press <kbd class="k">Ctrl</kbd> <kbd class="k">K</kbd> or click the box.</p></div></div>
+    <div class="pk rv">
+      <div class="w11 pal-w">
+        <div class="w11-t"><img src="devkit-mark.svg" alt=""><span>OWN DevKit</span><em class="try">Try it</em><span class="w11-c" aria-hidden="true"><i></i><i></i><i></i></span></div>
+        <div class="w11-b pal-b">
+          <div class="pal">
+            <div class="pal-in"><span class="pal-k"><kbd class="k">Ctrl</kbd><kbd class="k">K</kbd></span><input id="palQ" type="text" autocomplete="off" spellcheck="false" placeholder="Run, stop, share, publish, switch…" aria-label="Command palette" aria-controls="palList" role="combobox" aria-expanded="true" aria-autocomplete="list"></div>
+            <ul class="pal-list" id="palList" role="listbox" aria-label="Commands"></ul>
+            <p class="pal-done" id="palDone" aria-live="polite"></p>
+          </div>
+        </div>
+      </div>
+      <div class="w11 pulse-w">
+        <div class="w11-t"><img src="devkit-mark.svg" alt=""><span>Pulse · all projects</span><span class="w11-c" aria-hidden="true"><i></i><i></i><i></i></span></div>
+        <div class="w11-b pulse-b">
+          <div class="pulse-top"><button class="btn ghost sm" id="pulseToggle" type="button" aria-pressed="true">Pause</button><span class="pulse-legend"><i class="v"></i>visit <i class="m"></i>email <i class="w"></i>warning <i class="o"></i>output</span></div>
+          <ol class="pulse" id="pulseList" aria-live="off"></ol>
+          <p class="pulse-note">An example feed. Yours shows your own projects.</p>
+        </div>
+      </div>
+    </div>
+    <div class="duo rv">
+      <figure class="shot"><img src="img/app-pulse-dark.webp" width="1280" height="800" loading="lazy" alt="Pulse: visits per minute, the slowest page, emails caught, warnings, and a live feed."><figcaption>Pulse in the real window.</figcaption></figure>
+      <figure class="shot"><img src="img/app-palette-dark.webp" width="1280" height="800" loading="lazy" alt="Ctrl+K with 'store' typed: stop storefront, open it in the browser or VS Code, a terminal in it, share it to a phone or with a public link."><figcaption><kbd class="k">Ctrl</kbd> <kbd class="k">K</kbd> with "store" typed.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- F7 services -->
+<section class="s" id="services" aria-labelledby="services-h" data-k="F7">
+  <div class="wrap">
+    <div class="sh rv"><span class="key big">F7</span><div><p class="path">E:\OWN DevKit\data\mariadb</p><h2 id="services-h">Services that stay quiet, <em>and say why.</em></h2>
+      <p class="intro">MariaDB, MySQL, PostgreSQL, Garnet, Mailpit and Caddy run with no window, on 127.0.0.1 only. Before one starts, its port is checked: if another program holds it, you're told which port and what to do, and that program is left alone. Start MariaDB on a PC that already runs another database, and see.</p></div></div>
+    <div class="sv rv">
+      <div class="w11 sv-w">
+        <div class="w11-t"><img src="devkit-mark.svg" alt=""><span>My kit · Services</span><em class="try">Try it</em><span class="w11-c" aria-hidden="true"><i></i><i></i><i></i></span></div>
+        <div class="w11-b">
+          <ul class="sv-list" id="svList"></ul>
+          <div class="sv-port" id="svPort" hidden><label class="lbl" for="svPortIn">Give MariaDB another port</label><div class="sv-row"><input class="field" id="svPortIn" value="3317" inputmode="numeric" maxlength="5"><button class="btn sm" type="button" id="svPortGo">Set port</button></div></div>
+        </div>
+      </div>
+      <div class="wt sv-t">
+        <div class="wt-t"><span class="wt-tab"><b>&gt;_</b>PowerShell</span><span class="wt-plus" aria-hidden="true">+</span><span class="w11-c" aria-hidden="true"><i></i><i></i><i></i></span></div>
+        <pre id="svTerm" aria-live="polite"></pre>
+      </div>
+    </div>
+    <div class="cards4">
+      <div class="c4 rv"><span class="c4-a">adminer.localhost</span><h3>Your databases, in the browser</h3><p>Adminer and phpMyAdmin, already signed in to the kit's MariaDB, MySQL and PostgreSQL. A project's database opens with one click, and a <code>.sql</code> dump imports into it.</p></div>
+      <div class="c4 rv"><span class="c4-a">127.0.0.1:1025</span><h3>Mail that never leaves</h3><p>PHP's <code>mail()</code> goes to Mailpit's inbox in your browser. Sign-up emails, password resets, receipts: all caught, none sent.</p></div>
+      <div class="c4 rv"><span class="c4-a">127.0.0.1:9003</span><h3>Step debugging</h3><p>Xdebug for a PHP version with one switch, and VS Code set up for a project with one click: F5, a breakpoint, reload. It gives up within 20 ms when no debugger listens, so pages stay quick.</p></div>
+      <div class="c4 rv"><span class="c4-a">Garnet 2</span><h3>A Redis-compatible cache</h3><p>Microsoft's Garnet, for caches, queues and sessions. New Laravel projects are pointed at it.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- F8 share -->
+<section class="s alt" id="share" aria-labelledby="share-h" data-k="F8">
+  <div class="wrap">
+    <div class="sh rv"><span class="key big">F8</span><div><p class="path">https://shop.localhost</p><h2 id="share-h">From your PC to a phone, <em>or the world.</em></h2>
+      <p class="intro">Show a project to your phone on the same Wi-Fi with a QR code, to your Tailscale devices, or to anyone with a public link through a Cloudflare tunnel. No account, no router settings. Pick who should see it.</p></div></div>
+    <div class="sh-g rv">
+      <div class="w11">
+        <div class="w11-t"><img src="devkit-mark.svg" alt=""><span>shop · Share</span><em class="try">Try it</em><span class="w11-c" aria-hidden="true"><i></i><i></i><i></i></span></div>
+        <div class="w11-b share-b">
+          <div class="share-ops" id="shOps" role="radiogroup" aria-label="Who can see it"></div>
+          <div class="share-out">
+            <svg class="qr" id="shQR" viewBox="0 0 25 25" role="img" aria-label="An illustration of the QR code OWN DevKit shows for the address" shape-rendering="crispEdges"></svg>
+            <div><p class="lbl">Address</p><p class="share-url" id="shUrl"></p><p class="share-who" id="shWho"></p></div>
+          </div>
+        </div>
+      </div>
+      <ul class="share-facts">
+        <li><b>This PC</b><span><code>http://shop.localhost</code> and, with HTTPS on, <code>https://shop.localhost</code>.</span></li>
+        <li><b>Same Wi-Fi</b><span>Your phone opens it from a QR code: test the real layout on the real device.</span></li>
+        <li><b>Tailscale</b><span>Your own devices, anywhere, through your tailnet.</span></li>
+        <li><b>Public link</b><span>A Cloudflare quick tunnel, no account: send it to a client, close it when you're done.</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- F9 backups -->
+<section class="s" id="backups" aria-labelledby="backups-h" data-k="F9">
+  <div class="wrap">
+    <div class="sh rv"><span class="key big">F9</span><div><p class="path">H:\OWN DevKit backups</p><h2 id="backups-h">Every backup complete. <em>Only changes take space.</em></h2>
+      <p class="intro">Every project and its database, to another drive, a USB stick, a shared folder, S3-compatible storage or an SFTP server, from every 15 minutes to once a day, kept as long as you say. Any one backup brings everything back, yet a file that didn't change is never stored again. Set a schedule and see what you'd keep.</p></div></div>
+    <div class="bk rv">
+      <div class="w11">
+        <div class="w11-t"><img src="devkit-mark.svg" alt=""><span>Backups · schedule and keep</span><em class="try">Try it</em><span class="w11-c" aria-hidden="true"><i></i><i></i><i></i></span></div>
+        <div class="w11-b bk-b">
+          <div class="bk-set">
+            <label><span class="lbl">Back up</span><select class="field" id="bkEvery"><option value="15">every 15 minutes</option><option value="30">every 30 minutes</option><option value="60" selected>every hour</option><option value="180">every 3 hours</option><option value="360">every 6 hours</option><option value="720">every 12 hours</option><option value="1440">once a day</option></select></label>
+            <label><span class="lbl">Keep every backup for</span><select class="field" id="bkHours"><option value="6">6 hours</option><option value="24" selected>24 hours</option><option value="48">48 hours</option></select></label>
+            <label><span class="lbl">Then one a day for</span><select class="field" id="bkDays"><option value="7">7 days</option><option value="14" selected>14 days</option><option value="30">30 days</option></select></label>
+            <label><span class="lbl">One a week for</span><select class="field" id="bkWeeks"><option value="4">4 weeks</option><option value="8" selected>8 weeks</option><option value="0">none</option></select></label>
+            <label><span class="lbl">One a month for</span><select class="field" id="bkMonths"><option value="12" selected>12 months</option><option value="6">6 months</option><option value="0">none</option></select></label>
+            <label><span class="lbl">One a year for</span><select class="field" id="bkYears"><option value="0" selected>none</option><option value="3">3 years</option><option value="10">10 years</option></select></label>
+          </div>
+          <div class="bk-strip" id="bkStrip" role="img" aria-label="Backups kept over the last year"></div>
+          <div class="bk-axis"><span>a year ago</span><span>a month ago</span><span>this week</span><span>now</span></div>
+          <p class="bk-say" id="bkSay" aria-live="polite"></p>
+        </div>
+      </div>
+      <div class="bk-side">
+        <div class="bk-num"><b>144 KB</b><span>for 5 backups of 5 projects in the demo kit</span></div>
+        <div class="bk-num dim"><b>912 KB</b><span>what 5 full copies would have taken</span></div>
+        <p>A backup where nothing changed adds a few kilobytes. The Backups page shows both numbers for yours.</p>
+      </div>
+    </div>
+    <div class="duo rv">
+      <figure class="shot"><img class="theme-light" src="img/app-restore-light.webp" width="1280" height="800" loading="lazy" alt="The restore window for the shop project's latest backup, showing what changed, three files picked, with Put back 3 and Restore 3 to a new folder."><img class="theme-dark" src="img/app-restore-dark.webp" width="1280" height="800" loading="lazy" alt="The restore window for the shop project's latest backup, showing what changed, three files picked, with Put back 3 and Restore 3 to a new folder."><figcaption>Restore only what you pick: browse a backup, or see just what changed in it.</figcaption></figure>
+      <figure class="shot"><img class="theme-light" src="img/app-backups-light.webp" width="1280" height="800" loading="lazy" alt="The Backups page: back up automatically every hour, keep rules, a password, and History."><img class="theme-dark" src="img/app-backups-dark.webp" width="1280" height="800" loading="lazy" alt="The Backups page: back up automatically every hour, keep rules, a password, and History."><figcaption>The Backups page, with what all of them take next to full copies.</figcaption></figure>
+    </div>
+    <dl class="spec">
+      <div><dt>Restore what you need</dt><dd>A whole project, or the files and folders you pick: into a new folder beside it, or back where they were, after a backup of the project as it is.</dd></div>
+      <div><dt>Off this PC</dt><dd>S3-compatible storage (AWS S3, Backblaze B2, Cloudflare R2, Wasabi, MinIO) or an SFTP server, with the key kept in the kit and the server's own key pinned.</dd></div>
+      <div><dt>A password, or not</dt><dd>With one (the default), everything is encrypted, databases too. Without one, there's no password to lose. Switch whenever you like.</dd></div>
+      <div><dt>Made by restic</dt><dd><code>node_modules</code>, <code>vendor</code>, <code>.venv</code> and build caches are left out, since a project gets them back by itself.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<!-- F10 publish -->
+<section class="s alt" id="publish" aria-labelledby="publish-h" data-k="F10">
+  <div class="wrap">
+    <div class="sh rv"><span class="key big">F10</span><div><p class="path">https://shop.example.com</p><h2 id="publish-h">Your server is <em>one click away.</em></h2>
+      <p class="intro">OWN DevKit comes from <a href="https://zaimzamzuri.github.io/project-own/">Project OWN (Open Web Node)</a>, a free control panel for your own Linux server. Build here, publish there: pick the project's site and press Publish, or let OWN DevKit make the site, database, build and <code>.env</code> included. Walk through each one.</p></div></div>
+    <div class="pb rv">
+      <div class="pb-tabs" role="tablist" aria-label="Publish">
+        <button role="tab" id="pt1" aria-controls="pp1" aria-selected="true" type="button">Publish</button>
+        <button role="tab" id="pt2" aria-controls="pp2" aria-selected="false" tabindex="-1" type="button">Make its site</button>
+        <button role="tab" id="pt3" aria-controls="pp3" aria-selected="false" tabindex="-1" type="button">Staging first</button>
+        <button role="tab" id="pt4" aria-controls="pp4" aria-selected="false" tabindex="-1" type="button">Database both ways</button>
+        <button role="tab" id="pt5" aria-controls="pp5" aria-selected="false" tabindex="-1" type="button">The server's backups, here</button>
+      </div>
+      <div class="w11 pb-w">
+        <div class="w11-t"><img src="devkit-mark.svg" alt=""><span>shop · Publish</span><em class="try">Try it</em><span class="w11-c" aria-hidden="true"><i></i><i></i><i></i></span></div>
+        <div class="w11-b">
+          <div role="tabpanel" id="pp1" aria-labelledby="pt1" class="pb-p" data-flow="publish"></div>
+          <div role="tabpanel" id="pp2" aria-labelledby="pt2" class="pb-p" data-flow="make" hidden></div>
+          <div role="tabpanel" id="pp3" aria-labelledby="pt3" class="pb-p" data-flow="staging" hidden></div>
+          <div role="tabpanel" id="pp4" aria-labelledby="pt4" class="pb-p" data-flow="db" hidden></div>
+          <div role="tabpanel" id="pp5" aria-labelledby="pt5" class="pb-p" data-flow="copy" hidden></div>
+        </div>
+      </div>
+    </div>
+    <p class="note rv">Connect a server once, in Settings, with the panel's address and an API token made in the panel. A panel with its own certificate shows its fingerprint first, to trust once. Each step needs a recent Project OWN: the database both ways v0.23.0, PostgreSQL v0.24.0, staging copies v0.25.0, backup copies v0.29.0.</p>
+  </div>
+</section>
+
+<!-- F11 light -->
+<section class="s" id="light" aria-labelledby="light-h" data-k="F11">
+  <div class="wrap">
+    <div class="sh rv"><span class="key big">F11</span><div><p class="path">E:\OWN DevKit\own-stack.json</p><h2 id="light-h">Only what you pick. <em>Nothing you'll never use.</em></h2>
+      <p class="intro">Install PHP alone, Node.js alone, or a whole stack. There's no bundled web server to run if you don't want one, and closing the window leaves OWN DevKit in the tray at about 20 MB, your projects and backups still running. Build a stack and get the file that sets it up on a teammate's PC.</p></div></div>
+    <div class="st rv" id="stacks">
+      <div class="w11">
+        <div class="w11-t"><img src="devkit-mark.svg" alt=""><span>Stacks · build one</span><em class="try">Try it</em><span class="w11-c" aria-hidden="true"><i></i><i></i><i></i></span></div>
+        <div class="w11-b st-b">
+          <div class="st-pre"><span class="lbl">Start from a ready-made stack</span><div class="seg" id="stPre" role="group" aria-label="Ready-made stacks"></div></div>
+          <div class="st-tools" id="stTools" role="group" aria-label="Tools in the stack"></div>
+        </div>
+      </div>
+      <div class="wt">
+        <div class="wt-t"><span class="wt-tab"><b>{}</b>own-stack.json</span><span class="wt-plus" aria-hidden="true">+</span><span class="w11-c" aria-hidden="true"><i></i><i></i><i></i></span></div>
+        <pre id="stOut" aria-live="polite"></pre>
+      </div>
+    </div>
+    <p class="note rv">Versions are the ones pinned in this release's tool list; a newer list brings newer ones. <code>own preset laravel</code> installs a ready-made stack and starts its services; <code>own stack load own-stack.json</code> sets up one someone saved.</p>
+    <dl class="spec">
+      <div><dt>In the tray, from sign-in</dt><dd>Close the window and the browser engine is let go; OWN DevKit stays in the tray at about 20 MB. It can start with Windows too.</dd></div>
+      <div><dt>Quick pages with Xdebug on</dt><dd>When no debugger listens, Xdebug gives up within 20 ms instead of holding each request.</dd></div>
+      <div><dt>No window per service</dt><dd>Databases, Mailpit and Caddy run in the background, on 127.0.0.1 only.</dd></div>
+      <div><dt>Downloads that resume</dt><dd>A download that broke off carries on where it stopped, and a silent server is noticed.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<!-- F12 safe -->
+<section class="s alt" id="safe" aria-labelledby="safe-h" data-k="F12">
+  <div class="wrap">
+    <div class="sh rv"><span class="key big">F12</span><div><p class="path">SHA256SUMS</p><h2 id="safe-h">Checked before it runs. <em>Nothing sent home.</em></h2>
+      <p class="intro">Every tool comes from its makers' own downloads and must match a SHA-256 pinned in the tool list before anything is unpacked. Nothing runs as administrator, services listen only on 127.0.0.1, and there's no account, no analytics and no telemetry. Download a tool, or try a tampered one.</p></div></div>
+    <div class="sf rv">
+      <div class="wt">
+        <div class="wt-t"><span class="wt-tab"><b>&gt;_</b>own add</span><span class="wt-plus" aria-hidden="true">+</span><span class="w11-c" aria-hidden="true"><i></i><i></i><i></i></span></div>
+        <pre id="sfTerm" aria-live="polite"></pre>
+        <div class="sf-go"><button class="btn lime sm" type="button" id="sfGood">own add php 8.4</button><button class="btn ghost sm" type="button" id="sfBad">The same, tampered with</button></div>
+      </div>
+      <div class="w11">
+        <div class="w11-t"><img src="devkit-mark.svg" alt=""><span>What it reaches, and when</span><em class="try">Try it</em><span class="w11-c" aria-hidden="true"><i></i><i></i><i></i></span></div>
+        <div class="w11-b">
+          <label class="sf-sw"><input type="checkbox" id="sfUpd" checked> Settings, Updates: the daily look at GitHub</label>
+          <ul class="sf-net" id="sfNet"></ul>
+        </div>
+      </div>
+    </div>
+    <div class="sf-cols">
+      <div class="rv" id="signing">
+        <h3>Code signing</h3>
+        <p>OWN DevKit's releases aren't code-signed yet, so Windows SmartScreen may warn the first time you start it ("Windows protected your PC": <b>More info</b>, then <b>Run anyway</b>). What you can check instead:</p>
+        <ul class="ticks">
+          <li>Every release is built by GitHub Actions on GitHub's own runners, from this repository's public source.</li>
+          <li>Every release has a <code>SHA256SUMS</code> file. The installer and OWN DevKit's own updates check each download against it, and you can too: <code>Get-FileHash</code> in PowerShell gives a file's SHA-256 to compare.</li>
+          <li>The tool list OWN DevKit takes newer tool versions from is signed, and checked with the key built into OWN DevKit.</li>
+          <li>Committers and reviewers: <a href="https://github.com/zaimzamzuri">zaimzamzuri</a>. A change from anyone else comes as a pull request, reviewed before it's merged.</li>
+        </ul>
+        <p>We'll apply for <a href="https://signpath.org">SignPath Foundation</a>'s free code signing for open-source projects again once the project is better known.</p>
+      </div>
+      <div class="rv" id="privacy">
+        <h3>Privacy</h3>
+        <p>OWN DevKit sends nothing about you or your PC anywhere. It reaches these places, and only these:</p>
+        <ul class="ticks">
+          <li><b>GitHub</b>, once a day, to see whether a newer OWN DevKit is out and to fetch the signed tool list (Settings, Updates turns both off), and to fetch OWN DevKit when you update.</li>
+          <li><b>The makers' own download sites</b> (windows.php.net, nodejs.org, python.org, mariadb.org and the rest), when you add a tool or a project needs one.</li>
+          <li>Only when you turn them on or ask: <b>Cloudflare</b> (a project's public link), <b>your own Project OWN servers</b> (Publish), <b>wordpress.org</b> (a new WordPress site), <b>your editor's extension marketplace</b> (Set VS Code up), and <b>where your backups go</b>.</li>
+        </ul>
+        <p>There's no account, no analytics and no telemetry. The window is a small page served by the app on 127.0.0.1, guarded by a random token, so other programs and web pages can't drive it.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Ctrl F features -->
+<section class="s" id="features" aria-labelledby="features-h" data-k="Ctrl F">
+  <div class="wrap">
+    <div class="sh rv"><span class="key big">Ctrl F</span><div><p class="path">README.md</p><h2 id="features-h">All {{FEATURE_COUNT}} features. <em>Find one.</em></h2>
+      <p class="intro">The complete list from the README, in {{PART_COUNT}} folders, nothing shortened. Search it, open a folder, or link straight to one feature.</p></div></div>
+    <div class="dk-find rv">
+      <div class="dk-q"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="dkQ" type="search" placeholder="Search: xdebug, exFAT, postgres, tray…" aria-label="Search the features" autocomplete="off" spellcheck="false"><span class="dk-qk" aria-hidden="true"><kbd class="k">/</kbd></span></div>
+      <div class="dk-tools"><span id="dkCount" aria-live="polite">{{FEATURE_COUNT}} features in {{PART_COUNT}} folders</span><span><button class="btn ghost sm" type="button" id="dkOpen">Open all</button> <button class="btn ghost sm" type="button" id="dkClose">Close all</button></span></div>
+    </div>
+    <div class="dk-index" id="dkIndex">
+{{FEATURES}}
+    </div>
+    <p class="dk-none" id="dkNone">Nothing matches. Try a shorter word, or <a href="https://github.com/zaimzamzuri/own-devkit/issues">ask on GitHub</a>.</p>
+  </div>
+</section>
+
+<!-- Fn inside -->
+<section class="s alt" id="inside" aria-labelledby="inside-h" data-k="Fn">
+  <div class="wrap">
+    <div class="sh rv"><span class="key big">Fn</span><div><p class="path">github.com/zaimzamzuri/own-devkit</p><h2 id="inside-h">Under the hood: <em>{{TOOL_COUNT}} tools, two programs.</em></h2>
+      <p class="intro">OWN DevKit is written in Go: a native window around a small local web page, and the <code>own</code> command line, sharing one stack. The tool list is made by <code>tools/catalog-gen</code> from each project's own release list.</p></div></div>
+    <div class="arch rv" aria-label="How the pieces fit">
+      <div class="ar-col"><p class="lbl">You</p><div class="ar-box"><b>OWN DevKit.exe</b><span>the window: WebView2, a page on 127.0.0.1 behind a random token</span></div><div class="ar-box"><b>own.exe</b><span>the command line, in any terminal</span></div><div class="ar-box"><b>The tray</b><span>about 20 MB with the window closed</span></div></div>
+      <div class="ar-mid"><div class="ar-box lime"><b>One stack</b><span>tools\NAME\VERSION · current\NAME · data · www · logs</span></div><div class="ar-line" aria-hidden="true"></div></div>
+      <div class="ar-col"><p class="lbl">Runs, on 127.0.0.1</p><div class="ar-box"><b>Caddy</b><span>NAME.localhost, HTTPS, sharing, Pulse's visits</span></div><div class="ar-box"><b>PHP workers · dev servers</b><span>composer, npm, pip, bundle, go run</span></div><div class="ar-box"><b>Databases · Mailpit · Garnet</b><span>no windows, ports checked first</span></div></div>
+    </div>
+    <div class="tools-t rv" id="tools">
+      <table>
+        <caption class="sr">Every tool, its versions and where it comes from</caption>
+        <thead><tr><th scope="col">Tool</th><th scope="col">Versions</th><th scope="col">From</th></tr></thead>
+        <tbody>
+{{TOOLS_ROWS}}
+        </tbody>
+      </table>
+    </div>
+    <div class="cli rv" id="cli">
+      <div class="wt">
+        <div class="wt-t"><span class="wt-tab"><b>&gt;_</b>own --help</span><span class="wt-plus" aria-hidden="true">+</span><span class="w11-c" aria-hidden="true"><i></i><i></i><i></i></span></div>
+<pre><span class="w">own list</span>                    <span class="d">what's installed, in use and on PATH</span>
+<span class="w">own add php 8.4</span>             <span class="d">install a version (the newest 8.4)</span>
+<span class="w">own use php 8.3</span>             <span class="d">switch the version in use</span>
+<span class="w">own remove php 8.3.30</span>       <span class="d">remove a version</span>
+<span class="w">own path php on</span>             <span class="d">put PHP on PATH for every new terminal (off to undo)</span>
+<span class="w">own start mariadb</span>           <span class="d">start, stop or restart a service</span>
+<span class="w">own port mariadb 3307</span>       <span class="d">give a service another port</span>
+<span class="w">own status</span>                  <span class="d">which services are running</span>
+<span class="w">own shell</span>                   <span class="d">a shell with this folder's own.toml versions first on PATH</span>
+<span class="w">own env</span>                     <span class="d">the PATH own shell would use, for scripts</span>
+<span class="w">own run CMD [ARGS]</span>          <span class="d">one command with the kit's tools: own run php artisan migrate</span>
+<span class="w">own code [DIR]</span>              <span class="d">open a folder in your kit's editor</span>
+<span class="w">own preset laravel</span>          <span class="d">a ready-made stack: installs what's missing, starts its services</span>
+<span class="w">own stack save</span>              <span class="d">your stack to own-stack.json, to share</span>
+<span class="w">own stack load FILE</span>         <span class="d">set up a stack someone saved</span>
+<span class="w">own add-local php 8.4.14-mine D:\Builds\php</span>  <span class="d">your own build</span>
+<span class="w">own ext</span>                     <span class="d">the PHP in use's extensions (own ext on ldap)</span></pre>
+      </div>
+      <div class="cli-side">
+        <h3>A window and a command line</h3>
+        <p>Everything the window does, typed. <code>own.toml</code> applies in its folder and every folder under it; a version like <code>8.3</code> means the newest 8.3 you have installed.</p>
+        <p>Build it yourself with Go 1.26: <code>go test ./...</code>, then <code>GOOS=windows go build</code> for <code>./cmd/devkit</code> and <code>./cmd/own</code>. The steps, and the icon and manifest, are in the <a href="https://github.com/zaimzamzuri/own-devkit#readme">README</a>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Enter install -->
+<section class="s" id="install" aria-labelledby="install-h" data-k="Enter">
+  <div class="wrap">
+    <div class="sh rv"><span class="key big lime">Enter</span><div><p class="path">%LOCALAPPDATA%\Programs\OWN DevKit</p><h2 id="install-h">Get it running <em>in a minute.</em></h2>
+      <p class="intro">Windows 10 or 11, 64-bit. No admin rights for any of the three ways.</p></div></div>
+    <div class="go3">
+      <div class="go rv"><span class="key">1</span><h3>PowerShell</h3><p>Downloads the latest release, checks it against the release's SHA-256 list, puts it in <code>%LOCALAPPDATA%\Programs\OWN DevKit</code>, adds a Start menu entry and opens it.</p>
+        <div class="ps sm"><code>irm https://github.com/zaimzamzuri/own-devkit/releases/latest/download/install.ps1 | iex</code><button class="btn lime sm copy" type="button" data-copy="irm https://github.com/zaimzamzuri/own-devkit/releases/latest/download/install.ps1 | iex">Copy</button></div></div>
+      <div class="go rv"><span class="key">2</span><h3>Scoop</h3><p>Scoop keeps the programs and updates them; your tools, databases and settings stay in <code>%LOCALAPPDATA%\OWN DevKit</code> either way.</p>
+        <div class="ps sm"><code>scoop bucket add own https://github.com/zaimzamzuri/scoop-bucket; scoop install own/own-devkit</code><button class="btn lime sm copy" type="button" data-copy="scoop bucket add own https://github.com/zaimzamzuri/scoop-bucket; scoop install own/own-devkit">Copy</button></div></div>
+      <div class="go rv"><span class="key">3</span><h3>A zip</h3><p><code>windows-x64</code> to unzip anywhere, or <code>portable</code>, with a <code>portable.txt</code> beside the program, so everything stays in that folder: put it on a USB stick.</p>
+        <a class="btn" href="https://github.com/zaimzamzuri/own-devkit/releases/latest"><svg class="i"><use href="#i-down"/></svg>Releases</a></div>
+    </div>
+    <div class="rel rv" id="releases">
+      <h3>Shipping in the open</h3>
+      <p>Every release is built by GitHub Actions on Windows, with a SHA-256 list, and written up in the <a href="https://github.com/zaimzamzuri/own-devkit/blob/main/CHANGELOG.md">changelog</a>.</p>
+      <ol class="rel-list">
+        <li><a href="https://github.com/zaimzamzuri/own-devkit/releases/tag/v0.20.0">v0.20.0</a><span>Dec 2</span><p>Open a server's backup here: a site's files as a project, its databases loaded with their users.</p></li>
+        <li><a href="https://github.com/zaimzamzuri/own-devkit/releases/tag/v0.19.0">v0.19.0</a><span>Dec 2</span><p>Keep a copy of your Project OWN servers' backups on this PC, a drive or a NAS.</p></li>
+        <li><a href="https://github.com/zaimzamzuri/own-devkit/releases/tag/v0.18.0">v0.18.0</a><span>Dec 2</span><p>Publish to a staging copy first, from any branch, then push it to the live site.</p></li>
+        <li><a href="https://github.com/zaimzamzuri/own-devkit/releases/tag/v0.17.1">v0.17.1</a><span>Dec 1</span><p>Downloads carry on where they broke off, and a silent server is noticed.</p></li>
+        <li><a href="https://github.com/zaimzamzuri/own-devkit/releases/tag/v0.17.0">v0.17.0</a><span>Dec 1</span><p>Publish with PostgreSQL: the site gets a PostgreSQL database, and its database syncs both ways.</p></li>
+        <li><a href="https://github.com/zaimzamzuri/own-devkit/releases/tag/v0.16.0">v0.16.0</a><span>Dec 1</span><p>Backups off this PC: to S3-compatible storage or an SFTP server, keys kept in the kit.</p></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ? faq -->
+<section class="s alt" id="faq" aria-labelledby="faq-h" data-k="?">
+  <div class="wrap">
+    <div class="sh rv"><span class="key big">?</span><div><p class="path">Questions developers ask</p><h2 id="faq-h">Questions, <em>answered plainly.</em></h2></div></div>
+    <div class="faq">
+      <details><summary>How is it different from other local dev environments?</summary><div><p>It's free and open source (AGPL-3.0), with no licence key, no account and no paid tier, and the whole kit is yours: one folder you can copy anywhere. It installs only what you pick, each tool straight from its makers' official Windows build, and keeps several versions of each side by side, switched by a folder link rather than by editing PATH. Projects can pin their own versions in <code>own.toml</code>. There's no bundled web server you have to run: use each framework's own dev server, or turn Caddy on for <code>NAME.localhost</code> sites.</p></div></details>
+      <details><summary>Will it touch my existing PHP, Node.js or databases?</summary><div><p>No. It installs into its own folder, puts a tool on PATH only when you switch that on (and puts PATH back exactly when you switch it off), and checks a service's port before starting it, so another database or web server already on 3306 or 80 is left alone. Give OWN DevKit's copy another port instead.</p></div></details>
+      <details><summary>Does it need admin rights, WSL or Docker?</summary><div><p>None of them. It's two Windows programs (<code>OWN DevKit.exe</code> and <code>own.exe</code>) in your user's AppData, or in any folder when portable. The window needs WebView2, which Windows 11 has and Windows 10 gets with Microsoft Edge; without it, the window opens in your browser.</p></div></details>
+      <details><summary>How do I make it portable?</summary><div><p>Use the portable zip, which has an empty <code>portable.txt</code> next to the program. Everything then lives in that folder: copy it to a USB stick and carry your stack around. exFAT sticks work too.</p></div></details>
+      <details><summary>Can I use my own PHP build, or a nightly Node.js?</summary><div><p>Yes: add your own build under a tool's row, or <code>own add-local php 8.4.14-mine D:\Builds\php</code>. It's checked to really be that tool, becomes a version of its own, and switches like any other.</p></div></details>
+      <details><summary>Do .htaccess files work?</summary><div><p>Yes: in Settings, Projects, turn on Serve PHP projects with Apache. Caddy stays in front (<code>NAME.localhost</code>, HTTPS, sharing, Pulse) and hands each PHP project to Apache, which reads its <code>.htaccess</code>: WordPress permalinks, rewrite rules and older PHP apps work as on a typical host.</p></div></details>
+      <details><summary>Can my projects use HTTPS locally?</summary><div><p>Yes: turn HTTPS on in Settings, and every project also answers at <code>https://NAME.localhost</code>, with a certificate from a certificate authority of the kit's own. Trust that authority once on your PC (Windows asks you to confirm), and the browser shows the padlock; Node.js projects started from OWN DevKit trust it too.</p></div></details>
+      <details><summary>Does Ruby on Rails work on Windows with it?</summary><div><p>Yes: Ruby comes from RubyInstaller, and the gems that need compiling are compiled with MSYS2, which OWN DevKit keeps in the kit and sets up for you (about 900 MB, once). Open a Rails app, or start one with New project, Rails, and press Run: it runs <code>bundle install</code> and <code>bin/rails db:prepare</code>, points the app at the kit's database through <code>DATABASE_URL</code>, and starts <code>bin/rails server</code> at <code>NAME.localhost</code>.</p></div></details>
+      <details><summary>Does every backup copy all my files again?</summary><div><p>No. Every backup is complete, so any one of them can bring everything back, but a file that didn't change since the backup before isn't stored again. A backup where nothing changed adds a few kilobytes, and the Backups page shows how much room all of them take next to what full copies would.</p></div></details>
+      <details><summary>Does it keep running when I close the window?</summary><div><p>Yes, in the tray (Settings can turn that off): backups keep their schedule and your projects and services keep running, while the window's browser engine is let go, so OWN DevKit takes about 20 MB there. Settings can also start it with Windows, in the tray.</p></div></details>
+      <details><summary>How do I put a project online?</summary><div><p>With Project OWN (Open Web Node), the free control panel for your own Linux server. Make an API token in the panel and connect the server in OWN DevKit with it. Then pick the project's site and press Publish, or let OWN DevKit make the site. For showing work in progress without a server, a public link through a Cloudflare tunnel is there too.</p></div></details>
+      <details><summary>Is OWN DevKit the same as Project OWN Desktop?</summary><div><p>No. Project OWN Desktop runs the whole Project OWN server inside WSL, to try the panel itself on your PC. OWN DevKit is a separate, native Windows program for developing: no WSL, no virtual machine, no admin rights.</p></div></details>
+      <details><summary>How do I uninstall it?</summary><div><p>Stop its services, turn its tools off PATH, and delete its folder (<code>%LOCALAPPDATA%\OWN DevKit</code>, or the portable folder). Nothing else is left behind.</p></div></details>
+      <details><summary>Mac or Linux?</summary><div><p>Windows only, for now. On a Linux server, Project OWN installs and runs the same kinds of runtimes for your sites and apps.</p></div></details>
+    </div>
+  </div>
+</section>
+
+<section class="final" aria-labelledby="final-h">
+  <div class="wrap final-g">
+    <div><h2 id="final-h">Your stack.<br>Your folder.<br><mark>Yours.</mark></h2></div>
+    <div>
+      <p>Free, open source, and no admin rights. Install it in a minute, or put it on a stick.</p>
+      <div class="ps"><span class="ps-p" aria-hidden="true">PS&gt;</span><code>irm https://github.com/zaimzamzuri/own-devkit/releases/latest/download/install.ps1 | iex</code><button class="btn lime sm copy" type="button" data-copy="irm https://github.com/zaimzamzuri/own-devkit/releases/latest/download/install.ps1 | iex">Copy</button></div>
+      <p class="final-links"><a href="https://github.com/zaimzamzuri/own-devkit/releases/latest">Download</a><a href="https://github.com/zaimzamzuri/own-devkit">Source on GitHub</a><a href="https://github.com/zaimzamzuri/own-devkit/blob/main/CHANGELOG.md">Changelog</a><a href="https://zaimzamzuri.github.io/project-own/">Project OWN</a></p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <nav class="own-more" aria-label="More free tools by zaimzamzuri"><b>More free tools by zaimzamzuri</b><div><a href="https://zaimzamzuri.github.io/project-own/">Project OWN (Open Web Node)<span>Your own server, in one line</span></a><a href="https://zaimzamzuri.github.io/launch-x/">LaunchX<span>A free SaaS starter in plain PHP</span></a><a href="https://zaimzamzuri.github.io/riftline/">Riftline<span>Lower your game ping, free</span></a><a href="https://zaimzamzuri.github.io/oled-saver/">OLED Saver<span>Burn-in protection for just your OLED</span></a><a href="https://zaimzamzuri.github.io/dns-picker/">DNS Picker<span>The fastest DNS for your Windows PC</span></a><a href="https://zaimzamzuri.github.io/">All projects<span>Everything, in one place</span></a></div></nav>
+    <div class="foot">
+      <p>OWN DevKit · free software under the GNU AGPL-3.0 · part of Project OWN (Open Web Node)</p>
+      <p class="foot-links"><a href="https://github.com/zaimzamzuri/own-devkit">GitHub</a><a href="https://github.com/zaimzamzuri/own-devkit/blob/main/LICENSE">AGPL-3.0</a><a href="#signing">Code signing</a><a href="#privacy">Privacy</a><a href="https://github.com/zaimzamzuri/own-devkit/blob/main/THIRD_PARTY_NOTICES.md">Notices</a></p>
+      <p>No tracking, no cookies. Fonts: IBM Plex Sans and IBM Plex Mono (SIL OFL), served from here.</p>
+    </div>
+  </div>
+</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+(() => {
+'use strict';
+const D = document, R = D.documentElement;
+const $ = (s, r = D) => r.querySelector(s);
+const $$ = (s, r = D) => Array.from(r.querySelectorAll(s));
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sleep = (ms) => new Promise((r) => setTimeout(r, reduce ? 0 : ms));
+const typing = () => D.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement.tagName);
+const onSeen = (el, fn) => { if (!el) return; const o = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { o.disconnect(); fn(); } }, { rootMargin: '0px 0px -15% 0px' }); o.observe(el); };
+
+/* ---------- theme */
+const isDark = () => { const t = R.getAttribute('data-theme'); return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
+function setTheme(t) { R.setAttribute('data-theme', t); try { localStorage.setItem('devkit-theme', t); } catch (e) {} }
+$('#theme').addEventListener('click', () => setTheme(isDark() ? 'light' : 'dark'));
+
+/* ---------- toast and copy */
+const toastEl = $('#toast'); let toastT;
+function toast(m) { toastEl.textContent = m; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 1900); }
+$$('.copy').forEach((b) => {
+  b.dataset.label = b.textContent;
+  b.addEventListener('click', () => {
+    const done = () => { b.textContent = 'Copied'; toast('Copied. Paste it into PowerShell.'); setTimeout(() => { b.textContent = b.dataset.label; }, 1500); };
+    if (navigator.clipboard) navigator.clipboard.writeText(b.dataset.copy).then(done, () => toast('Select the text and copy it'));
+    else toast('Select the text and copy it');
+  });
+});
+
+/* ---------- header, key row, reveal, counters */
+const bar = $('#bar');
+const onScroll = () => bar.classList.toggle('scrolled', scrollY > 8);
+addEventListener('scroll', onScroll, { passive: true }); onScroll();
+const navLinks = $$('.bar nav a, .fkeys a');
+const fkRow = $('.fkeys-row');
+function markNav(id) {
+  navLinks.forEach((a) => { if (a.getAttribute('href') === '#' + id) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+  const k = $('.fkeys a[href="#' + id + '"]');
+  if (k && fkRow.scrollWidth > fkRow.clientWidth + 4) fkRow.scrollTo({ left: Math.max(0, k.offsetLeft - fkRow.offsetLeft - fkRow.clientWidth / 2 + k.offsetWidth / 2), behavior: reduce ? 'auto' : 'smooth' });
+}
+const so = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) markNav(e.target.id); }), { rootMargin: '-42% 0px -56% 0px' });
+$$('main > section[id]').forEach((s) => so.observe(s));
+const ro = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); ro.unobserve(e.target); } }), { rootMargin: '0px 0px -6% 0px' });
+$$('.rv').forEach((x) => ro.observe(x));
+$$('[data-count]').forEach((b) => onSeen(b, () => {
+  const n = +b.dataset.count; if (!n || reduce) return;
+  const t0 = performance.now();
+  const step = (t) => { const k = Math.min(1, (t - t0) / 900); b.textContent = Math.round(n * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}));
+
+/* ---------- a little terminal: lines typed or printed, a new run cancels the old */
+function Term(pre) {
+  let run = 0;
+  const line = (html, cls) => { const d = D.createElement('div'); if (cls) d.className = cls; d.innerHTML = html || '&nbsp;'; pre.appendChild(d); while (pre.children.length > 26) pre.removeChild(pre.firstChild); return d; };
+  return {
+    clear() { run++; pre.innerHTML = ''; },
+    line,
+    async play(steps, keep) {
+      const me = keep ? run : ++run;
+      for (const s of steps) {
+        if (me !== run) return false;
+        if (s.cmd !== undefined) {
+          const d = line('<span class="p">PS&gt;</span> <span class="w"></span><span class="caret"></span>');
+          const w = d.querySelector('.w');
+          if (reduce) w.textContent = s.cmd; else for (const ch of s.cmd) { if (me !== run) return false; w.textContent += ch; await sleep(18 + Math.random() * 30); }
+          await sleep(160); d.querySelector('.caret').remove();
+        } else if (s.bar) {
+          const d = line('', 'd'); const [mb] = s.bar;
+          for (let i = 0; i <= 30; i += 3) {
+            if (me !== run) return false;
+            d.textContent = '  [' + '#'.repeat(i) + ' '.repeat(30 - i) + '] ' + String(Math.round(i / 30 * 100)).padStart(3) + '%  ' + (mb * i / 30).toFixed(1) + ' of ' + mb.toFixed(1) + ' MB';
+            await sleep(70);
+          }
+        } else if (s.out !== undefined) { line(s.out, s.cls); await sleep(s.wait || 90); }
+        else if (s.wait) await sleep(s.wait);
+        if (s.then) s.then();
+      }
+      return me === run;
+    },
+  };
+}
+
+/* ---------- hero: the kit on a stick */
+const kit = { d: 'E', n: 'your laptop', from: null, fat: false };
+const ICON = { dir: 'i-dir', fil: 'i-file', lnk: 'i-link' };
+function kitDraw() {
+  const r = kit.d + ':\\OWN DevKit';
+  $('#kitTitle').textContent = r;
+  const rows = [
+    ['fil', 'OWN DevKit.exe', 'the window'],
+    ['fil', 'portable.txt', 'keeps it all in this folder'],
+    ['fil', 'bin\\own.exe', 'the command line'],
+    ['dir', 'tools\\php\\8.4.28\\', 'windows.php.net'],
+    ['dir', 'tools\\node\\24.23.0\\', 'nodejs.org'],
+    ['dir', 'tools\\mariadb\\11.8.10\\', 'mariadb.org'],
+    ['dir', 'tools\\vscode\\1.148.0\\data\\', 'extensions, settings'],
+    kit.fat ? ['dir', 'current\\', 'not used on exFAT'] : ['lnk', 'current\\php <i>→ 8.4.28</i>', 'link', 1],
+    ['dir', 'data\\mariadb\\', 'your databases'],
+    ['fil', 'data\\git\\gitconfig', 'your Git identity'],
+    ['dir', 'www\\shop\\', 'shop.localhost'],
+  ];
+  $('#kitTree').innerHTML = rows.map((x, i) => `<li class="${x[0]}" style="animation-delay:${i * 28}ms"><svg aria-hidden="true"><use href="#${ICON[x[0]]}"/></svg><span class="nm">${x[1]}</span><span class="tg${x[3] ? ' lk' : ''}">${x[2]}</span></li>`).join('');
+  const st = [`Started from ${kit.d}: on ${kit.n}`];
+  if (kit.from && kit.from !== kit.d) st.push(kit.fat ? `Moved from ${kit.from}: to ${kit.d}:, nothing to re-point` : `Moved from ${kit.from}: to ${kit.d}:, links and PHP's paths put back`);
+  st.push('No admin rights asked');
+  st.push(kit.fat ? 'exFAT: each tool used from its own folder' : 'NTFS: versions switched by a link');
+  $('#kitStatus').innerHTML = st.map((s) => `<span>${esc(s)}</span>`).join('');
+}
+$$('#kitPc button').forEach((b) => b.addEventListener('click', () => {
+  $$('#kitPc button').forEach((x) => x.setAttribute('aria-pressed', x === b));
+  kit.from = kit.d; kit.d = b.dataset.d; kit.n = b.dataset.n; kitDraw();
+}));
+$('#kitFat').addEventListener('change', (e) => { kit.fat = e.target.checked; kit.from = null; kitDraw(); });
+kitDraw();
+
+/* ---------- F1: installed, portable or Scoop */
+const MODES = {
+  inst: [['The program', '%LOCALAPPDATA%\\Programs\\OWN DevKit, with a Start menu entry'], ['Tools and data', '%LOCALAPPDATA%\\OWN DevKit'], ['Projects', 'its www folder, or a folder you choose'], ['Updates', 'one click in the window: it updates and restarts'], ['Admin rights', 'none, ever']],
+  port: [['The program', 'wherever you unzip it, with portable.txt beside it'], ['Tools and data', 'in that same folder'], ['Projects', 'in that folder too, so they travel with it'], ['Another PC', "started from another drive letter, its links and PHP's paths are put back"], ['Admin rights', 'none, ever']],
+  scoop: [['The program', "Scoop's apps folder: Scoop installs it and updates it"], ['Tools and data', '%LOCALAPPDATA%\\OWN DevKit, as when installed'], ['Projects', 'its www folder, or a folder you choose'], ['Updates', 'scoop update own-devkit'], ['Admin rights', 'none, ever']],
+};
+function modeDraw(m) { $('#modeOut').innerHTML = MODES[m].map((r, i) => `<div style="animation-delay:${i * 40}ms"><dt>${r[0]}</dt><dd>${esc(r[1])}</dd></div>`).join(''); }
+$$('#modeSeg button').forEach((b) => b.addEventListener('click', () => { $$('#modeSeg button').forEach((x) => x.setAttribute('aria-pressed', x === b)); modeDraw(b.dataset.m); }));
+modeDraw('inst');
+
+/* ---------- tabs (F2 who, F10 publish), with the arrow keys */
+function tabs(list, onSel) {
+  if (!list) return;
+  const btns = $$('[role=tab]', list);
+  const sel = (b, focus) => {
+    btns.forEach((x) => { const on = x === b; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; const p = D.getElementById(x.getAttribute('aria-controls')); if (p) p.hidden = !on; });
+    if (focus) b.focus();
+    if (onSel) onSel(D.getElementById(b.getAttribute('aria-controls')));
+  };
+  btns.forEach((b, i) => {
+    b.addEventListener('click', () => sel(b));
+    b.addEventListener('keydown', (e) => {
+      const n = btns.length; let j = null;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') j = (i + 1) % n;
+      else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') j = (i + n - 1) % n;
+      else if (e.key === 'Home') j = 0; else if (e.key === 'End') j = n - 1;
+      if (j !== null) { e.preventDefault(); sel(btns[j], true); }
+    });
+  });
+}
+tabs($('.who-tabs'));
+
+/* ---------- F3: drop a folder in (what detect.go reads and runs) */
+const PROJ = [
+  { n: 'shop', k: 'Laravel 12', f: 'composer.json, artisan',
+    read: [['composer.json', 'laravel/framework ^12.0, php ^8.2'], ['.env.example', 'DB_CONNECTION=mariadb, QUEUE_CONNECTION=database'], ['package.json', '"dev": "vite"'], ['routes/console.php', 'schedules a command']],
+    needs: [['PHP', '8.2 or newer'], ['Composer', '2.11.3'], ['MariaDB', '11.8.10'], ['Node.js', '24.23.0']],
+    setup: [['composer install', 'unless vendor\\ is there'], ['copy .env.example .env', 'unless .env is there'], ['php artisan key:generate', 'unless it has a key'], ['php artisan migrate', 'unless it has run'], ['npm install', 'unless node_modules\\ is there']],
+    dev: [['npm run dev', 'Vite'], ['php artisan queue:listen', 'the queue isn\'t sync'], ['php artisan schedule:work', 'it schedules something']] },
+  { n: 'storefront', k: 'Next.js 16', f: 'package.json',
+    read: [['package.json', '"next": "^16.0.0", "dev": "next dev"']],
+    needs: [['Node.js', '24.23.0']],
+    setup: [['npm install', 'unless node_modules\\ is there']],
+    dev: [['npm run dev', 'on its own port, on 127.0.0.1']] },
+  { n: 'clinic', k: 'Django 5', f: 'manage.py',
+    read: [['manage.py', 'a Django project'], ['requirements.txt', 'Django>=5.2']],
+    needs: [['Python', '3.15.2']],
+    setup: [['python -m venv .venv', 'unless .venv\\ is there'], ['pip install -r requirements.txt', 'into .venv, once'], ['python manage.py migrate', 'unless db.sqlite3 is there']],
+    dev: [['python manage.py runserver', 'on 127.0.0.1']] },
+  { n: 'blog', k: 'WordPress 6.9', f: 'wp-includes\\',
+    read: [['wp-includes/version.php', "$wp_version = '6.9'"], ['wp-config.php', 'not there yet']],
+    needs: [['PHP', '8.4.28'], ['MariaDB', '11.8.10']], setup: [], dev: [],
+    note: 'Served by Caddy with PHP, nothing to start. WordPress asks for its database on the first visit: database blog, user root, no password, host 127.0.0.1 with MariaDB\'s port.' },
+  { n: 'tracker', k: 'Rails 8', f: 'Gemfile, bin\\rails',
+    read: [['Gemfile', 'gem "rails", "~> 8.0"'], ['config/database.yml', 'adapter: postgresql']],
+    needs: [['Ruby', '4.0.10'], ['MSYS2', 'compiles gems'], ['PostgreSQL', '19.0']],
+    setup: [['bundle install', 'once'], ['bin/rails db:prepare', 'with DATABASE_URL set to the kit\'s PostgreSQL']],
+    dev: [['bin/rails server', 'on 127.0.0.1']] },
+  { n: 'api', k: 'Go 1.26', f: 'go.mod',
+    read: [['go.mod', 'go 1.26']], needs: [['Go', '1.26 or newer']], setup: [],
+    dev: [['go run .', 'its port in PORT']] },
+  { n: 'landing', k: 'Static site', f: 'index.html',
+    read: [['index.html', 'no framework: a static site']], needs: [], setup: [], dev: [],
+    note: 'Served by Caddy as it is. Nothing to install, nothing to start.' },
+];
+let pj = PROJ[0], pjRun = 0;
+$('#pjPick').innerHTML = PROJ.map((p, i) => `<button type="button" aria-pressed="${i === 0}" data-i="${i}"><svg aria-hidden="true"><use href="#i-dir"/></svg><span><b>${p.n}</b><span>${esc(p.f)}</span></span></button>`).join('');
+function pjDraw() {
+  pjRun++;
+  $('#pjTitle').textContent = 'OWN DevKit · Projects · ' + pj.n;
+  $('#pjName').textContent = pj.n;
+  $('#pjKind').textContent = pj.k;
+  $('#pjRead').innerHTML = pj.read.map((r, i) => `<li style="animation-delay:${i * 60}ms"><code>${esc(r[0])}</code><span>${esc(r[1])}</span></li>`).join('');
+  $('#pjNeeds').innerHTML = pj.needs.length ? pj.needs.map((r, i) => `<li style="animation-delay:${i * 60}ms"><b>${r[0]}</b><span>${esc(r[1])}</span></li>`).join('') : '<li><span>Nothing: Caddy serves it</span></li>';
+  const st = pj.setup.map((s) => ({ c: s[0], w: s[1], dev: false })).concat(pj.dev.map((s) => ({ c: s[0], w: s[1], dev: true })));
+  $('#pjSteps').innerHTML = st.length ? st.map((s) => `<li data-dev="${s.dev}"><span><code>${esc(s.c)}</code> <span class="why">${esc(s.w)}</span></span><span class="run"></span></li>`).join('') : '<li class="done"><span>Nothing to set up or start</span><span class="run"></span></li>';
+  $('#pjUrl').innerHTML = '';
+  const b = $('#pjRun'); b.disabled = false; b.textContent = 'Run';
+}
+$$('#pjPick button').forEach((b) => b.addEventListener('click', () => { $$('#pjPick button').forEach((x) => x.setAttribute('aria-pressed', x === b)); pj = PROJ[+b.dataset.i]; pjDraw(); }));
+$('#pjRun').addEventListener('click', async () => {
+  const me = ++pjRun, b = $('#pjRun');
+  b.disabled = true; b.textContent = 'Running…';
+  for (const li of $$('#pjSteps li[data-dev]')) {
+    if (me !== pjRun) return;
+    li.classList.add('now'); await sleep(li.dataset.dev === 'true' ? 380 : 620);
+    if (me !== pjRun) return;
+    li.classList.remove('now'); li.classList.add('done');
+    li.querySelector('.run').textContent = li.dataset.dev === 'true' ? 'running' : 'done';
+  }
+  const url = 'http://' + pj.n + '.localhost';
+  $('#pjUrl').innerHTML = `<span class="pill ok">running</span> ${url}` + (pj.note ? `<br><small class="why" style="font-family:var(--sans);font-weight:400">${esc(pj.note)}</small>` : '');
+  b.textContent = 'Stop'; b.disabled = false;
+  b.onclick = () => { b.onclick = null; pjDraw(); };
+});
+pjDraw();
+
+/* ---------- F4: versions, switched by a link */
+const PHPV = ['8.6.0', '8.5.13', '8.4.28', '8.3.37', '8.2.36', '8.1.34'];
+const line2 = (v) => v.split('.').slice(0, 2).join('.');
+$('#vsList').innerHTML = PHPV.map((v) => `<label><input type="radio" name="vsPhp" value="${v}"${v === '8.4.28' ? ' checked' : ''}><span>${line2(v)}<small>${v}</small></span></label>`).join('');
+const vsT = Term($('#vsTerm'));
+let vsReady = false;
+function vsUse(v, typed) {
+  const to = $('#vsTo');
+  to.textContent = 'tools\\php\\' + v; to.classList.remove('flash'); void to.offsetWidth; to.classList.add('flash');
+  $('#vsSay').textContent = `Every terminal with PHP on PATH now runs PHP ${v}. PATH itself didn't change.`;
+  const r = $(`#vsList input[value="${v}"]`); if (r) r.checked = true;
+  if (typed) vsT.play([{ out: '' }, { cmd: 'own use php ' + line2(v) }, { out: 'Now using PHP ' + v }]);
+}
+$('#vsList').addEventListener('change', (e) => { if (e.target.name === 'vsPhp') vsUse(e.target.value, vsReady); });
+const NODEV = { 26: '26.14.0', 24: '24.23.0', 22: '22.23.5' };
+function tomlRun() {
+  const p = $('#tomlPhp').value, n = $('#tomlNode').value;
+  const pv = PHPV.find((v) => line2(v) === p);
+  vsT.play([{ out: '' }, { cmd: 'own shell' }, { out: '<span class="d"># own.toml: php = "' + p + '", node = "' + n + '", first on PATH here</span>' }, { cmd: 'php -r "echo PHP_VERSION;"' }, { out: pv }, { cmd: 'node -v' }, { out: 'v' + NODEV[n] }]);
+}
+$('#tomlPhp').addEventListener('change', () => { if (vsReady) tomlRun(); });
+$('#tomlNode').addEventListener('change', () => { if (vsReady) tomlRun(); });
+onSeen($('#vsTerm'), async () => {
+  const ok = await vsT.play([
+    { cmd: 'own add php 8.4' }, { out: 'Installing PHP 8.4.28 from windows.php.net' }, { bar: [33.7] }, { out: 'PHP 8.4.28 is installed. In use: 8.4.28', then: () => vsUse('8.4.28') },
+    { out: '' }, { cmd: 'own add php 8.3' }, { out: 'Installing PHP 8.3.37 from windows.php.net' }, { bar: [32.6] }, { out: 'PHP 8.3.37 is installed. In use: 8.4.28' },
+    { out: '' }, { cmd: 'own use php 8.3' }, { out: 'Now using PHP 8.3.37', then: () => vsUse('8.3.37') },
+  ]);
+  vsReady = true;
+  if (ok) vsT.line('<span class="d"># your turn: pick a version, or change the project\'s own.toml</span>');
+});
+// a change before the replay ends cancels it and carries on from there
+['#vsList', '#tomlPhp', '#tomlNode'].forEach((s) => $(s).addEventListener('change', () => { vsReady = true; }, true));
+
+/* ---------- F5: the editor travels with the kit */
+const EDS = [
+  { t: 'VS Code', v: '1.148.0', rows: [['Kept in', 'tools\\vscode\\1.148.0\\data, its portable mode'], ['New version', 'the data folder moves to it when you switch'], ['Extensions', 'from its marketplace; Set VS Code up adds PHP Debug for Xdebug'], ['Opens projects', "with own code or a project's button, the kit's tools on its PATH"]] },
+  { t: 'VSCodium', v: '1.143.17232', rows: [['Kept in', 'tools\\vscodium\\1.143.17232\\data, portable like VS Code'], ['New version', 'the data folder moves along'], ['Extensions', 'from Open VSX'], ['What it is', "VS Code built from its open-source code, without Microsoft's telemetry"]] },
+  { t: 'Sublime Text', v: '4215', rows: [['Kept in', 'its portable Data folder'], ['New version', 'Data moves along'], ['Packages', 'and settings stay in Data'], ['Opens projects', "with the kit's tools on its PATH"]] },
+  { t: 'Notepad++', v: '8.9.9.1', rows: [['Kept in', 'its own folder: the portable build'], ['Plugins', 'and settings stay in its folder'], ['Opens projects', "with own code or a project's button"]] },
+  { t: 'Neovim', v: '0.12.6', rows: [['Kept in', 'the kit: XDG_CONFIG_HOME and friends point there'], ['Your init.lua', 'and plugins stay in the kit'], ['Where', 'in terminals and editors opened from OWN DevKit']] },
+  { t: 'PhpStorm', v: '2026.3.0.1', rows: [['Kept in', 'data\\phpstorm: settings, plugins, caches and logs'], ['How', "bin\\idea.properties points there by a path from the IDE's own folder, so the stick's drive letter can change"], ['Licence', "JetBrains' own: PhpStorm needs a licence (30-day trial)"], ['The same for', 'WebStorm, PyCharm, IntelliJ IDEA and GoLand']] },
+];
+$('#edPick').innerHTML = EDS.map((e, i) => `<label><input type="radio" name="edPick" value="${i}"${i === 0 ? ' checked' : ''}><span>${e.t}<small>${e.v}</small></span></label>`).join('');
+function edDraw(i) {
+  const e = EDS[i];
+  $('#edTitle').textContent = 'My kit · Editor · ' + e.t;
+  $('#edOut').innerHTML = [['Version', e.v + ', from its makers\' own download']].concat(e.rows).map((r, j) => `<div style="animation-delay:${j * 40}ms"><dt>${r[0]}</dt><dd>${esc(r[1])}</dd></div>`).join('');
+}
+$('#edPick').addEventListener('change', (e) => edDraw(+e.target.value));
+edDraw(0);
+
+/* ---------- F6: Ctrl+K, and Pulse */
+const CMDS = [
+  ['Run shop', 'Laravel 12', 'Running shop… shop is running'],
+  ['Stop storefront', 'Next.js 16', 'storefront stopped'],
+  ['Open shop in the browser', 'shop.localhost', 'Opened http://shop.localhost'],
+  ["Open shop's database in Adminer", 'shop', 'Adminer opened, signed in, on the shop database'],
+  ['Open shop in VS Code', '', 'VS Code opened shop, with the kit\'s tools on its PATH'],
+  ['Terminal in shop', '', 'A terminal in shop, with its own.toml versions first'],
+  ['Share shop to my phone', 'QR', 'Sharing on your networks: scan the QR code'],
+  ['Public link for shop', 'Cloudflare', 'Getting a public link… done, through a Cloudflare tunnel'],
+  ['Publish shop', 'shop.example.com', 'Publishing shop: the deploy is on its way'],
+  ['History of shop', 'backups', 'shop: every backup, to restore from'],
+  ['Back up now', 'every project and database', 'Backing up every project and database'],
+  ['New Laravel project', '', 'A new Laravel project, from the template'],
+  ['Clone from Git…', '', 'Paste a repository address'],
+  ['Stop MariaDB', ':3306', 'MariaDB stopped'],
+  ['Start Mailpit', '', 'Mailpit: running. SMTP on 127.0.0.1:1025, no login'],
+  ['Use PHP 8.3.37', '', 'Now using PHP 8.3.37', () => vsUse('8.3.37')],
+  ['Use PHP 8.4.28', '', 'Now using PHP 8.4.28', () => vsUse('8.4.28')],
+  ['Turn Xdebug on for PHP 8.4.28', 'step debugging', 'Xdebug is on for PHP 8.4.28'],
+  ['Pulse', '', 'Pulse opened'],
+  ['Backups', '', 'Backups opened'],
+  ['Settings', '', 'Settings opened'],
+  ['Light or dark', '', 'Switched, on this page too', () => setTheme(isDark() ? 'light' : 'dark')],
+  ['Check for updates', '', 'Checked: you have the latest'],
+];
+const palQ = $('#palQ'), palList = $('#palList'), palDone = $('#palDone');
+let palSel = 0, palShown = [];
+const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function palDraw() {
+  const words = palQ.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  palShown = CMDS.filter((c) => words.every((w) => (c[0] + ' ' + c[1]).toLowerCase().includes(w))).slice(0, 8);
+  palSel = Math.min(palSel, Math.max(0, palShown.length - 1));
+  const re = words.length ? new RegExp('(' + words.map(reEsc).join('|') + ')', 'gi') : null;
+  palList.innerHTML = palShown.length ? palShown.map((c, i) => `<li role="option" id="pal${i}" aria-selected="${i === palSel}" data-i="${i}"><span>${re ? esc(c[0]).replace(re, '<mark>$1</mark>') : esc(c[0])}</span><small>${esc(c[1])}</small></li>`).join('') : '<li class="none" role="option" aria-disabled="true">Nothing matches. Try "php", "share" or "stop".</li>';
+  palQ.setAttribute('aria-activedescendant', palShown.length ? 'pal' + palSel : '');
+}
+function palRun(i) {
+  const c = palShown[i]; if (!c) return;
+  palDone.textContent = '✓ ' + c[2];
+  if (c[3]) c[3]();
+  palQ.value = ''; palSel = 0; palDraw();
+}
+palQ.addEventListener('input', () => { palSel = 0; palDraw(); });
+palQ.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown') { e.preventDefault(); palSel = (palSel + 1) % Math.max(1, palShown.length); palDraw(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); palSel = (palSel + palShown.length - 1) % Math.max(1, palShown.length); palDraw(); }
+  else if (e.key === 'Enter') { e.preventDefault(); palRun(palSel); }
+  else if (e.key === 'Escape') { palQ.value = ''; palSel = 0; palDraw(); }
+});
+palList.addEventListener('click', (e) => { const li = e.target.closest('li[data-i]'); if (li) palRun(+li.dataset.i); });
+palDraw();
+D.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    const r = palQ.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > innerHeight) palQ.closest('.pk').scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+    palQ.focus({ preventScroll: true });
+  } else if (e.key === '/' && !typing() && !e.ctrlKey && !e.metaKey) {
+    e.preventDefault(); const q = $('#dkQ'); q.closest('.dk-find').scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' }); q.focus({ preventScroll: true });
+  }
+});
+
+const PULSE = [
+  ['v', 'shop', '<b>GET /</b> <span class="s2">200</span> 46 ms'],
+  ['v', 'storefront', '<b>GET /products</b> <span class="s2">200</span> 118 ms'],
+  ['o', 'storefront', '✓ Compiled /products'],
+  ['m', 'shop', 'Email caught: <b>Your order is confirmed</b>'],
+  ['v', 'shop', '<b>POST /cart</b> <span class="s5">500</span> 212 ms'],
+  ['w', 'shop', 'Warning: Undefined array key "qty" in <b>CartController.php</b> line 48'],
+  ['v', 'clinic', '<b>GET /admin/</b> <span class="s2">200</span> 64 ms'],
+  ['v', 'shop', '<b>GET /img/hero.webp</b> <span class="s4">404</span> 9 ms'],
+  ['o', 'shop', 'queue: App\\Jobs\\SendReceipt done'],
+  ['m', 'clinic', 'Email caught: <b>Reset your password</b>'],
+  ['v', 'landing', '<b>GET /</b> <span class="s2">200</span> 3 ms'],
+  ['v', 'shop', '<b>GET /cart</b> <span class="s2">200</span> 52 ms'],
+];
+const pulseList = $('#pulseList'), pulseBtn = $('#pulseToggle');
+let pulseI = 0, pulseOn = true, pulseTimer = null;
+function pulseAdd(back) {
+  const p = PULSE[pulseI++ % PULSE.length];
+  const t = new Date(Date.now() - (back || 0) * 1000), hh = (n) => String(n).padStart(2, '0');
+  const li = D.createElement('li'); li.className = p[0];
+  li.innerHTML = `<span class="t">${hh(t.getHours())}:${hh(t.getMinutes())}:${hh(t.getSeconds())}</span><span class="p">${p[1]}</span><span class="x">${p[2]}</span>`;
+  pulseList.prepend(li);
+  while (pulseList.children.length > 9) pulseList.lastChild.remove();
+}
+function pulseGo() { clearInterval(pulseTimer); if (pulseOn) pulseTimer = setInterval(() => pulseAdd(0), 1700); }
+pulseBtn.addEventListener('click', () => { pulseOn = !pulseOn; pulseBtn.setAttribute('aria-pressed', pulseOn); pulseBtn.textContent = pulseOn ? 'Pause' : 'Resume'; pulseGo(); });
+for (let i = 0; i < 6; i++) pulseAdd((6 - i) * 3);
+onSeen(pulseList, pulseGo);
+
+/* ---------- F7: services that check their port first */
+const SV = [
+  { id: 'mariadb', t: 'MariaDB', v: '11.8.10', port: 3306, note: (p) => `Host 127.0.0.1, port ${p}, user root, no password`, taken: true },
+  { id: 'postgresql', t: 'PostgreSQL', v: '19.0', port: 5432, note: (p) => `Host 127.0.0.1, port ${p}, user postgres, no password` },
+  { id: 'mailpit', t: 'Mailpit', v: '1.34.1', port: 1025, note: (p) => `SMTP on 127.0.0.1:${p}, no login; the inbox at http://127.0.0.1:8025` },
+  { id: 'garnet', t: 'Garnet', v: '2.2.14', port: 6379, note: (p) => `Host 127.0.0.1, port ${p}, no password (Redis' protocol)` },
+];
+const svT = Term($('#svTerm'));
+function svDraw() {
+  $('#svList').innerHTML = SV.map((s, i) => `<li><span><b>${s.t}</b><small>${s.v} · port ${s.port}</small></span>${s.on ? '<span class="pill ok">running</span>' : s.blocked ? '<span class="pill wait">port taken</span>' : '<span class="pill dim">stopped</span>'}<button class="btn ${s.on ? 'ghost' : 'lime'} sm" type="button" data-i="${i}">${s.on ? 'Stop' : 'Start'}</button></li>`).join('');
+}
+$('#svList').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-i]'); if (!b) return;
+  const s = SV[+b.dataset.i];
+  if (s.on) { s.on = false; svDraw(); svT.play([{ out: '' }, { cmd: 'own stop ' + s.id }, { out: s.t + ': stopped' }]); return; }
+  if (s.taken && s.port === 3306) {
+    s.blocked = true; svDraw();
+    svT.play([{ out: '' }, { cmd: 'own start ' + s.id }, { out: 'own: something else on this PC already uses port 3306 (another MariaDB, or a program such as MySQL): stop it, or give MariaDB another port', cls: 'r', then: () => { $('#svPort').hidden = false; } }]);
+    return;
+  }
+  s.on = true; s.blocked = false; svDraw();
+  svT.play([{ out: '' }, { cmd: 'own start ' + s.id }, { out: `${s.t}: running. ${s.note(s.port)}`, cls: 'g' }]);
+});
+$('#svPortGo').addEventListener('click', () => {
+  const s = SV[0], inp = $('#svPortIn'), p = parseInt(inp.value, 10);
+  if (!(p >= 1024 && p <= 65535)) { toast('A port from 1024 to 65535'); inp.focus(); return; }
+  if (SV.some((x) => x !== s && x.port === p)) { toast(`Port ${p} is ${SV.find((x) => x.port === p).t}'s`); inp.focus(); return; }
+  s.port = p; s.blocked = false;
+  const steps = [{ out: '' }, { cmd: `own port mariadb ${p}` }, { out: `MariaDB will use port ${p} from its next start` }, { out: '' }, { cmd: 'own start mariadb' }];
+  if (p === 3306) { s.blocked = true; steps.push({ out: 'own: something else on this PC already uses port 3306 (another MariaDB, or a program such as MySQL): stop it, or give MariaDB another port', cls: 'r' }); }
+  else steps.push({ out: `MariaDB: running. ${s.note(p)}`, cls: 'g', then: () => { s.on = true; svDraw(); $('#svPort').hidden = true; } });
+  svDraw(); svT.play(steps);
+});
+$('#svPortIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#svPortGo').click(); });
+svDraw();
+svT.line('<span class="d"># another database already holds 3306 on this PC. Press Start on MariaDB.</span>');
+
+/* ---------- F8: share it */
+const SH = [
+  { id: 'pc', t: 'This PC', s: 'only you', url: 'http://shop.localhost', who: "Only this PC: every project's address is on 127.0.0.1.", qr: false },
+  { id: 'wifi', t: 'Same Wi-Fi', s: 'your phone', url: 'http://192.168.1.20:8101', who: 'A phone on the same Wi-Fi scans the code. Shared, the project also answers on a port of its own. (An example address.)', qr: true },
+  { id: 'ts', t: 'Tailscale', s: 'your devices', url: 'http://100.101.20.7:8101', who: 'Your own devices, anywhere, through your tailnet, when Tailscale is on this PC. (An example address.)', qr: true },
+  { id: 'pub', t: 'Public link', s: 'anyone', url: 'https://quiet-river-lamp.trycloudflare.com', who: 'A random address through a Cloudflare quick tunnel: no account, no router settings. It ends when you turn it off. (An example address.)', qr: true },
+];
+$('#shOps').innerHTML = SH.map((o, i) => `<label><input type="radio" name="shOp" value="${i}"${i === 1 ? ' checked' : ''}><span><b>${o.t}</b><small>${o.s}</small></span></label>`).join('');
+function qrDraw(text, on) {
+  // an illustration in the shape of a QR code, drawn from the address (not one to scan)
+  let h = 2166136261; for (const c of text) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
+  const rnd = () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return (h >>> 0) / 4294967296; };
+  const N = 25, cells = [];
+  const finder = (x, y) => { for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) { const edge = i === 0 || i === 6 || j === 0 || j === 6, core = i >= 2 && i <= 4 && j >= 2 && j <= 4; if (edge || core) cells.push([x + i, y + j]); } };
+  const inF = (x, y) => (x < 8 && y < 8) || (x > N - 9 && y < 8) || (x < 8 && y > N - 9);
+  finder(0, 0); finder(N - 7, 0); finder(0, N - 7);
+  for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) if (!inF(x, y) && rnd() < 0.47) cells.push([x, y]);
+  $('#shQR').innerHTML = cells.map(([x, y]) => `<rect x="${x}" y="${y}" width="1" height="1"/>`).join('');
+  $('#shQR').setAttribute('fill', '#101317');
+  $('#shQR').classList.toggle('off', !on);
+}
+function shDraw(i) { const o = SH[i]; $('#shUrl').textContent = o.url; $('#shWho').textContent = o.who; qrDraw(o.url, o.qr); }
+$('#shOps').addEventListener('change', (e) => shDraw(+e.target.value));
+shDraw(1);
+
+/* ---------- F9: backups, how many you'd keep */
+const DAY = 1440;
+function bkDraw() {
+  const every = +$('#bkEvery').value, hours = +$('#bkHours').value, days = +$('#bkDays').value, weeks = +$('#bkWeeks').value, months = +$('#bkMonths').value, years = +$('#bkYears').value;
+  const span = Math.max(hours * 60, days * DAY, weeks * 7 * DAY, months * 30.44 * DAY, years * 365.25 * DAY);
+  const kept = new Map(), seen = { d: new Set(), w: new Set(), m: new Set(), y: new Set() };
+  const n = { all: 0, d: 0, w: 0, m: 0, y: 0 };
+  for (let age = 0; age <= span; age += every) {
+    if (age < hours * 60) { kept.set(age, 'h'); n.all++; continue; }
+    const day = Math.floor(age / DAY), wk = Math.floor(age / (7 * DAY)), mo = Math.floor(age / (30.44 * DAY)), yr = Math.floor(age / (365.25 * DAY));
+    let why = null;
+    if (age < days * DAY && !seen.d.has(day)) { seen.d.add(day); why = 'd'; n.d++; }
+    else if (age < weeks * 7 * DAY && !seen.w.has(wk)) { seen.w.add(wk); why = 'w'; n.w++; }
+    else if (age < months * 30.44 * DAY && !seen.m.has(mo)) { seen.m.add(mo); why = 'm'; n.m++; }
+    else if (age < years * 365.25 * DAY && !seen.y.has(yr)) { seen.y.add(yr); why = 'y'; n.y++; }
+    if (why) { seen.d.add(day); seen.w.add(wk); seen.m.add(mo); seen.y.add(yr); kept.set(age, why); }
+  }
+  // x: now on the right; a week, a month and a year back at the axis labels
+  const X = (min) => {
+    const d = min / DAY, seg = (a, b, x0, x1) => x0 + (x1 - x0) * Math.log(1 + d - a) / Math.log(1 + b - a);
+    if (d <= 7) return 100 - seg(0, 7, 0, 33.33);
+    if (d <= 30.44) return 100 - seg(7, 30.44, 33.33, 66.67);
+    return Math.max(0, 100 - seg(30.44, 365.25, 66.67, 100));
+  };
+  const H = { h: 92, d: 70, w: 56, m: 44, y: 36 };
+  let html = '', older = 0;
+  kept.forEach((why, age) => { if (age > 365.25 * DAY) { older++; return; } html += `<i class="${why === 'h' ? 'h' : ''}" style="left:calc(${X(age).toFixed(2)}% - 1px);height:${H[why]}%"></i>`; });
+  $('#bkStrip').innerHTML = html;
+  const total = kept.size, parts = [];
+  if (n.all) parts.push(`${n.all} from the last ${hours} hours`);
+  if (n.d) parts.push(`${n.d} daily`); if (n.w) parts.push(`${n.w} weekly`); if (n.m) parts.push(`${n.m} monthly`); if (n.y) parts.push(`${n.y} yearly`);
+  $('#bkSay').innerHTML = `<b>${total} backups kept</b>, if OWN DevKit runs around the clock: ${parts.join(', ')}${older ? ` (${older} older than a year, past the left edge)` : ''}. Each one brings everything back; only the changes take space.`;
+  $('#bkStrip').setAttribute('aria-label', `${total} backups kept, newest on the right`);
+}
+['#bkEvery', '#bkHours', '#bkDays', '#bkWeeks', '#bkMonths', '#bkYears'].forEach((s) => $(s).addEventListener('change', bkDraw));
+bkDraw();
+
+/* ---------- F10: from your PC to your server */
+const PUB = {
+  publish: { h: 'Pick its site, press Publish', p: "The server deploys what you've committed, and you see the deploy through to its end.", go: 'Publish', steps: ['Connected to your panel with an API token made there', 'Site picked: shop.example.com', "What you've committed is what goes", 'The server deploys it: you follow every step here', 'Live at https://shop.example.com'], done: 'Published.' },
+  make: { h: 'Or make its site on your server', p: 'Give it a domain, and OWN DevKit makes the site the project needs, then publishes it.', go: 'Make the site', steps: ['Domain: shop.example.com', 'The site it needs: the PHP or app version, as here', 'Its own database, on the same engine as here: MariaDB or PostgreSQL', 'Its repository, with the build its framework needs', 'Its .env, wp-config.php or DATABASE_URL, written for the server', 'Then published'], done: 'Made and published.' },
+  staging: { h: 'Try it on a staging copy first', p: 'The server copies the site to another domain; you publish there, from any branch, and push to live when it\'s right. Needs Project OWN v0.25.0.', go: 'Make a staging copy', steps: ['The server copies the site, files and databases, to staging.shop.example.com', 'The project publishes there from any branch (a new branch is pushed for you)', 'Looks right? Push to the live site: files, databases, or both', 'The server takes a safety snapshot of the live site first'], done: 'Staging pushed to live.' },
+  db: { h: 'The database, both ways', p: 'Pull the live database here to work on real data, or push yours there. Needs Project OWN v0.23.0 (v0.24.0 for PostgreSQL).', go: 'Pull from the server', steps: ['This PC\'s database is saved first', 'The live database comes down: MariaDB, or PostgreSQL', "A WordPress site's address is changed on the way, with WP-CLI", 'Loaded into the kit\'s database. Push to the server works the same way back'], done: 'Pulled.' },
+  copy: { h: "Your server's backups, on this PC", p: 'Keep a copy of your Project OWN server\'s backups on a drive or a NAS, and open one here. Needs Project OWN v0.29.0.', go: 'Fetch the copy', steps: ['Every few hours, only what\'s new: each file checked against its SHA-256', 'Your PC asks and the server answers: it works behind your router', 'A break-in on the server can\'t reach the copy; files the server removed stay 30 more days', 'Still encrypted: the server\'s recovery kit opens it', 'Open one: the site comes back here as a project, its databases loaded with their users'], done: 'Copy up to date.' },
+};
+let pbRun = 0;
+function pbDraw(panel) {
+  if (!panel) return;
+  const f = PUB[panel.dataset.flow];
+  panel.innerHTML = `<h3>${esc(f.h)}</h3><p>${esc(f.p)}</p><ol class="flow">${f.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol><div class="flow-go"><button class="btn lime sm" type="button">${esc(f.go)}</button><span aria-live="polite"></span></div>`;
+  panel.querySelector('button').addEventListener('click', async (e) => {
+    const me = ++pbRun, b = e.currentTarget, say = panel.querySelector('.flow-go span');
+    b.disabled = true; say.textContent = '';
+    const lis = $$('.flow li', panel); lis.forEach((li) => li.classList.remove('on'));
+    for (const li of lis) { await sleep(520); if (me !== pbRun) return; li.classList.add('on'); }
+    say.textContent = '✓ ' + f.done + ' (a walk-through: no server was contacted)';
+    b.disabled = false;
+  });
+}
+$$('.pb-p').forEach(pbDraw);
+tabs($('.pb-tabs'), () => { pbRun++; $$('.pb-p').forEach(pbDraw); });
+
+/* ---------- F11: build a stack, get own-stack.json */
+const ST = [
+  ['php', 'PHP', '8.4.28'], ['composer', 'Composer', '2.11.3'], ['node', 'Node.js', '24.23.0'], ['bun', 'Bun', '1.4.5'],
+  ['python', 'Python', '3.15.2'], ['go', 'Go', '1.27.4'], ['ruby', 'Ruby', '4.0.10'], ['mariadb', 'MariaDB', '11.8.10'],
+  ['postgresql', 'PostgreSQL', '19.0'], ['garnet', 'Garnet', '2.2.14'], ['mailpit', 'Mailpit', '1.34.1'], ['caddy', 'Caddy', '2.11.9'],
+];
+const SERVICES = ['mariadb', 'postgresql', 'garnet', 'mailpit', 'caddy'];
+const PRESETS = [
+  ['laravel', 'Laravel', ['php', 'composer', 'node', 'mariadb', 'mailpit'], ['mariadb', 'mailpit']],
+  ['wordpress', 'WordPress', ['php', 'mariadb', 'caddy', 'mailpit'], ['mariadb', 'caddy', 'mailpit']],
+  ['node-postgres', 'Node.js + PostgreSQL', ['node', 'postgresql', 'mailpit'], ['postgresql', 'mailpit']],
+  ['python-postgres', 'Python + PostgreSQL', ['python', 'postgresql', 'mailpit'], ['postgresql', 'mailpit']],
+  ['go', 'Go + PostgreSQL', ['go', 'postgresql'], ['postgresql']],
+];
+$('#stPre').innerHTML = PRESETS.map((p, i) => `<button type="button" aria-pressed="${i === 0}" data-i="${i}">${p[1]}</button>`).join('');
+$('#stTools').innerHTML = ST.map((t) => `<label><input type="checkbox" value="${t[0]}"><span><b>${t[1]}</b><small>${t[2]}</small></span></label>`).join('');
+const stOn = new Set(), stSvc = new Set();
+function stDraw() {
+  $$('#stTools input').forEach((c) => { c.checked = stOn.has(c.value); });
+  const tools = ST.filter((t) => stOn.has(t[0])).map((t) => [t[0], t[2]]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  const svc = [...stSvc].filter((s) => stOn.has(s)).sort();
+  const k = (s) => `<span class="p">"${s}"</span>`, v = (s) => `<span class="g">"${s}"</span>`;
+  let out = `{\n  ${k('kind')}: ${v('own-devkit-stack')},\n  ${k('version')}: <span class="y">1</span>,\n  ${k('tools')}: {` + (tools.length ? '\n' + tools.map((t) => `    ${k(t[0])}: ${v(t[1])}`).join(',\n') + '\n  }' : '}');
+  if (svc.length) out += `,\n  ${k('services')}: [\n` + svc.map((s) => `    ${v(s)}`).join(',\n') + '\n  ]';
+  out += '\n}';
+  out += `\n\n<span class="d"># on a teammate's PC:</span>\n<span class="p">PS&gt;</span> <span class="w">own stack load own-stack.json</span>`;
+  $('#stOut').innerHTML = out;
+}
+function stPreset(i) {
+  const p = PRESETS[i]; stOn.clear(); stSvc.clear();
+  p[2].forEach((t) => stOn.add(t)); p[3].forEach((s) => stSvc.add(s));
+  $$('#stPre button').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.i === i));
+  stDraw();
+}
+$('#stPre').addEventListener('click', (e) => { const b = e.target.closest('button[data-i]'); if (b) stPreset(+b.dataset.i); });
+$('#stTools').addEventListener('change', (e) => {
+  const n = e.target.value;
+  if (e.target.checked) { stOn.add(n); if (SERVICES.includes(n)) stSvc.add(n); } else { stOn.delete(n); stSvc.delete(n); }
+  $$('#stPre button').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+  stDraw();
+});
+stPreset(0);
+
+/* ---------- F12: checked before it runs; what it reaches */
+const sfT = Term($('#sfTerm'));
+sfT.line('<span class="d"># every download must match the SHA-256 pinned in the tool list</span>');
+$('#sfGood').addEventListener('click', () => { sfT.clear(); sfT.play([{ cmd: 'own add php 8.4' }, { out: 'Installing PHP 8.4.28 from windows.php.net' }, { bar: [33.7] }, { out: '<span class="d"># matches its pinned SHA-256: unpacked</span>' }, { out: 'PHP 8.4.28 is installed. In use: 8.4.28', cls: 'g' }]); });
+$('#sfBad').addEventListener('click', () => { sfT.clear(); sfT.play([{ cmd: 'own add php 8.4' }, { out: 'Installing PHP 8.4.28 from windows.php.net' }, { bar: [33.7] }, { out: "own: the download doesn't match its pinned SHA-256 (got 9b1f0c37e2a4d815), so it wasn't used", cls: 'r' }, { out: '<span class="d"># the file is deleted, never unpacked; nothing changed</span>' }]); });
+function netDraw() {
+  const upd = $('#sfUpd').checked;
+  const rows = [
+    ['GitHub', 'a newer OWN DevKit? the signed tool list', upd ? ['ok', 'once a day'] : ['dim', 'off']],
+    ['GitHub', 'OWN DevKit itself, when you update', ['wait', 'when you ask']],
+    ["The makers' download sites", 'windows.php.net, nodejs.org, python.org, mariadb.org…', ['wait', 'when you add a tool']],
+    ['Cloudflare', 'a public link for a project', ['dim', 'only if you turn it on']],
+    ['Your Project OWN servers', 'Publish', ['dim', 'only if you connect one']],
+    ['wordpress.org · your editor\'s marketplace', 'a new WordPress site · Set VS Code up', ['wait', 'when you ask']],
+    ['Where your backups go', 'a folder, S3-compatible storage, SFTP', ['dim', 'only if you set it']],
+    ['Analytics, telemetry, an account', 'about you or your PC', ['no', 'never']],
+  ];
+  $('#sfNet').innerHTML = rows.map((r) => `<li><span>${esc(r[0])}<small>${esc(r[1])}</small></span><span class="pill ${r[2][0]}">${r[2][1]}</span></li>`).join('');
+}
+$('#sfUpd').addEventListener('change', netDraw);
+netDraw();
+
+/* ---------- Ctrl F: the feature index */
+const idx = $('#dkIndex'), dkQ = $('#dkQ'), dkCount = $('#dkCount'), dkNone = $('#dkNone');
+const dirs = $$('.dk-dir', idx), items = $$('.dk-files li', idx);
+items.forEach((li) => { li._h = li.innerHTML; li._t = li.textContent.toLowerCase(); });
+const TOTAL = items.length, PARTS = dirs.length;
+function hl(li, re) {
+  const w = D.createTreeWalker(li, NodeFilter.SHOW_TEXT), nodes = [];
+  while (w.nextNode()) nodes.push(w.currentNode);
+  nodes.forEach((t) => {
+    if (!re.test(t.nodeValue)) return; re.lastIndex = 0;
+    const span = D.createElement('span'); span.innerHTML = esc(t.nodeValue).replace(re, '<mark>$1</mark>'); re.lastIndex = 0;
+    t.replaceWith(...span.childNodes);
+  });
+}
+function dkSearch() {
+  const words = dkQ.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const re = words.length ? new RegExp('(' + words.map(reEsc).join('|') + ')', 'gi') : null;
+  let n = 0, nd = 0;
+  dirs.forEach((d) => {
+    let k = 0;
+    $$('li', d).forEach((li) => {
+      const ok = words.every((w) => li._t.includes(w));
+      li.innerHTML = li._h; li.hidden = !ok;
+      if (ok) { k++; if (re) hl(li, re); }
+    });
+    d.hidden = k === 0;
+    if (words.length) d.open = k > 0;
+    n += k; if (k) nd++;
+  });
+  dkCount.textContent = words.length ? `${n} of ${TOTAL} features match, in ${nd} folder${nd === 1 ? '' : 's'}` : `${TOTAL} features in ${PARTS} folders`;
+  dkNone.style.display = n ? 'none' : 'block';
+}
+let dkT; dkQ.addEventListener('input', () => { clearTimeout(dkT); dkT = setTimeout(dkSearch, 90); });
+dkQ.addEventListener('keydown', (e) => { if (e.key === 'Escape') { dkQ.value = ''; dkSearch(); } });
+$('#dkOpen').addEventListener('click', () => dirs.forEach((d) => { if (!d.hidden) d.open = true; }));
+$('#dkClose').addEventListener('click', () => dirs.forEach((d) => { d.open = false; }));
+function openHash() {
+  const id = decodeURIComponent(location.hash.slice(1));
+  if (!/^[fd]-/.test(id)) return;
+  const t = D.getElementById(id); if (!t) return;
+  const d = t.closest('details'); if (d) d.open = true;
+  t.closest('.rv') && t.closest('.rv').classList.add('in');
+  requestAnimationFrame(() => t.scrollIntoView({ block: 'center' }));
+}
+addEventListener('hashchange', openHash); openHash();
+})();
+</script>
+</body>
+</html>

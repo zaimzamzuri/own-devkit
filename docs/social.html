@@ -7,32 +7,39 @@
 <!-- The 1200x630 image shown when the site is shared (img/social.png),
      taken from this page at that size. -->
 <style>
-@font-face { font-family: "Geist"; src: url("fonts/geist.woff2") format("woff2"); font-weight: 100 900; }
-@font-face { font-family: "JetBrains Mono"; src: url("fonts/jetbrains-mono.woff2") format("woff2"); font-weight: 100 800; }
+@font-face { font-family: "IBM Plex Sans"; src: url("fonts/plex-sans-500.woff2") format("woff2"); font-weight: 500; }
+@font-face { font-family: "IBM Plex Sans"; src: url("fonts/plex-sans-700.woff2") format("woff2"); font-weight: 700; }
+@font-face { font-family: "IBM Plex Mono"; src: url("fonts/plex-mono-600.woff2") format("woff2"); font-weight: 600; }
 html, body { margin: 0; }
 body {
   width: 1200px; height: 630px; overflow: hidden; position: relative;
-  background: #0e0e0b; color: #eeeae0; font-family: "Geist", system-ui, sans-serif;
-  background-image: linear-gradient(rgba(238,234,224,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(238,234,224,.045) 1px, transparent 1px);
-  background-size: 40px 40px;
+  background: #e9ecf0; color: #101317; font-family: "IBM Plex Sans", system-ui, sans-serif;
+  background-image: radial-gradient(rgba(16,19,23,.14) 1.4px, transparent 1.5px); background-size: 24px 24px; background-position: -12px -12px;
 }
-.brand { position: absolute; left: 72px; top: 60px; display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 24px; }
-.brand img { width: 30px; height: 30px; }
-.brand small { font: 500 15px "JetBrains Mono", monospace; color: #9b968a; }
-.words { position: absolute; left: 72px; top: 190px; }
-.kicker { font: 600 16px "JetBrains Mono", monospace; letter-spacing: .08em; text-transform: uppercase; color: #9b968a; margin-bottom: 22px; }
-h1 { margin: 0; font-weight: 850; font-size: 72px; line-height: 1; letter-spacing: -.03em; }
+.brand { position: absolute; left: 64px; top: 52px; display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 26px; }
+.brand img { width: 34px; height: 34px; }
+.brand small { font: 600 14px "IBM Plex Mono", monospace; color: #535a65; border: 1px solid #aeb6c1; border-radius: 6px; padding: 2px 8px; }
+.keys { position: absolute; left: 64px; top: 138px; display: flex; gap: 8px; }
+.key { display: inline-grid; place-items: center; min-width: 46px; height: 42px; padding: 0 10px; border-radius: 8px; font: 600 15px "IBM Plex Mono", monospace; background: linear-gradient(#fbfcfd, #eef1f4); border: 1px solid #b9c1cb; box-shadow: 0 3px 0 #b9c1cb, 0 6px 10px -4px #8f98a4; box-sizing: border-box; }
+.key.lime { background: linear-gradient(#d6f75c, #c4ef2f); border-color: #93b51c; box-shadow: 0 3px 0 #8aab14, 0 6px 10px -4px #8f98a4; }
+h1 { position: absolute; left: 62px; top: 214px; margin: 0; font-weight: 700; font-size: 80px; line-height: .98; letter-spacing: -.035em; }
 h1 span { display: block; }
-h1 .accent { color: #ff6a45; }
-.shot { position: absolute; left: 700px; top: 130px; width: 560px; border-radius: 12px; border: 1px solid #2c2b24; box-shadow: 0 30px 80px rgba(0,0,0,.55); }
+mark { background: linear-gradient(transparent 58%, #c4ef2f 58%, #c4ef2f 92%, transparent 92%); color: inherit; padding: 0 2px; }
+.sub { position: absolute; left: 64px; top: 420px; width: 560px; font-weight: 500; font-size: 23px; line-height: 1.4; color: #353b44; }
+.win { position: absolute; left: 672px; top: 150px; width: 600px; border-radius: 12px; overflow: hidden; background: #f7f8fa; border: 1px solid #cbd1d9; box-shadow: 0 2px 4px rgba(16,19,23,.08), 0 40px 70px -30px rgba(16,19,23,.5); }
+.bar { height: 40px; display: flex; align-items: center; gap: 10px; padding-left: 14px; background: linear-gradient(90deg, #eef1f4, #e6f8a6); border-bottom: 1px solid #cbd1d9; font-size: 15px; color: #353b44; }
+.bar img { width: 16px; height: 16px; }
+.bar span { flex: 1; }
+.cap { display: flex; align-self: stretch; } .cap i { width: 46px; display: grid; place-items: center; } .cap i::before { content: ""; display: block; }
+.cap i:nth-child(1)::before { width: 11px; height: 1px; background: #353b44; } .cap i:nth-child(2)::before { width: 10px; height: 10px; border: 1px solid #353b44; border-radius: 2px; } .cap i:nth-child(3)::before { width: 12px; height: 12px; background: linear-gradient(45deg, transparent 46%, #353b44 46%, #353b44 54%, transparent 54%), linear-gradient(-45deg, transparent 46%, #353b44 46%, #353b44 54%, transparent 54%); }
+.win img.shot { display: block; width: 600px; }
 </style>
 </head>
 <body>
-<div class="brand"><img src="devkit-mark.svg" alt=""><span>OWN DevKit</span><small>by Project OWN</small></div>
-<div class="words">
-  <div class="kicker">Local web development · Windows</div>
-  <h1><span>Portable.</span><span>Free.</span><span class="accent">And you own it.</span></h1>
-</div>
-<img class="shot" src="img/app-projects-dark.webp" alt="">
+<div class="brand"><img src="devkit-mark.svg" alt=""><span>OWN DevKit</span><small>free · Windows · AGPL-3.0</small></div>
+<div class="keys"><span class="key">F1</span><span class="key">F2</span><span class="key">F3</span><span class="key">F4</span><span class="key">Ctrl</span><span class="key">K</span><span class="key lime">Enter</span></div>
+<h1><span>Portable. Free.</span><span>And <mark>you own it.</mark></span></h1>
+<p class="sub">A local web development environment for Windows: every version side by side, the whole kit on a USB stick.</p>
+<div class="win"><div class="bar"><img src="devkit-mark.svg" alt=""><span>E:\OWN DevKit</span><span class="cap"><i></i><i></i><i></i></span></div><img class="shot" src="img/app-projects-light.webp" alt=""></div>
 </body>
 </html>
