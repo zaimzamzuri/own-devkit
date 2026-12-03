@@ -27,7 +27,7 @@ const phpWorkers = 4
 // ServiceState is how a service is.
 type ServiceState struct {
 	Running bool `json:"running"` // our copy is running
-	// Taken: another program on this PC (MySQL, Herd, XAMPP...) has its port.
+	// Taken: another program on this PC (another database server, say) has its port.
 	Taken bool   `json:"taken,omitempty"`
 	Port  int    `json:"port"`
 	Note  string `json:"note,omitempty"`
@@ -54,6 +54,16 @@ func (s *Stack) ports(t catalog.Tool, port int) []int {
 		}
 	}
 	return []int{port}
+}
+
+// portHolder says, in general terms, what usually holds a service's port. It
+// names no other product: a database server often comes inside another program.
+func portHolder(t catalog.Tool) string {
+	switch t.Name {
+	case "mariadb", "mysql":
+		return "another MySQL or MariaDB server, perhaps one that came with another program"
+	}
+	return "another " + t.Title + ", perhaps one that came with another program"
 }
 
 // takenPort is the first of a service's ports that something else has.
@@ -261,7 +271,7 @@ func (s *Stack) start(ctx context.Context, t catalog.Tool) error {
 		if p != port { // Mailpit's inbox
 			return fmt.Errorf("something else on this PC already uses port %d, where %s's inbox would be (another %s, say): stop it, or give %s another port (the inbox moves with it)", p, t.Title, t.Title, t.Title)
 		}
-		return fmt.Errorf("something else on this PC already uses port %d (another %s, or a program such as MySQL, XAMPP or Herd): stop it, or give %s another port", port, t.Title, t.Title)
+		return fmt.Errorf("something else on this PC already uses port %d (%s): stop it, or give %s another port", port, portHolder(t), t.Title)
 	}
 	dir := s.ToolDir(t.Name, v)
 	switch t.Name {
