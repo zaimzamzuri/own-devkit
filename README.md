@@ -30,11 +30,11 @@ Drop a project in and it runs at `NAME.localhost`. Carry the whole kit on a USB 
 
 | A project, running | Pulse | Ctrl+K |
 |---|---|---|
-| <img src="docs/img/app-run-dark.webp" alt="The storefront project's sheet: npm run dev running on port 3100 behind storefront.localhost, its setup log and its output."> | <img src="docs/img/app-pulse-dark.webp" alt="Pulse: visits per minute, the slowest page, emails caught, warnings, and a live feed."> | <img src="docs/img/app-palette-dark.webp" alt="Ctrl+K with 'store' typed: stop storefront, open it in the browser or VS Code, a terminal in it, share it to a phone or with a public link."> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/app-run-dark.webp"><img src="docs/img/app-run-light.webp" alt="The storefront project's sheet: npm run dev running on port 3100 behind storefront.localhost, its setup log and its output."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/app-pulse-dark.webp"><img src="docs/img/app-pulse-light.webp" alt="Pulse: visits in the last minute, the slowest page, emails caught, warnings and errors, and a live feed of visits, an order email Mailpit caught and a PHP warning with its file and line."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/app-palette-dark.webp"><img src="docs/img/app-palette-light.webp" alt="Ctrl+K with 'store' typed: stop storefront, open it in the browser or VS Code, a terminal in it, share it to a phone or with a public link, or see its backups."></picture> |
 
 | Backups, on your schedule | Restore only what you pick | Publish to your server |
 |---|---|---|
-| <img src="docs/img/app-backups-dark.webp" alt="The Backups page: back up automatically every hour; keep every backup for 24 hours, one a day for 14 days, one a week for 8 weeks, one a month for 12 months; the backups locked with a password; and History: 5 backups take 144 KB on the drive, where full copies would take 912 KB."> | <img src="docs/img/app-restore-dark.webp" alt="The restore window for the shop project's latest backup, showing what changed: public/assets and public/assets/shop.js new, public/cart.php new, public/index.php changed; three picked, with Put back 3 and Restore 3 to a new folder."> | <img src="docs/img/app-publish-dark.webp" alt="The hub project's Publish tab: it publishes to hub.example.com on a Project OWN server, with a Publish button and the site's recent deploys."> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/app-backups-dark.webp"><img src="docs/img/app-backups-light.webp" alt="The Backups page: back up automatically every hour; keep every backup for 24 hours, one a day for 14 days, one a week for 8 weeks, one a month for 12 months; the backups locked with a password; and History: 5 backups take 144 KB on the drive, where full copies would take 912 KB."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/app-restore-dark.webp"><img src="docs/img/app-restore-light.webp" alt="The restore window for the shop project's latest backup, showing what changed: public/assets and public/assets/shop.js new, public/cart.php new, public/index.php changed; three picked, with Put back 3 and Restore 3 to a new folder."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/app-publish-dark.webp"><img src="docs/img/app-publish-light.webp" alt="The hub project's Publish tab: it publishes to hub.example.com on a Project OWN server, with a Publish button and the site's recent deploys."></picture> |
 
 ## Install
 
@@ -61,24 +61,29 @@ Needs Windows 10 or 11, 64-bit. The window uses WebView2 (built into Windows 11,
 
 ## A minute with it
 
-Real output, from a portable copy on a PC that already runs MySQL:
+Real output, from a new portable copy on a PC that already runs MySQL on port 3306, so MariaDB gets another port:
 
 ```text
 PS> own add php 8.4
 Installing PHP 8.4.28 from windows.php.net
   [##############################] 100%  33.7 of 33.7 MB
 PHP 8.4.28 is installed. In use: 8.4.28
+To use it in every terminal: own path php on
 
 PS> own add php 8.3
 Installing PHP 8.3.37 from windows.php.net
   [##############################] 100%  32.6 of 32.6 MB
 PHP 8.3.37 is installed. In use: 8.4.28
+To use it in every terminal: own path php on
 
 PS> own use php 8.3
 Now using PHP 8.3.37
 
-PS> own start mariadb
-own: something else on this PC already uses port 3306 (another MariaDB, or a program such as MySQL, XAMPP or Herd): stop it, or give MariaDB another port
+PS> own add mariadb 11.8
+Installing MariaDB 11.8.10 from downloads.mariadb.org
+  [##############################] 100%  94.4 of 94.4 MB
+MariaDB 11.8.10 is installed. In use: 11.8.10
+To use it in every terminal: own path mariadb on
 
 PS> own port mariadb 3317
 MariaDB will use port 3317 from its next start
@@ -87,7 +92,9 @@ PS> own start mariadb
 MariaDB: running. Host 127.0.0.1, port 3317, user root, no password
 ```
 
-And per project, like mise or asdf: an `own.toml` puts that project's versions first in its terminal (`own shell`, or the window's **Terminal** button).
+Nothing goes on your PATH until you ask: `own add` says how (`own path php on`), and `own path php off` puts PATH back exactly as it was. And a service never fights for a port: started where something else already listens, it stops and says so instead, `own: something else on this PC already uses port 3306 (another MySQL or MariaDB server, perhaps one that came with another program): stop it, or give MariaDB another port`.
+
+And per project: an `own.toml` puts that project's versions first in its terminal (`own shell`, or the window's **Terminal** button).
 
 ```toml
 # the versions this project uses
@@ -236,9 +243,9 @@ own ext                     the PHP in use's extensions (own ext on ldap, own ex
   "version": 1,
   "tools": {
     "composer": "2.11.3",
-    "mailpit": "1.34.0",
+    "mailpit": "1.34.1",
     "mariadb": "11.8.10",
-    "node": "24.22.3",
+    "node": "24.23.0",
     "php": "8.3.37"
   }
 }
@@ -271,7 +278,7 @@ Removing a version deletes its folder; a database's data stays in `data\`. To re
 <br>
 
 - Downloads come only from each tool's makers, checked against SHA-256s pinned in the release. A file that doesn't match is deleted, never unpacked.
-- Nothing is sent anywhere else: no accounts, no telemetry, no update pings.
+- Nothing about you or your PC is sent anywhere: no accounts, no telemetry. The one regular request is a daily look at GitHub for a newer OWN DevKit and tool list, which carries no ID (Settings, Updates, turns it off).
 - Nothing runs as administrator. Services listen only on 127.0.0.1.
 - The window is a small web page served by the app on 127.0.0.1, guarded by a random token, so other programs and web pages can't drive it.
 
