@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
 	"github.com/zaimzamzuri/own-devkit/internal/project"
@@ -96,6 +97,15 @@ func (s *Stack) startWeb(dir string, port int) error {
 	workers := phpWorkerPorts(versions)
 	for _, v := range versions {
 		dir := s.ToolDir("php", v)
+		// A PHP put in while its list of trusted certificates couldn't be
+		// fetched (v0.20.0 and older went on without it) gets it now.
+		if !fileExists(filepath.Join(dir, "extras", "ssl", "cacert.pem")) {
+			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+			if s.phpCAList(ctx, dir) == nil {
+				PHPIni(dir)
+			}
+			cancel()
+		}
 		// PHP's warnings and errors go to one log, for Pulse.
 		SetPHPIni(dir, map[string]string{"log_errors": "On", "error_log": `"` + filepath.ToSlash(s.logFile("php-errors")) + `"`})
 		for j, addr := range workers[v] {

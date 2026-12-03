@@ -994,10 +994,38 @@ func main() {
 	}
 	tools = append(tools, editors...)
 	tools = addExtras(tools, nil)
-	ca := getText("https://curl.se/ca/cacert.pem.sha256")
-	write(catalog.Catalog{Generated: time.Now().UTC().Format(time.RFC3339), Tools: tools,
-		CACert: &catalog.Build{Version: time.Now().UTC().Format("2006-01-02"), Format: "file", File: "cacert.pem",
-			URL: "https://curl.se/ca/cacert.pem", SHA256: sumFrom(ca, "cacert.pem")}})
+	write(catalog.Catalog{Generated: time.Now().UTC().Format(time.RFC3339), Tools: tools, CACert: caCert()})
+}
+
+// caCert is Mozilla's list of trusted certificates, for PHP, from curl.se.
+// It pins the newest dated copy (cacert-2026-12-03.pem), which never
+// changes: cacert.pem itself is replaced by each new list, so its pinned
+// SHA-256 stopped matching the day curl.se published one, and PHP was
+// installed with no list (every HTTPS request from PHP failed).
+func caCert() *catalog.Build {
+	newest := newestCACert(getText("https://curl.se/docs/caextract.html"))
+	if newest == "" {
+		must(fmt.Errorf("curl.se's page lists no cacert-YYYY-MM-DD.pem"))
+	}
+	file := "cacert-" + newest + ".pem"
+	sum := sumFrom(getText("https://curl.se/ca/"+file+".sha256"), file)
+	if sum == "" {
+		must(fmt.Errorf("no SHA-256 for %s", file))
+	}
+	return &catalog.Build{Version: newest, Format: "file", File: "cacert.pem", URL: "https://curl.se/ca/" + file, SHA256: sum}
+}
+
+var caDated = regexp.MustCompile(`cacert-(\d{4}-\d{2}-\d{2})\.pem`)
+
+// newestCACert is the date of the newest dated list a page names.
+func newestCACert(page string) string {
+	newest := ""
+	for _, m := range caDated.FindAllStringSubmatch(page, -1) {
+		if m[1] > newest {
+			newest = m[1]
+		}
+	}
+	return newest
 }
 
 // write checks a catalog (every tool has versions, every version a

@@ -55,13 +55,8 @@ func (s *Stack) afterPlace(ctx context.Context, t catalog.Tool, dir string) erro
 	}
 	switch t.Name {
 	case "php":
-		// Windows builds of PHP have no list of trusted certificates, so
-		// HTTPS from apps would fail: Mozilla's, pinned in the catalog.
-		if ca := catalog.All().CACert; ca != nil {
-			if path, err := s.download(ctx, *ca, nil); err == nil {
-				os.MkdirAll(filepath.Join(dir, "extras", "ssl"), 0o755)
-				copyFile(path, filepath.Join(dir, "extras", "ssl", "cacert.pem"))
-			}
+		if err := s.phpCAList(ctx, dir); err != nil {
+			return err
 		}
 		return PHPIni(dir)
 	case "python":
@@ -91,6 +86,24 @@ var phpSettings = map[string]string{
 	"max_execution_time": "120", "date.timezone": "UTC",
 	// mail() goes to Mailpit, where you see every email an app sends.
 	"SMTP": "127.0.0.1", "smtp_port": "1025", "sendmail_from": "devkit@localhost",
+}
+
+// phpCAList puts Mozilla's list of trusted certificates, pinned in the
+// catalog, into a PHP's extras\ssl, where PHPIni points curl and OpenSSL:
+// Windows builds of PHP have none, so every HTTPS request from PHP would fail.
+func (s *Stack) phpCAList(ctx context.Context, dir string) error {
+	ca := catalog.All().CACert
+	if ca == nil {
+		return nil
+	}
+	path, err := s.download(ctx, *ca, nil)
+	if err != nil {
+		return fmt.Errorf("PHP's list of trusted certificates (for HTTPS) couldn't be fetched: %w", err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "extras", "ssl"), 0o755); err != nil {
+		return err
+	}
+	return copyFile(path, filepath.Join(dir, "extras", "ssl", "cacert.pem"))
 }
 
 // SetPHPIni changes settings in a PHP's php.ini (such as smtp_port when
