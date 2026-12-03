@@ -1,10 +1,13 @@
 <div align="center">
 
-<img src="docs/devkit-mark.svg" width="84" height="84" alt="">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/hero-dark.svg">
+  <img src=".github/readme/hero-light.svg" width="830" alt="OWN DevKit. Portable. Free. And you own it. A portable local web development environment for Windows. Keycaps press O, W, N, A, D, D, P, H, P, 8, dot, 4 and Enter, and a PowerShell window shows real output from v0.20.1: own add php 8.4, then Installing PHP 8.4.28 from windows.php.net, a progress bar filling to 100%, 33.7 of 33.7 MB, then PHP 8.4.28 is installed. In use: 8.4.28. To use it in every terminal: own path php on.">
+</picture>
 
-# OWN DevKit
+<br>
 
-**A portable local web development environment for Windows.**<br>
+**OWN DevKit is a portable local web development environment for Windows.**<br>
 Free and open source, and you own it.
 
 The PHP, Node.js, Python, Go and database versions you want, side by side, from their makers' official builds.<br>
@@ -16,25 +19,9 @@ Drop a project in and it runs at `NAME.localhost`. Carry the whole kit on a USB 
 ![Windows 10 · 11, x64](https://img.shields.io/badge/runs%20on-Windows%2010%20%C2%B7%2011%2C%20x64-1f2328)
 ![No admin rights](https://img.shields.io/badge/admin%20rights-none-1f2328)
 
-[**Website**](https://zaimzamzuri.github.io/own-devkit/) · [**Download**](https://github.com/zaimzamzuri/own-devkit/releases/latest) · [Changelog](CHANGELOG.md) · [Project OWN](https://github.com/zaimzamzuri/project-own)
+[**Website**](https://zaimzamzuri.github.io/own-devkit/) · [**Download**](https://github.com/zaimzamzuri/own-devkit/releases/latest) · [Changelog](CHANGELOG.md) · [Project OWN (Open Web Node)](https://github.com/zaimzamzuri/project-own)
 
 </div>
-
-<br>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/app-projects-dark.webp">
-  <source media="(prefers-color-scheme: light)" srcset="docs/img/app-projects-light.webp">
-  <img src="docs/img/app-projects-dark.webp" alt="The OWN DevKit window, Projects: clinic (Django on Python 3.15), landing (a static site), shop (PHP 8.4) and storefront (Node.js 24.22), each at its .localhost address, with live visits in the Pulse strip.">
-</picture>
-
-| A project, running | Pulse | Ctrl+K |
-|---|---|---|
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/app-run-dark.webp"><img src="docs/img/app-run-light.webp" alt="The storefront project's sheet: npm run dev running on port 3100 behind storefront.localhost, its setup log and its output."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/app-pulse-dark.webp"><img src="docs/img/app-pulse-light.webp" alt="Pulse: visits in the last minute, the slowest page, emails caught, warnings and errors, and a live feed of visits, an order email Mailpit caught and a PHP warning with its file and line."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/app-palette-dark.webp"><img src="docs/img/app-palette-light.webp" alt="Ctrl+K with 'store' typed: stop storefront, open it in the browser or VS Code, a terminal in it, share it to a phone or with a public link, or see its backups."></picture> |
-
-| Backups, on your schedule | Restore only what you pick | Publish to your server |
-|---|---|---|
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/app-backups-dark.webp"><img src="docs/img/app-backups-light.webp" alt="The Backups page: back up automatically every hour; keep every backup for 24 hours, one a day for 14 days, one a week for 8 weeks, one a month for 12 months; the backups locked with a password; and History: 5 backups take 144 KB on the drive, where full copies would take 912 KB."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/app-restore-dark.webp"><img src="docs/img/app-restore-light.webp" alt="The restore window for the shop project's latest backup, showing what changed: public/assets and public/assets/shop.js new, public/cart.php new, public/index.php changed; three picked, with Put back 3 and Restore 3 to a new folder."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/app-publish-dark.webp"><img src="docs/img/app-publish-light.webp" alt="The hub project's Publish tab: it publishes to hub.example.com on a Project OWN server, with a Publish button and the site's recent deploys."></picture> |
 
 ## Install
 
@@ -46,7 +33,12 @@ irm https://github.com/zaimzamzuri/own-devkit/releases/latest/download/install.p
 
 It downloads the latest release, checks it against the release's SHA-256 list, puts it in `%LOCALAPPDATA%\Programs\OWN DevKit`, adds a Start menu entry and opens it. **No admin rights.**
 
-Or with [Scoop](https://scoop.sh):
+<details>
+<summary><b>Or with Scoop, or a zip you can carry on a USB stick</b></summary>
+
+<br>
+
+With [Scoop](https://scoop.sh):
 
 ```powershell
 scoop bucket add own https://github.com/zaimzamzuri/scoop-bucket
@@ -57,7 +49,21 @@ Scoop keeps the programs and updates them (`scoop update own-devkit`); your tool
 
 Or grab a zip from [Releases](https://github.com/zaimzamzuri/own-devkit/releases/latest): `windows-x64` to unzip anywhere, or `portable` (with a `portable.txt` beside the program, so everything stays in that folder: put it on a USB stick).
 
+</details>
+
 Needs Windows 10 or 11, 64-bit. The window uses WebView2 (built into Windows 11, and into Windows 10 with Microsoft Edge); without it, the window opens in your browser.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/app-projects-dark.webp">
+  <img src="docs/img/app-projects-light.webp" width="830" alt="The OWN DevKit window, Projects: clinic (Django on Python 3.15), landing (a static site), shop (PHP 8.4) and storefront (Node.js 24.22), each at its .localhost address, with live visits in the Pulse strip.">
+</picture>
+
+<p align="center"><sub>The real window: four projects of four kinds, each at its own <code>.localhost</code> address.</sub></p>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/strip-dark.svg">
+  <img src=".github/readme/strip-light.svg" width="830" alt="Drop a folder in. It runs. Step 1, drop a folder in: shop joins clinic and landing in the projects folder. Step 2, press Run: composer install, npm install, .env and migrations are ticked off one by one. Step 3, it runs: shop.localhost, running, on PHP 8.4, and at https://shop.localhost too.">
+</picture>
 
 ## A minute with it
 
@@ -104,38 +110,94 @@ node = "24"
 
 ## Why developers use it
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/facts-dark.svg">
+  <img src=".github/readme/facts-light.svg" width="830" alt="In numbers, as keycaps: 34 tools, each from its makers' official build. 6 PHP versions, 8.1 to 8.6, side by side. 17 kinds of project it reads and runs. 0 admin rights, accounts or telemetry. About 20 MB for OWN DevKit itself in the tray, window closed.">
+</picture>
+
+### <kbd>F3</kbd> Projects
+
+Drop a folder in and it runs: read from its own files, set up, and served at `NAME.localhost`.
+
 | | |
 |---|---|
 | **Projects first** | Every folder is a project: Laravel, Symfony, WordPress, Next.js, Nuxt, Vite, Astro, SvelteKit, Express, Django, Flask, FastAPI, Rails, Sinatra or any Rack app, Go, or a static site, read from its own files. Run installs what it needs, sets it up (composer install, npm install, `.env`, migrations) and starts its dev servers behind `NAME.localhost`, with a Laravel app's queue and scheduler. |
-| **Free, and yours** | A portable local web development environment, free and open source: no licence key, no account, no paid tier. Your stack, your way, anywhere: the kit is one folder, and it's yours. |
 | **New or existing** | Drop a project folder in, or start from a template (Laravel, WordPress, Next.js, Django, Rails, Go). |
-| **Pulse** | Visits with status and time, emails caught, PHP warnings with file and line, dev servers' output, live. |
-| **Share it** | To your phone on the same Wi-Fi (with a QR code), to your Tailscale devices, or to anyone with a public link through a Cloudflare tunnel: no account, no router settings. |
-| **Backups, on your schedule** | Every project and its database to another drive, a USB stick, a shared folder, S3-compatible storage or an SFTP server, from every 15 minutes to once a day, kept as long as you say. Each backup is complete, yet a file that didn't change is never stored again. Restore a whole project or only the files you pick. |
-| **In the tray, from sign-in** | Close the window and OWN DevKit stays in the tray, at about 20 MB: backups keep their schedule, and what you run keeps running. It can start with Windows too. |
-| **Publish** | One click from a project to its site on your [Project OWN (Open Web Node)](https://github.com/zaimzamzuri/project-own) server, and you see the deploy through to its end. No site yet? OWN DevKit makes it, database, build and `.env` included. Pull the live database down, or push yours up. |
-| **Ctrl+K** | Run, stop, share, publish, back up, switch, open, anything, by typing. |
+| **Projects at `NAME.localhost`** | With Caddy, each folder in your projects folder is a site (from its `public` folder if it has one), with PHP. No hosts file to edit. |
+| **HTTPS, locally** | Every project at `https://NAME.localhost` too, with a certificate from the kit's own authority, trusted on your PC with one click. |
+| **.htaccess, when you need it** | Turn on Apache for PHP projects: Caddy stays in front, and Apache reads each project's `.htaccess` (WordPress permalinks, rewrite rules, older PHP apps). |
+
+### <kbd>F4</kbd> Versions and tools
+
+Exactly the versions you want, from their makers, side by side, switched without touching PATH.
+
+| | |
+|---|---|
 | **Only what you pick** | Install PHP alone, Node alone, or a whole stack. No bundled web server you'll never use. |
 | **Official builds, checked** | Every tool comes from its makers' own downloads and must match a SHA-256 pinned in the tool list before anything is unpacked. |
 | **Versions side by side** | Each version lives in its own folder. "In use" is a folder link; switching re-points it, so PATH never changes. |
 | **Per-project versions** | `own.toml` in a project folder (`php = "8.3"`, `node = "22"`), and that project's terminal uses them. |
 | **PATH, only if you want** | Each tool has its own switch, off by default. Off puts your PATH back exactly as it was. |
+| **Your own builds** | Add a PHP with extra extensions, or a nightly Node.js, from a folder or a zip. |
+| **Up to date by itself** | A daily look at GitHub (switchable): new tool versions from a signed tool list, the day they're out, and one click to update OWN DevKit and restart. |
+| **Stacks for the team** | Ready-made stacks (Laravel, WordPress, Node.js + PostgreSQL, Python + PostgreSQL, Go + PostgreSQL), and `own-stack.json` to share yours. |
+
+### <kbd>F5</kbd> Portable, free and yours
+
+One folder that is the whole kit: on your PC, or on a USB stick that works on any PC.
+
+| | |
+|---|---|
+| **Free, and yours** | A portable local web development environment, free and open source: no licence key, no account, no paid tier. Your stack, your way, anywhere: the kit is one folder, and it's yours. |
 | **Portable or installed** | Installed: your own AppData, no admin, ever. Portable: one folder on a USB stick (exFAT is fine), the same on every PC. |
 | **Your editor, in the kit** | VS Code, VSCodium, Sublime Text, Notepad++, Neovim or a JetBrains IDE, with its extensions and settings kept in the kit. Projects open in it with your tools on its PATH. |
-| **Up to date by itself** | A daily look at GitHub (switchable): new tool versions from a signed tool list, the day they're out, and one click to update OWN DevKit and restart. |
-| **Services that stay quiet** | MariaDB, PostgreSQL, Mailpit and Caddy run with no window, on 127.0.0.1 only. A port another program holds is spotted and explained. |
-| **Projects at `NAME.localhost`** | With Caddy, each folder in your projects folder is a site (from its `public` folder if it has one), with PHP. No hosts file to edit. |
-| **HTTPS, locally** | Every project at `https://NAME.localhost` too, with a certificate from the kit's own authority, trusted on your PC with one click. |
-| **Your databases, in the browser** | Adminer and phpMyAdmin at `adminer.localhost` and `phpmyadmin.localhost`, already signed in to the kit's MariaDB, MySQL and PostgreSQL; a project's database opens with one click, and a `.sql` dump imports into it. |
-| **Step debugging** | Xdebug for a PHP version with one switch, and VS Code set up for a project with one click: F5, a breakpoint, reload. No php.ini to edit. |
-| **A Redis-compatible cache** | Garnet, Microsoft's Redis-compatible store, for caches, queues and sessions; new Laravel projects are pointed at it. |
-| **.htaccess, when you need it** | Turn on Apache for PHP projects: Caddy stays in front, and Apache reads each project's `.htaccess` (WordPress permalinks, rewrite rules, older PHP apps). |
-| **Mail that never leaves** | PHP's `mail()` goes to Mailpit's inbox in your browser. |
-| **Stacks for the team** | Ready-made stacks (Laravel, WordPress, Node.js + PostgreSQL, Python + PostgreSQL, Go + PostgreSQL), and `own-stack.json` to share yours. |
-| **Your own builds** | Add a PHP with extra extensions, or a nightly Node.js, from a folder or a zip. |
+| **In the tray, from sign-in** | Close the window and OWN DevKit stays in the tray, at about 20 MB: backups keep their schedule, and what you run keeps running. It can start with Windows too. |
+
+### <kbd>F6</kbd> Pulse, Ctrl+K and sharing
+
+See what your projects are doing, do anything by typing, and show your work to a phone or the world.
+
+<table>
+<tr>
+<td width="33%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/app-run-dark.webp"><img src="docs/img/app-run-light.webp" alt="The storefront project's sheet: npm run dev running on port 3100 behind storefront.localhost, its setup log and its output."></picture><br><sub><b>A project, running</b></sub></td>
+<td width="33%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/app-pulse-dark.webp"><img src="docs/img/app-pulse-light.webp" alt="Pulse: visits in the last minute, the slowest page, emails caught, warnings and errors, and a live feed of visits, an order email Mailpit caught and a PHP warning with its file and line."></picture><br><sub><b>Pulse</b></sub></td>
+<td width="33%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/app-palette-dark.webp"><img src="docs/img/app-palette-light.webp" alt="Ctrl+K with 'store' typed: stop storefront, open it in the browser or VS Code, a terminal in it, share it to a phone or with a public link, or see its backups."></picture><br><sub><b><kbd>Ctrl</kbd>+<kbd>K</kbd></b></sub></td>
+</tr>
+</table>
+
+| | |
+|---|---|
+| **Pulse** | Visits with status and time, emails caught, PHP warnings with file and line, dev servers' output, live. |
+| **Ctrl+K** | Run, stop, share, publish, back up, switch, open, anything, by typing. |
+| **Share it** | To your phone on the same Wi-Fi (with a QR code), to your Tailscale devices, or to anyone with a public link through a Cloudflare tunnel: no account, no router settings. |
 | **A window and a command line** | `OWN DevKit.exe` for clicking, `own` for typing. Same stack. |
 
+### <kbd>F7</kbd> Services, databases and debugging
+
+Databases, mail, a cache and a debugger that run quietly on this PC only, and say why when a port is taken.
+
+| | |
+|---|---|
+| **Services that stay quiet** | MariaDB, PostgreSQL, Mailpit and Caddy run with no window, on 127.0.0.1 only. A port another program holds is spotted and explained. |
+| **Your databases, in the browser** | Adminer and phpMyAdmin at `adminer.localhost` and `phpmyadmin.localhost`, already signed in to the kit's MariaDB, MySQL and PostgreSQL; a project's database opens with one click, and a `.sql` dump imports into it. |
+| **A Redis-compatible cache** | Garnet, Microsoft's Redis-compatible store, for caches, queues and sessions; new Laravel projects are pointed at it. |
+| **Mail that never leaves** | PHP's `mail()` goes to Mailpit's inbox in your browser. |
+| **Step debugging** | Xdebug for a PHP version with one switch, and VS Code set up for a project with one click: F5, a breakpoint, reload. No php.ini to edit. |
+
+### <kbd>F9</kbd> Backups and <kbd>F10</kbd> Publish
+
+Every project and its database on your schedule, and one click from a project to its site on your own server.
+
+| | |
+|---|---|
+| **Backups, on your schedule** | Every project and its database to another drive, a USB stick, a shared folder, S3-compatible storage or an SFTP server, from every 15 minutes to once a day, kept as long as you say. Each backup is complete, yet a file that didn't change is never stored again. Restore a whole project or only the files you pick. |
+| **Publish** | One click from a project to its site on your [Project OWN (Open Web Node)](https://github.com/zaimzamzuri/project-own) server, and you see the deploy through to its end. No site yet? OWN DevKit makes it, database, build and `.env` included. Pull the live database down, or push yours up. |
+
+The whole story: [Backups](#backups) and [From your PC to your server](#from-your-pc-to-your-server).
+
 ## What's in it
+
+Every tool comes from its makers' own downloads, pinned to a SHA-256 before it's unpacked. Install only the ones you pick.
 
 | Tool | Versions | From |
 |---|---|---|
@@ -307,27 +369,12 @@ The website is in [`docs/`](docs/), published with GitHub Pages.
 
 </details>
 
-## New tool versions between releases
-
-Each OWN DevKit release comes with a tool list, and a fresh one is published every day: [`.github/workflows/catalog.yml`](.github/workflows/catalog.yml) makes it again with `tools/catalog-gen` (each build from its makers' own downloads, pinned to its SHA-256), signs it with a key that only the workflow holds (the repository's `CATALOG_SIGNING_KEY` secret), and publishes `catalog.json` and its signature `catalog.json.sig` on the [`catalog` release](https://github.com/zaimzamzuri/own-devkit/releases/tag/catalog) when a tool has a new version. That release is a prerelease, never "latest".
-
-With its daily look at GitHub (Settings, Updates), OWN DevKit fetches the list and takes newer versions of the tools it knows from it, only if:
-
-- its signature checks out with the public key built into OWN DevKit ([`internal/catalog/catalog-key.pem`](internal/catalog/catalog-key.pem));
-- it's newer than the list in use (an older one is refused, so it can't be played back);
-- each build is a kind of download this OWN DevKit can unpack, from an `https://` address, with a SHA-256.
-
-Every download is still checked against its SHA-256 before it's unpacked.
-
-To check the list by hand (OpenSSL 3):
-
-```sh
-curl -LO https://github.com/zaimzamzuri/own-devkit/releases/download/catalog/catalog.json
-curl -LO https://github.com/zaimzamzuri/own-devkit/releases/download/catalog/catalog.json.sig
-openssl pkeyutl -verify -pubin -inkey internal/catalog/catalog-key.pem -rawin -in catalog.json -sigfile catalog.json.sig
-```
-
 ## Backups
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/backups-dark.svg">
+  <img src=".github/readme/backups-light.svg" width="830" alt="Every backup complete. Only changes take space. A bar chart, an example from the demo kit in the screenshots: 5 full copies of its 5 projects would take 912 KB; 5 backups in OWN DevKit take 144 KB.">
+</picture>
 
 - **Every backup is complete, but only changes take space.** Each backup has every project as it was at that moment, so any one of them can bring everything back. A file that didn't change since the backup before isn't stored again: the new backup points to the copy already on the drive. In the demo kit above, 5 backups of 5 projects take 144 KB, where 5 full copies would take 912 KB, and a backup where nothing changed adds a few kilobytes. The Backups page shows both numbers for yours.
 - **As often and as long as you like.** Every 15 minutes to once a day while OWN DevKit runs (in the tray too), or only when you press **Back up now**. Keep every backup for a number of hours, then one a day, one a week, one a month and one a year for as long as you say, or keep every backup forever.
@@ -336,7 +383,19 @@ openssl pkeyutl -verify -pubin -inkey internal/catalog/catalog-key.pem -rawin -i
 - **A password, or not.** With one (the default), everything in the backups, databases too, is encrypted and only the password opens it. Without one, anyone who has the drive (or the bucket, or the server) can open them, and there's no password to lose. Switch either way whenever you like; the backups already made stay.
 - Made by [restic](https://restic.net). `node_modules`, `vendor`, `.venv` and build caches are left out, since a project gets them back by itself.
 
+<table>
+<tr>
+<td width="50%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/app-backups-dark.webp"><img src="docs/img/app-backups-light.webp" alt="The Backups page: back up automatically every hour; keep every backup for 24 hours, one a day for 14 days, one a week for 8 weeks, one a month for 12 months; the backups locked with a password; and History: 5 backups take 144 KB on the drive, where full copies would take 912 KB."></picture><br><sub><b>Backups, on your schedule</b></sub></td>
+<td width="50%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/app-restore-dark.webp"><img src="docs/img/app-restore-light.webp" alt="The restore window for the shop project's latest backup, showing what changed: public/assets and public/assets/shop.js new, public/cart.php new, public/index.php changed; three picked, with Put back 3 and Restore 3 to a new folder."></picture><br><sub><b>Restore only what you pick</b></sub></td>
+</tr>
+</table>
+
 ## From your PC to your server
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/publish-dark.svg">
+  <img src=".github/readme/publish-light.svg" width="830" alt="Your server is one click away. On the left, OWN DevKit on your PC, with www\shop\ and its database; on the right, Project OWN on your own Linux server, with shop.example.com and its backups, encrypted. Publish and Push your database go to the server; Pull the live database and Copy its backups here come back to your PC.">
+</picture>
 
 OWN DevKit is part of [Project OWN (Open Web Node)](https://github.com/zaimzamzuri/project-own), a free control panel for your own Linux server. Build on your PC with OWN DevKit, then host the same PHP, Node.js, Python, Ruby and Go apps with Project OWN.
 
@@ -349,7 +408,41 @@ OWN DevKit is part of [Project OWN (Open Web Node)](https://github.com/zaimzamzu
 - **Open a server's backup here**: **Open** on a copy, then pick the server's recovery kit (the .json from its Backups page). Pick a site, one of its backups, and browse it folder by folder; bring back all of it or what you pick. Its files come back as a new project in your projects folder, and its databases are loaded into MariaDB (or PostgreSQL) here, with their users and passwords as on the server, so the site's own settings work unchanged. Nothing is replaced, and nothing is written into the copy. The recovery kit is held only while OWN DevKit runs, never saved next to the copy.
 - **Or try it on a staging copy first**: OWN DevKit has the server copy the site, its files and databases, to another domain, and the project then publishes there, from any branch (a new branch is pushed for you). When it's right, **Push to** the live site, files and/or databases; the server takes a safety snapshot of the live site first. Needs Project OWN v0.25.0 or newer.
 
+<table>
+<tr>
+<td width="50%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/app-publish-dark.webp"><img src="docs/img/app-publish-light.webp" alt="The hub project's Publish tab: it publishes to hub.example.com on a Project OWN server, with a Publish button and the site's recent deploys."></picture><br><sub><b>Publish to your server</b></sub></td>
+<td width="50%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/app-serveropen-dark.webp"><img src="docs/img/app-serveropen-light.webp" alt="Open a server's backup here: my-server.example.com:8443's backups, shop.example.com as it was on Dec 2, 2026, 2:15 PM, with public and the MariaDB database shop_k416.sql picked, Load its databases here, with their users, and Bring back 2."></picture><br><sub><b>Open a server's backup here</b></sub></td>
+</tr>
+</table>
+
 OWN DevKit isn't **Project OWN Desktop** (`OwnDesktop.exe` in Project OWN's releases). That's a different program: it runs the whole Project OWN server inside WSL on Windows, to try the panel itself on your PC. OWN DevKit doesn't use it or need it. It's native Windows, with no WSL and no virtual machine.
+
+## New tool versions between releases
+
+Each OWN DevKit release comes with a tool list, and a fresh one is published every day: [`.github/workflows/catalog.yml`](.github/workflows/catalog.yml) makes it again with `tools/catalog-gen` (each build from its makers' own downloads, pinned to its SHA-256), signs it with a key that only the workflow holds (the repository's `CATALOG_SIGNING_KEY` secret), and publishes `catalog.json` and its signature `catalog.json.sig` on the [`catalog` release](https://github.com/zaimzamzuri/own-devkit/releases/tag/catalog) when a tool has a new version. That release is a prerelease, never "latest".
+
+With its daily look at GitHub (Settings, Updates), OWN DevKit fetches the list and takes newer versions of the tools it knows from it, only if:
+
+- its signature checks out with the public key built into OWN DevKit ([`internal/catalog/catalog-key.pem`](internal/catalog/catalog-key.pem));
+- it's newer than the list in use (an older one is refused, so it can't be played back);
+- each build is a kind of download this OWN DevKit can unpack, from an `https://` address, with a SHA-256.
+
+Every download is still checked against its SHA-256 before it's unpacked.
+
+<details>
+<summary><b>Check the list by hand</b></summary>
+
+<br>
+
+To check the list by hand (OpenSSL 3):
+
+```sh
+curl -LO https://github.com/zaimzamzuri/own-devkit/releases/download/catalog/catalog.json
+curl -LO https://github.com/zaimzamzuri/own-devkit/releases/download/catalog/catalog.json.sig
+openssl pkeyutl -verify -pubin -inkey internal/catalog/catalog-key.pem -rawin -in catalog.json -sigfile catalog.json.sig
+```
+
+</details>
 
 ## Code signing
 
