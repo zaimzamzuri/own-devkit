@@ -2,8 +2,13 @@
 
 ## v0.20.1 (2026-12-03)
 
-**Plain words when a port is taken.**
+**HTTPS from PHP works again, and plain words when a port is taken.**
 
+- **Fixed: a PHP put in after curl.se published a new list of trusted certificates couldn't make HTTPS requests** ("unable to get local issuer certificate"); the latest new list came out on 3 December 2026. The tool list pinned `https://curl.se/ca/cacert.pem` by its SHA-256, but that address gets each new list, so the download stopped matching and PHP was put in without one, with no word about it. Now:
+  - the tool list pins the dated copy (`cacert-2026-12-03.pem`), which never changes, and the daily tool list takes each new one;
+  - a PHP whose list can't be fetched says so instead of going on without it;
+  - a PHP put in without one gets it the next time the web server starts.
+  - Tested on this release: a fresh PHP 8.4, and a PHP 8.3 put in that morning without the list, which got it when the web server started. HTTPS from PHP works in both.
 - When something else on the PC already listens on a service's port, OWN DevKit says so in general terms ("another MySQL or MariaDB server, perhaps one that came with another program") and how to fix it, instead of naming other programs. A new test holds a port itself and checks the message word for word.
 - The README's "A minute with it" was run again with this version, on a new portable copy: `own add` says how to put a tool on PATH (`own path php on`), and nothing goes there until you ask. The `own-stack.json` example is the one `own stack save` wrote there.
 - The README's privacy note now says what the daily update check is: one request to GitHub for a newer OWN DevKit and tool list, with no ID, which Settings, Updates turns off.
