@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.20.1 (2026-12-03)
+
+**Plain words when a port is taken.**
+
+- When something else on the PC already listens on a service's port, OWN DevKit says so in general terms ("another MySQL or MariaDB server, perhaps one that came with another program") and how to fix it, instead of naming other programs. A new test holds a port itself and checks the message word for word.
+- The README's "A minute with it" was run again with this version, on a new portable copy: `own add` says how to put a tool on PATH (`own path php on`), and nothing goes there until you ask. The `own-stack.json` example is the one `own stack save` wrote there.
+- The README's privacy note now says what the daily update check is: one request to GitHub for a newer OWN DevKit and tool list, with no ID, which Settings, Updates turns off.
+- New screenshots of a running project, Pulse (with a caught email and a PHP warning) and Ctrl+K, in light and dark; the README and the website show the one that matches your theme.
+
 ## v0.20.0 (2026-12-02)
 
 **Open a server's backup here.**

@@ -40,7 +40,7 @@
   "description": "A free, portable local web development environment for Windows, and you own it: official builds of PHP, Node.js, Python, Go, Java, Ruby, MariaDB, MySQL, PostgreSQL and more, several versions side by side, projects at NAME.localhost, with portable editors, kept in one folder or on a USB stick.",
   "url": "https://zaimzamzuri.github.io/own-devkit/",
   "downloadUrl": "https://github.com/zaimzamzuri/own-devkit/releases/latest",
-  "softwareVersion": "0.20.0",
+  "softwareVersion": "0.20.1",
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "Windows 10, Windows 11",
   "isAccessibleForFree": true,
@@ -797,7 +797,7 @@ footer a { color: var(--ink); }
 
 <header class="bar" id="bar">
   <div class="wrap">
-    <a class="brand" href="#top"><img src="devkit-mark.svg" alt="" width="28" height="28">OWN DevKit <small>v0.20.0</small></a>
+    <a class="brand" href="#top"><img src="devkit-mark.svg" alt="" width="28" height="28">OWN DevKit <small>v0.20.1</small></a>
     <nav aria-label="Sections">
       <a href="#projects">Projects</a><a href="#versions">Versions</a><a href="#portable">Portable</a><a href="#services">Services</a><a href="#backups">Backups</a><a href="#publish">Publish</a><a href="#features">Features</a><a href="#faq">FAQ</a>
     </nav>
@@ -810,7 +810,7 @@ footer a { color: var(--ink); }
 <section class="hero" id="top" aria-labelledby="hero-h">
   <div class="wrap hero-g">
     <div class="hero-l">
-      <p class="hero-tags"><a class="chip new" href="https://github.com/zaimzamzuri/own-devkit/releases/tag/v0.20.0">v0.20.0, out now</a><span class="chip">Windows 10 · 11, x64</span><span class="chip">AGPL-3.0</span><span class="chip">No admin rights</span></p>
+      <p class="hero-tags"><a class="chip new" href="https://github.com/zaimzamzuri/own-devkit/releases/tag/v0.20.1">v0.20.1, out now</a><span class="chip">Windows 10 · 11, x64</span><span class="chip">AGPL-3.0</span><span class="chip">No admin rights</span></p>
       <h1 id="hero-h"><span>Portable.</span> <span>Free.</span> <span>And <mark>you own it.</mark></span></h1>
       <p class="lead"><b>OWN DevKit</b> is a portable local web development environment for Windows. The PHP, Node.js, Python, Go and database versions you want, side by side, from their makers' official builds. Drop a project in and it runs at <code>NAME.localhost</code>. Carry the whole kit on a USB stick, editor included.</p>
       <div class="ps" role="group" aria-label="Install with PowerShell">
@@ -818,7 +818,7 @@ footer a { color: var(--ink); }
         <button class="btn lime sm copy" type="button" data-copy="irm https://github.com/zaimzamzuri/own-devkit/releases/latest/download/install.ps1 | iex">Copy</button>
       </div>
       <p class="ps-note">Checked against the release's SHA-256 list, installed in your own AppData, no admin rights. Or <a href="#install">Scoop, or a portable zip</a>.</p>
-      <div class="hero-cta"><a class="btn" href="https://github.com/zaimzamzuri/own-devkit/releases/latest"><svg class="i"><use href="#i-down"/></svg>Download v0.20.0</a><a class="btn ghost" href="#features">All 115 features</a><a class="btn ghost" href="#projects">Try it in the page ↓</a></div>
+      <div class="hero-cta"><a class="btn" href="https://github.com/zaimzamzuri/own-devkit/releases/latest"><svg class="i"><use href="#i-down"/></svg>Download v0.20.1</a><a class="btn ghost" href="#features">All 115 features</a><a class="btn ghost" href="#projects">Try it in the page ↓</a></div>
     </div>
     <div class="hero-r">
       <div class="w11 kit" aria-label="The kit on a USB stick, a demo">
@@ -1090,8 +1090,8 @@ footer a { color: var(--ink); }
       </div>
     </div>
     <div class="duo rv">
-      <figure class="shot"><img src="img/app-pulse-dark.webp" width="1280" height="800" loading="lazy" alt="Pulse: visits per minute, the slowest page, emails caught, warnings, and a live feed."><figcaption>Pulse in the real window.</figcaption></figure>
-      <figure class="shot"><img src="img/app-palette-dark.webp" width="1280" height="800" loading="lazy" alt="Ctrl+K with 'store' typed: stop storefront, open it in the browser or VS Code, a terminal in it, share it to a phone or with a public link."><figcaption><kbd class="k">Ctrl</kbd> <kbd class="k">K</kbd> with "store" typed.</figcaption></figure>
+      <figure class="shot"><img class="theme-light" src="img/app-pulse-light.webp" width="1280" height="800" loading="lazy" alt="Pulse: visits in the last minute, the slowest page, emails caught, warnings and errors, and a live feed of visits, an order email Mailpit caught and a PHP warning with its file and line."><img class="theme-dark" src="img/app-pulse-dark.webp" width="1280" height="800" loading="lazy" alt="Pulse: visits in the last minute, the slowest page, emails caught, warnings and errors, and a live feed of visits, an order email Mailpit caught and a PHP warning with its file and line."><figcaption>Pulse in the real window.</figcaption></figure>
+      <figure class="shot"><img class="theme-light" src="img/app-palette-light.webp" width="1280" height="800" loading="lazy" alt="Ctrl+K with 'store' typed: stop storefront, open it in the browser or VS Code, a terminal in it, share it to a phone or with a public link, or see its backups."><img class="theme-dark" src="img/app-palette-dark.webp" width="1280" height="800" loading="lazy" alt="Ctrl+K with 'store' typed: stop storefront, open it in the browser or VS Code, a terminal in it, share it to a phone or with a public link, or see its backups."><figcaption><kbd class="k">Ctrl</kbd> <kbd class="k">K</kbd> with "store" typed.</figcaption></figure>
     </div>
   </div>
 </section>
@@ -1414,6 +1414,7 @@ footer a { color: var(--ink); }
       <h3>Shipping in the open</h3>
       <p>Every release is built by GitHub Actions on Windows, with a SHA-256 list, and written up in the <a href="https://github.com/zaimzamzuri/own-devkit/blob/main/CHANGELOG.md">changelog</a>.</p>
       <ol class="rel-list">
+        <li><a href="https://github.com/zaimzamzuri/own-devkit/releases/tag/v0.20.1">v0.20.1</a><span>Dec 3</span><p>Plain words when a port is taken, and new screenshots in light and dark.</p></li>
         <li><a href="https://github.com/zaimzamzuri/own-devkit/releases/tag/v0.20.0">v0.20.0</a><span>Dec 2</span><p>Open a server's backup here: a site's files as a project, its databases loaded with their users.</p></li>
         <li><a href="https://github.com/zaimzamzuri/own-devkit/releases/tag/v0.19.0">v0.19.0</a><span>Dec 2</span><p>Keep a copy of your Project OWN servers' backups on this PC, a drive or a NAS.</p></li>
         <li><a href="https://github.com/zaimzamzuri/own-devkit/releases/tag/v0.18.0">v0.18.0</a><span>Dec 2</span><p>Publish to a staging copy first, from any branch, then push it to the live site.</p></li>
@@ -1845,7 +1846,7 @@ $('#svList').addEventListener('click', (e) => {
   if (s.on) { s.on = false; svDraw(); svT.play([{ out: '' }, { cmd: 'own stop ' + s.id }, { out: s.t + ': stopped' }]); return; }
   if (s.taken && s.port === 3306) {
     s.blocked = true; svDraw();
-    svT.play([{ out: '' }, { cmd: 'own start ' + s.id }, { out: 'own: something else on this PC already uses port 3306 (another MariaDB, or a program such as MySQL): stop it, or give MariaDB another port', cls: 'r', then: () => { $('#svPort').hidden = false; } }]);
+    svT.play([{ out: '' }, { cmd: 'own start ' + s.id }, { out: 'own: something else on this PC already uses port 3306 (another MySQL or MariaDB server, perhaps one that came with another program): stop it, or give MariaDB another port', cls: 'r', then: () => { $('#svPort').hidden = false; } }]);
     return;
   }
   s.on = true; s.blocked = false; svDraw();
@@ -1857,7 +1858,7 @@ $('#svPortGo').addEventListener('click', () => {
   if (SV.some((x) => x !== s && x.port === p)) { toast(`Port ${p} is ${SV.find((x) => x.port === p).t}'s`); inp.focus(); return; }
   s.port = p; s.blocked = false;
   const steps = [{ out: '' }, { cmd: `own port mariadb ${p}` }, { out: `MariaDB will use port ${p} from its next start` }, { out: '' }, { cmd: 'own start mariadb' }];
-  if (p === 3306) { s.blocked = true; steps.push({ out: 'own: something else on this PC already uses port 3306 (another MariaDB, or a program such as MySQL): stop it, or give MariaDB another port', cls: 'r' }); }
+  if (p === 3306) { s.blocked = true; steps.push({ out: 'own: something else on this PC already uses port 3306 (another MySQL or MariaDB server, perhaps one that came with another program): stop it, or give MariaDB another port', cls: 'r' }); }
   else steps.push({ out: `MariaDB: running. ${s.note(p)}`, cls: 'g', then: () => { s.on = true; svDraw(); $('#svPort').hidden = true; } });
   svDraw(); svT.play(steps);
 });
