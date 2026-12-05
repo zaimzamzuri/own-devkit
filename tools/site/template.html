@@ -848,7 +848,7 @@ footer a { color: var(--ink); }
         <div class="who-p" role="tabpanel" id="wp8" aria-labelledby="wt8" hidden>
           <h3>One kit, copied to every stick in the room</h3>
           <p>Set the kit up once, copy the folder to each student's stick, and every PC in the room has the same stack without installing anything.</p>
-          <div class="who-cols"><div><h4>You bring</h4><p>A kit, and a stick per student.</p></div><div><h4>OWN DevKit does</h4><ul class="ticks"><li>Runs without admin rights on locked-down PCs</li><li>New projects from templates: Laravel, WordPress, Next.js, Django, Rails, Go</li><li>Each student's editor settings and Git identity on their own stick</li><li>Backups of their work to another drive, on a schedule</li></ul></div></div>
+          <div class="who-cols"><div><h4>You bring</h4><p>A kit, and a stick per student.</p></div><div><h4>OWN DevKit does</h4><ul class="ticks"><li>Runs without admin rights on locked-down PCs</li><li>New projects from templates: Laravel, WordPress, Venturi, Next.js, Django, Rails, Go</li><li>Each student's editor settings and Git identity on their own stick</li><li>Backups of their work to another drive, on a schedule</li></ul></div></div>
           <p class="who-on"><b>Turn on</b> Portable zip · Templates · Backups</p>
         </div>
       </div>
@@ -860,7 +860,7 @@ footer a { color: var(--ink); }
 <section class="s" id="projects" aria-labelledby="projects-h" data-k="F3">
   <div class="wrap">
     <div class="sh rv"><span class="key big">F3</span><div><p class="path">E:\OWN DevKit\www\shop</p><h2 id="projects-h">Drop a folder in. <em>It runs.</em></h2>
-      <p class="intro">Every folder is a project, read from its own files: Laravel, Symfony, WordPress, Next.js, Nuxt, Vite, Astro, SvelteKit, Express, Django, Flask, FastAPI, Rails, Sinatra or any Rack app, Go, or a static site. Run installs what it needs, sets it up and starts it behind <code>NAME.localhost</code>. Nothing in the folder is changed to find out what it is. Pick a folder and watch.</p></div></div>
+      <p class="intro">Every folder is a project, read from its own files: Laravel, Symfony, WordPress, Venturi, Next.js, Nuxt, Vite, Astro, SvelteKit, Express, Django, Flask, FastAPI, Rails, Sinatra or any Rack app, Go, or a static site. Run installs what it needs, sets it up and starts it behind <code>NAME.localhost</code>. Nothing in the folder is changed to find out what it is. Pick a folder and watch.</p></div></div>
     <div class="pj rv">
       <div class="pj-drop" role="group" aria-label="Pick a project folder">
         <p class="lbl">Drop a folder</p>
@@ -882,7 +882,7 @@ footer a { color: var(--ink); }
     </div>
     <figure class="shot rv"><img class="theme-light" src="img/app-projects-light.webp" width="1280" height="800" loading="lazy" alt="The OWN DevKit window, Projects: clinic (Django on Python 3.15), landing (a static site), shop (PHP 8.4) and storefront (Node.js), each at its .localhost address, with live visits in the Pulse strip."><img class="theme-dark" src="img/app-projects-dark.webp" width="1280" height="800" loading="lazy" alt="The OWN DevKit window, Projects: clinic (Django on Python 3.15), landing (a static site), shop (PHP 8.4) and storefront (Node.js), each at its .localhost address, with live visits in the Pulse strip."><figcaption>The real window: four projects of four kinds, each at its own <code>.localhost</code> address.</figcaption></figure>
     <dl class="spec">
-      <div><dt>New or existing</dt><dd>Drop a project folder in, or start from a template: Laravel, WordPress, Next.js, Django, Rails or Go.</dd></div>
+      <div><dt>New or existing</dt><dd>Drop a project folder in, or start from a template: Laravel, WordPress, Venturi, Next.js, Django, Rails or Go.</dd></div>
       <div><dt>No hosts file</dt><dd>With Caddy, each folder in your projects folder is a site at <code>NAME.localhost</code>, served from its <code>public</code> folder if it has one.</dd></div>
       <div><dt>HTTPS, locally</dt><dd>Every project at <code>https://NAME.localhost</code> too, with a certificate from the kit's own authority, trusted on your PC with one click.</dd></div>
       <div><dt>.htaccess when you need it</dt><dd>Turn on Apache for PHP projects: Caddy stays in front, Apache reads each project's <code>.htaccess</code>.</dd></div>
@@ -1166,7 +1166,7 @@ footer a { color: var(--ink); }
         <ul class="ticks">
           <li><b>GitHub</b>, once a day, to see whether a newer OWN DevKit is out and to fetch the signed tool list (Settings, Updates turns both off), and to fetch OWN DevKit when you update.</li>
           <li><b>The makers' own download sites</b> (windows.php.net, nodejs.org, python.org, mariadb.org and the rest), when you add a tool or a project needs one.</li>
-          <li>Only when you turn them on or ask: <b>Cloudflare</b> (a project's public link), <b>your own Project OWN servers</b> (Publish), <b>wordpress.org</b> (a new WordPress site), <b>your editor's extension marketplace</b> (Set VS Code up), and <b>where your backups go</b>.</li>
+          <li>Only when you turn them on or ask: <b>Cloudflare</b> (a project's public link), <b>your own Project OWN servers</b> (Publish), <b>wordpress.org</b> (a new WordPress site), <b>github.com</b> (a new Venturi shop), <b>your editor's extension marketplace</b> (Set VS Code up), and <b>where your backups go</b>.</li>
         </ul>
         <p>There's no account, no analytics and no telemetry. The window is a small page served by the app on 127.0.0.1, guarded by a random token, so other programs and web pages can't drive it.</p>
       </div>
@@ -1256,6 +1256,7 @@ footer a { color: var(--ink); }
       <h3>Shipping in the open</h3>
       <p>Every release is built by GitHub Actions on Windows, with a SHA-256 list, and written up in the <a href="https://github.com/zaimzamzuri/own-devkit/blob/main/CHANGELOG.md">changelog</a>.</p>
       <ol class="rel-list">
+        <li><a href="https://github.com/zaimzamzuri/own-devkit/releases/tag/v0.21.0">v0.21.0</a><span>Dec 5</span><p>A Venturi shop in one click: sales funnels and checkout, installed, signed in and its worker running.</p></li>
         <li><a href="https://github.com/zaimzamzuri/own-devkit/releases/tag/v0.20.1">v0.20.1</a><span>Dec 3</span><p>HTTPS from PHP works again on new installs, plain words when a port is taken, and new screenshots in light and dark.</p></li>
         <li><a href="https://github.com/zaimzamzuri/own-devkit/releases/tag/v0.20.0">v0.20.0</a><span>Dec 2</span><p>Open a server's backup here: a site's files as a project, its databases loaded with their users.</p></li>
         <li><a href="https://github.com/zaimzamzuri/own-devkit/releases/tag/v0.19.0">v0.19.0</a><span>Dec 2</span><p>Keep a copy of your Project OWN servers' backups on this PC, a drive or a NAS.</p></li>
@@ -1851,7 +1852,7 @@ function netDraw() {
     ["The makers' download sites", 'windows.php.net, nodejs.org, python.org, mariadb.org…', ['wait', 'when you add a tool']],
     ['Cloudflare', 'a public link for a project', ['dim', 'only if you turn it on']],
     ['Your Project OWN servers', 'Publish', ['dim', 'only if you connect one']],
-    ['wordpress.org · your editor\'s marketplace', 'a new WordPress site · Set VS Code up', ['wait', 'when you ask']],
+    ['wordpress.org · github.com · your editor\'s marketplace', 'a new WordPress site · a new Venturi shop · Set VS Code up', ['wait', 'when you ask']],
     ['Where your backups go', 'a folder, S3-compatible storage, SFTP', ['dim', 'only if you set it']],
     ['Analytics, telemetry, an account', 'about you or your PC', ['no', 'never']],
   ];

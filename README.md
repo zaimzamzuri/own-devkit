@@ -121,8 +121,8 @@ Drop a folder in and it runs: read from its own files, set up, and served at `NA
 
 | | |
 |---|---|
-| **Projects first** | Every folder is a project: Laravel, Symfony, WordPress, Next.js, Nuxt, Vite, Astro, SvelteKit, Express, Django, Flask, FastAPI, Rails, Sinatra or any Rack app, Go, or a static site, read from its own files. Run installs what it needs, sets it up (composer install, npm install, `.env`, migrations) and starts its dev servers behind `NAME.localhost`, with a Laravel app's queue and scheduler. |
-| **New or existing** | Drop a project folder in, or start from a template (Laravel, WordPress, Next.js, Django, Rails, Go). |
+| **Projects first** | Every folder is a project: Laravel, Symfony, WordPress, Venturi, Next.js, Nuxt, Vite, Astro, SvelteKit, Express, Django, Flask, FastAPI, Rails, Sinatra or any Rack app, Go, or a static site, read from its own files. Run installs what it needs, sets it up (composer install, npm install, `.env`, migrations) and starts its dev servers behind `NAME.localhost`, with a Laravel app's queue and scheduler. |
+| **New or existing** | Drop a project folder in, or start from a template (Laravel, WordPress, Venturi, Next.js, Django, Rails, Go). |
 | **Projects at `NAME.localhost`** | With Caddy, each folder in your projects folder is a site (from its `public` folder if it has one), with PHP. No hosts file to edit. |
 | **HTTPS, locally** | Every project at `https://NAME.localhost` too, with a certificate from the kit's own authority, trusted on your PC with one click. |
 | **.htaccess, when you need it** | Turn on Apache for PHP projects: Caddy stays in front, and Apache reads each project's `.htaccess` (WordPress permalinks, rewrite rules, older PHP apps). |
@@ -460,7 +460,7 @@ We'll apply for [SignPath Foundation](https://signpath.org)'s free code signing 
 OWN DevKit sends nothing about you or your PC anywhere. It reaches these places, and only these:
 - **GitHub**, once a day, to see whether a newer OWN DevKit is out and to fetch the signed tool list (Settings, Updates turns both off), and to fetch OWN DevKit when you update.
 - **The makers' own download sites** (windows.php.net, nodejs.org, python.org, mariadb.org and the rest in the list above), when you add a tool or a project needs one.
-- Only when you turn them on or ask: **Cloudflare** (a project's public link), **your own Project OWN servers** (Publish), **wordpress.org** (a new WordPress site), **your editor's extension marketplace** (Set VS Code up), and **where your backups go** (the folder you pick, or your own S3-compatible storage or SFTP server).
+- Only when you turn them on or ask: **Cloudflare** (a project's public link), **your own Project OWN servers** (Publish), **wordpress.org** (a new WordPress site), **github.com** (a new Venturi shop), **your editor's extension marketplace** (Set VS Code up), and **where your backups go** (the folder you pick, or your own S3-compatible storage or SFTP server).
 
 There's no account, no analytics and no telemetry.
 

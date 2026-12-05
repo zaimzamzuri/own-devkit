@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.21.0 (2026-12-05)
+
+**A Venturi shop in one click.**
+
+- **New template: Venturi** (sales funnels and checkout, in plain PHP). OWN DevKit gets the newest release from Venturi's GitHub releases, checks it against the SHA-256 list published with it, and installs it with Venturi's own installer: the kit's MariaDB, the project's address, a store named after the project, and an owner account with a password made for it.
+- **Sign in straight away.** The project's notes say how: `/studio/login`, `owner@example.com` and the password. The note is kept in the project's `storage/` folder, which Venturi never serves. Change both under Account in Studio.
+- **Its worker runs beside it** (emails, ad events, webhooks) whenever the project runs.
+- **A Venturi folder you drop in** is read as a Venturi project too: served from `public/`, with PHP 8.3 or newer and its database from its `config.php`.
+- **An earlier shop's data is never touched.** If a project of the same name left its database behind with tables in it, the new shop takes the next free name (`vt_shop_2`).
+- Tested on this PC with a portable kit:
+  - A new shop made from the template (Venturi 0.8.0): signed in to Studio with the password from its notes, with its worker running.
+  - In a browser: a product with a picture, cash on delivery, a published order form and an order placed, with the worker's emails caught by Mailpit.
+  - Venturi's own checks (949, with a database) pass on Windows with the kit's PHP 8.4 and MariaDB 11.8.
+- Building this template found a Venturi bug on Windows (links began with a backslash), fixed in Venturi 0.7.1.
+
 ## v0.20.1 (2026-12-03)
 
 **HTTPS from PHP works again, and plain words when a port is taken.**
