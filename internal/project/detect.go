@@ -1,7 +1,8 @@
 // Package project reads a project folder and says what it is, what it
 // needs and how it runs, from the files every project already has:
 // composer.json, package.json, requirements.txt or pyproject.toml, go.mod,
-// WordPress's version file, and .env. Nothing in the folder is changed.
+// WordPress's version file, Venturi's, and .env. Nothing in the folder is
+// changed.
 package project
 
 import (
@@ -65,6 +66,8 @@ func Detect(dir string) Info {
 	switch {
 	case has("wp-includes/version.php"):
 		wordpress(dir, &in)
+	case has("venturi") && has("app/boot.php") && has("public/index.php"):
+		venturi(dir, &in)
 	case has("composer.json"):
 		phpProject(dir, &in, has)
 	case has("Gemfile"): // before package.json: Rails apps often have one too
@@ -173,6 +176,28 @@ func wordpress(dir string, in *Info) {
 		}
 	} else {
 		in.Notes = append(in.Notes, "WordPress asks for its database on the first visit: database "+in.Database+", user root, no password, host 127.0.0.1 with MariaDB's port.")
+	}
+}
+
+// venturi: Venturi (sales funnels and checkout, plain PHP), served from
+// public/, its database in MariaDB. Its first run installs it with its own
+// installer, and its background worker (emails, webhooks, ad events) runs
+// beside it; the owner's sign-in, made at install, is in its notes.
+func venturi(dir string, in *Info) {
+	in.Kind, in.Title, in.Serve, in.Root = "venturi", "Venturi", "php", filepath.Join(dir, "public")
+	if m := regexp.MustCompile(`VENTURI_VERSION\s*=\s*'([0-9.]+)'`).FindStringSubmatch(readAll(filepath.Join(dir, "app", "boot.php"))); m != nil {
+		in.Title = "Venturi " + twoParts(m[1])
+	}
+	in.Needs = []Need{{Tool: "php", Min: "8.3"}, {Tool: "mariadb"}}
+	in.DBTool = "mariadb"
+	in.Database = dbName(in.Name)
+	if m := regexp.MustCompile(`define\(\s*'DB_NAME'\s*,\s*'([^']+)'`).FindStringSubmatch(readAll(filepath.Join(dir, "config.php"))); m != nil {
+		in.Database = m[1]
+	}
+	in.Setup = []Command{{Name: "install", Args: []string{"venturi-install"}, Show: "php venturi install", Unless: "config.php"}}
+	in.Dev = []Command{{Name: "worker", Args: []string{"php", "venturi", "worker", "--forever"}, Show: "php venturi worker --forever"}}
+	if owner := strings.TrimSpace(readAll(filepath.Join(dir, "storage", "devkit-owner.txt"))); owner != "" {
+		in.Notes = append(in.Notes, owner)
 	}
 }
 

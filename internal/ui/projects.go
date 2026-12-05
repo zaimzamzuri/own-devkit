@@ -231,6 +231,7 @@ var templates = map[string]struct {
 	"rails":     {"Rails", []project.Need{{Tool: "ruby"}, {Tool: "msys2"}, {Tool: "git"}}, [][]string{{"gem", "install", "rails", "--no-document"}, {"rails", "new", "NAME"}}},
 	"go":        {"Go", []project.Need{{Tool: "go"}}, nil},
 	"wordpress": {"WordPress", []project.Need{{Tool: "php"}, {Tool: "mariadb"}}, nil},
+	"venturi":   {"Venturi", []project.Need{{Tool: "php", Min: "8.3"}, {Tool: "mariadb"}}, nil},
 }
 
 func (s *Server) templateProject(r *http.Request) (any, error) {
@@ -281,6 +282,12 @@ func (s *Server) templateProject(r *http.Request) (any, error) {
 				dbTool = "mysql"
 			}
 			if err := s.stack.NewWordPress(ctx, dir, dbTool, project.DBName(name), progress); err != nil {
+				os.RemoveAll(dir)
+				return err
+			}
+		case "venturi":
+			j.Step = "Getting Venturi from its GitHub releases"
+			if err := s.stack.NewVenturi(ctx, dir, progress); err != nil {
 				os.RemoveAll(dir)
 				return err
 			}

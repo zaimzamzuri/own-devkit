@@ -281,8 +281,8 @@ function card(p) {
 }
 
 const TEMPLATES = [
-  ['laravel', 'Laravel', 'PHP, Composer, Vite'], ['wordpress', 'WordPress', 'PHP, its database, wp-config.php'], ['next', 'Next.js', 'React, Node.js'], ['django', 'Django', 'Python, its own .venv'],
-  ['rails', 'Rails', 'Ruby, SQLite, its compilers'], ['go', 'Go', 'A small web server'], ['php', 'PHP page', 'index.php'], ['html', 'HTML page', 'index.html'], ['', 'Empty folder', 'Bring your own'],
+  ['laravel', 'Laravel', 'PHP, Composer, Vite'], ['wordpress', 'WordPress', 'PHP, its database, wp-config.php'], ['venturi', 'Venturi', 'Sales funnels and checkout, installed'], ['next', 'Next.js', 'React, Node.js'],
+  ['django', 'Django', 'Python, its own .venv'], ['rails', 'Rails', 'Ruby, SQLite, its compilers'], ['go', 'Go', 'A small web server'], ['php', 'PHP page', 'index.php'], ['html', 'HTML page', 'index.html'], ['', 'Empty folder', 'Bring your own'],
 ];
 
 function newProject(pick) {
@@ -294,7 +294,7 @@ function newProject(pick) {
   draw();
   const close = modal([h('h3', {}, 'New project'),
     h('div', { class: 'field' }, h('label', {}, 'Name'), name), h('div', { class: 'field' }, h('label', {}, 'Start from'), tiles),
-    h('p', { class: 'small muted' }, 'Laravel, Next.js, Django and Rails come from their makers\' own starters (composer, npx, pip, gem), WordPress from wordpress.org; what they need is installed first.'),
+    h('p', { class: 'small muted' }, 'Laravel, Next.js, Django and Rails come from their makers\' own starters (composer, npx, pip, gem), WordPress from wordpress.org, Venturi from its own releases; what they need is installed first.'),
     err,
     h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: () => close() }, 'Cancel'), h('button', { class: 'btn primary', onclick: async () => {
       const n = name.value.trim();

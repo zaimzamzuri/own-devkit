@@ -307,8 +307,11 @@ func (s *Stack) RunIn(ctx context.Context, in project.Info, c project.Command) e
 }
 
 func (s *Stack) runStep(ctx context.Context, in project.Info, c project.Command) error {
-	if c.Args[0] == "copy-env" {
+	switch c.Args[0] {
+	case "copy-env":
 		return s.copyEnv(in)
+	case "venturi-install":
+		return s.venturiInstall(ctx, in)
 	}
 	cmd, err := s.command(ctx, in, c.Args)
 	if err != nil {

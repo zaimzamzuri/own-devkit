@@ -218,3 +218,31 @@ func TestRuby(t *testing.T) {
 		}
 	}
 }
+
+func TestVenturi(t *testing.T) {
+	root := t.TempDir()
+	vt := write(t, filepath.Join(root, "Glow Shop"), map[string]string{
+		"venturi":          "#!/usr/bin/env php\n<?php",
+		"app/boot.php":     "<?php\nconst VENTURI_VERSION = '0.7.0';\n",
+		"public/index.php": "<?php",
+		"composer.json":    `{}`, // never mistaken for a plain PHP project
+	})
+	in := Detect(vt)
+	if in.Kind != "venturi" || in.Title != "Venturi 0.7" || in.Serve != "php" || in.Root != filepath.Join(vt, "public") {
+		t.Errorf("venturi: %+v", in)
+	}
+	if needs(in) != "php>=8.3 mariadb" || in.DBTool != "mariadb" || in.Database != "glow_shop" || len(in.Notes) != 0 {
+		t.Errorf("venturi needs %q, db %q %q, notes %v", needs(in), in.DBTool, in.Database, in.Notes)
+	}
+	if shows(in.Setup) != "php venturi install" || in.Setup[0].Unless != "config.php" || shows(in.Dev) != "php venturi worker --forever" || in.Dev[0].Serves {
+		t.Errorf("venturi setup %q, dev %q", shows(in.Setup), shows(in.Dev))
+	}
+	// installed: its own database, and the owner's sign-in in its notes
+	write(t, vt, map[string]string{
+		"config.php":               "<?php\ndefine('DB_HOST', '127.0.0.1');\ndefine('DB_NAME', 'glow');\n",
+		"storage/devkit-owner.txt": "Sign in to Studio at /studio/login as owner@example.com with the password abc.\n",
+	})
+	if in = Detect(vt); in.Database != "glow" || len(in.Notes) != 1 || !strings.Contains(in.Notes[0], "owner@example.com") {
+		t.Errorf("installed venturi: %+v", in)
+	}
+}
