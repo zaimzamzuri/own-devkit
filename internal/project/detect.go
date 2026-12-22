@@ -86,8 +86,11 @@ func Detect(dir string) Info {
 			in.Root = filepath.Join(dir, "public") // served from public/, as most PHP apps are
 		}
 		in.Needs = []Need{{Tool: "php"}}
-	case has("index.html"):
+	case has("index.html") || has("public/index.html"):
 		in.Kind, in.Title, in.Serve, in.Root = "static", "Static site", "static", dir
+		if !has("index.html") {
+			in.Root = filepath.Join(dir, "public")
+		}
 	default:
 		in.Kind, in.Title = "folder", "A folder"
 		if empty(dir) {

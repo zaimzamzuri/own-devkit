@@ -144,6 +144,10 @@ func TestDetect(t *testing.T) {
 	if in = Detect(static); in.Serve != "static" || in.Root != static {
 		t.Errorf("static: %+v", in)
 	}
+	built := write(t, filepath.Join(t.TempDir(), "built"), map[string]string{"public/index.html": "<h1>hi</h1>", "README.md": "built elsewhere"})
+	if in = Detect(built); in.Serve != "static" || in.Root != filepath.Join(built, "public") {
+		t.Errorf("static, from public/: %+v", in)
+	}
 	pub := write(t, filepath.Join(root, "plain"), map[string]string{"public/index.php": "<?php"})
 	if in = Detect(pub); in.Kind != "php" || in.Root != filepath.Join(pub, "public") {
 		t.Errorf("public/index.php: %+v", in)
