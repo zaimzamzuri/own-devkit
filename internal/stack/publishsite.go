@@ -250,11 +250,23 @@ func (s *Stack) gitRemote(ctx context.Context, dir string) (string, string, erro
 	if repo == "" {
 		return "", "", errors.New("Project OWN deploys from Git: push this project to a repository (GitHub, say) first, as origin")
 	}
-	if u, err := url.Parse(repo); err == nil && u.User != nil {
-		u.User = nil // never send a token that's in the address
-		repo = u.String()
+	return withoutLogin(repo), firstNonEmpty(run("branch", "--show-current"), "main"), nil
+}
+
+// withoutLogin is a repository's address without a token or a password in
+// it, which is never sent anywhere. SSH's user stays: it's part of the
+// address (ssh://git@git.example.com:2222/team/app.git).
+func withoutLogin(repo string) string {
+	u, err := url.Parse(repo)
+	if err != nil || u.User == nil {
+		return repo
 	}
-	return repo, firstNonEmpty(run("branch", "--show-current"), "main"), nil
+	if name := u.User.Username(); u.Scheme == "ssh" && name != "" {
+		u.User = url.User(name)
+	} else {
+		u.User = nil
+	}
+	return u.String()
 }
 
 var githubRe = regexp.MustCompile(`^(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$`)

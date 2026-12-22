@@ -294,7 +294,11 @@ func (s *Stack) Publish(ctx context.Context, name string, step func(string)) (st
 		cmd.Env = withEnv(env, []string{"GIT_TERMINAL_PROMPT=0"})
 		hide(cmd)
 		if out, err := cmd.CombinedOutput(); err != nil {
-			return "", fmt.Errorf("git push didn't work (%s). Push once from a terminal, so Git knows your login", lastLines(string(out), 1))
+			say := gitSays(string(out))
+			if gitLoginRe.MatchString(say) {
+				say += ". Push once from a terminal, so Git knows your login"
+			}
+			return "", errors.New("git push didn't work: " + say)
 		}
 	}
 	step("Deploying on the server")

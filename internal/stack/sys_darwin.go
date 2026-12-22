@@ -54,6 +54,16 @@ func startedAt(pid int) time.Time {
 	return time.Unix(sec, nsec)
 }
 
+// NetworkHint adds what an error doesn't say. macOS keeps an app, and what
+// runs in it, from the devices on its owner's network until they allow it;
+// all a program hears then is that there's no route to them.
+func NetworkHint(said string) string {
+	if !strings.Contains(strings.ToLower(said), "no route to host") {
+		return ""
+	}
+	return ". If that's a device on your own network, macOS may be keeping OWN DevKit from it: allow it in System Settings, Privacy & Security, Local Network"
+}
+
 // ---- programs outside the kit
 
 // usable says a program does something. A Mac without Apple's developer

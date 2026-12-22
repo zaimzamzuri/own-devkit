@@ -422,6 +422,7 @@ This is what's different from Windows:
 | **Editors** | The ones you have: VS Code, VSCodium, Cursor, Windsurf, Antigravity, Zed, Sublime Text, Nova, the JetBrains IDEs, BBEdit, TextMate or Xcode. |
 | **Ruby** | Not in the kit yet: a Ruby project runs with the Ruby you've installed. |
 | **Trusting HTTPS** | The certificate goes in your own keychain, and the Mac asks for your password once. |
+| **Your own network** | The first time something in OWN DevKit goes to another device at home or at work (a backup to a NAS, a server there), macOS asks whether it may. You can change the answer in System Settings, Privacy & Security, Local Network. |
 
 To check that a PHP or MariaDB build was made by this repository's workflow, and from which commit: `gh attestation verify FILE --repo zaimzamzuri/own-devkit`, with a file from the [`php-mac`](https://github.com/zaimzamzuri/own-devkit/releases/tag/php-mac) or [`mariadb-mac`](https://github.com/zaimzamzuri/own-devkit/releases/tag/mariadb-mac) release.
 

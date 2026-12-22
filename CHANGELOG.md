@@ -24,6 +24,9 @@
 - **Switch PHP and your running projects go on with it**, from the window or with `own use php 8.3`. Before, they kept the old version until the web server started again.
 - **The window and `own` in a terminal share one set of settings.** Before, an open window didn't see what a terminal changed, and undid it the next time it saved something itself. Services start and stop one at a time across both, too.
 - **Removing a version takes all of it.** Removing a PHP that was serving projects stopped halfway on Windows ("Access is denied"); now the web server lets go of it first and goes on with the version in use.
+- **Letters outside English arrive right with a WordPress site's database.** Sent to a Project OWN server, `Größe` could turn into `GrÃ¶ÃŸe` there. If a site you published shows such letters, send its database again.
+- **Publishing to a repository at an `ssh://` address** (`ssh://git@server:2222/shop.git`) works. Its user name was left out, so the server refused it.
+- **When Git can't push or clone, you see its real reason,** not only its last line.
 - **The first page after Run no longer shows an error.** The web server waits until PHP answers. A PHP that doesn't start is said so, and the other projects run.
 - **With Apache on,** PHP gets the `Authorization` header (REST APIs, WordPress application passwords), and a page that sends its output bit by bit arrives bit by bit.
 - **`wp`** works in the kit's terminals once WP-CLI is in the kit.
@@ -36,8 +39,7 @@
 
 **Tested**
 
-- On a Mac mini (M1): WordPress with WooCommerce, Laravel, Venturi, Django, Next.js and Go projects made and run; Xdebug stopping at a breakpoint; backups and restores; sharing on the network and by public link; `.htaccess` through Apache; the installer, an update, and a portable kit moved to another folder.
-- Not tried by hand from a Mac: publishing to a Project OWN (Open Web Node) server. Its automatic tests run on Macs too.
+- On a Mac mini (M1): WordPress with WooCommerce, Laravel, Venturi, Django, Next.js and Go projects made and run; Xdebug stopping at a breakpoint; backups and restores; sharing on the network and by public link; `.htaccess` through Apache; publishing a PHP project and a WordPress to a Project OWN (Open Web Node) server, with the database sent and brought back; the installer, an update, and a portable kit moved to another folder.
 
 ## v0.21.0 (2026-12-05)
 

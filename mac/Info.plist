@@ -14,6 +14,7 @@
 	<key>LSMinimumSystemVersion</key><string>14.0</string>
 	<key>NSHighResolutionCapable</key><true/>
 	<key>NSHumanReadableCopyright</key><string>Project OWN contributors, AGPL-3.0</string>
+	<key>NSLocalNetworkUsageDescription</key><string>For what you ask of it there: a backup to a NAS, a server you publish to, or what your projects connect to.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict>

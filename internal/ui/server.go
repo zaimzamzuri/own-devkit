@@ -119,7 +119,7 @@ func (s *Server) routes() http.Handler {
 			w.Header().Set("Cache-Control", "no-store")
 			if err != nil {
 				w.WriteHeader(http.StatusBadRequest)
-				json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+				json.NewEncoder(w).Encode(map[string]string{"error": explained(err.Error())})
 				return
 			}
 			if out == nil {
@@ -276,6 +276,9 @@ func (s *Server) getJob(r *http.Request) (any, error) {
 	return c, nil
 }
 
+// explained is an error with what it leaves out.
+func explained(said string) string { return said + stack.NetworkHint(said) }
+
 // startJob runs work in the background, one job per tool at a time.
 func (s *Server) startJob(tool, title string, work func(j *job, progress stack.Progress) error) (any, error) {
 	s.mu.Lock()
@@ -297,7 +300,7 @@ func (s *Server) startJob(tool, title string, work func(j *job, progress stack.P
 		defer s.mu.Unlock()
 		delete(s.busy, tool)
 		if err != nil {
-			j.Status, j.Error = "failed", err.Error()
+			j.Status, j.Error = "failed", explained(err.Error())
 		} else {
 			j.Status = "done"
 		}

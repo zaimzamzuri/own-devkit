@@ -48,7 +48,7 @@ func (s *Server) backupRoutes(api func(string, func(*http.Request) (any, error))
 func (s *Server) backupState(r *http.Request) (any, error) {
 	set := s.stack.Settings().Backup
 	snaps, err := s.stack.Snapshots(r.Context())
-	out := map[string]any{"dest": set.Dest, "auto": set.Auto, "repo": s.stack.BackupRepo(), "error": set.Error, "snapshots": snaps,
+	out := map[string]any{"dest": set.Dest, "auto": set.Auto, "repo": s.stack.BackupRepo(), "error": explained(set.Error), "snapshots": snaps,
 		"ready": s.stack.Active("restic") != "", "every": int(set.Interval() / time.Minute), "intervals": stack.BackupIntervals,
 		"keep": set.Retention(), "defaultKeep": stack.DefaultRetention, "noPassword": set.NoPassword, "usage": s.stack.BackupUsage(),
 		"kind": set.Kind, "configured": set.Configured(), "where": set.Where()}
@@ -626,7 +626,7 @@ func (s *Server) publishState(r *http.Request) (any, error) {
 		defer cancel()
 		d, err := stack.Deploy(ctx, srv, link.Site)
 		if err != nil {
-			out["error"] = err.Error()
+			out["error"] = explained(err.Error())
 		} else {
 			if len(d.History) > 6 {
 				d.History = d.History[:6]

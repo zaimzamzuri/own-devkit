@@ -134,6 +134,9 @@ func (s *Stack) noGit() string    { return "" }
 func usable(program string) bool  { return true }
 func basePath(path string) string { return path }
 
+// NetworkHint is for the Mac.
+func NetworkHint(said string) string { return "" }
+
 // detach lets a started program run by itself.
 func detach(cmd *exec.Cmd) { cmd.Process.Release() }
 
