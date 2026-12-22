@@ -1,5 +1,40 @@
 # Changelog
 
+## v0.22.0 (2026-12-23)
+
+**OWN DevKit for your Mac, and a light or a dark window.**
+
+- **OWN DevKit runs on Macs** with Apple silicon (M1 or newer) and macOS 14 or newer: a window, an icon in the menu bar, and `own` in Terminal. In Terminal:
+
+  ```sh
+  curl -fsSL https://zaimzamzuri.my/own-devkit/mac | sh
+  ```
+
+  - It asks for no administrator's password and needs none of Apple's developer tools. Projects live in `~/Sites`, at `NAME.localhost`, and everything else in one folder, `~/.own-devkit`.
+  - 21 tools for Apple silicon. PHP and MariaDB have no official builds for Macs, so this repository builds them from their makers' source, on GitHub's own Macs, with a signed statement of where each file was built. New versions arrive by themselves.
+  - Projects open in the editors you have, and `.htaccess` files work through the Apache that comes with macOS.
+  - It updates itself with one click, and `--portable=FOLDER` puts a whole kit on a drive.
+  - What's different from Windows: [On a Mac](https://github.com/zaimzamzuri/own-devkit#on-a-mac).
+- **Automatic, light or dark.** The window follows your PC or Mac, or stays light or dark: the button at the top right, or Settings. Your choice is kept now; before, the window was dark again at every start. **If your Windows is light, OWN DevKit opens light from now on.**
+
+**Better on Windows too**
+
+- **Hidden files are never served.** `.env`, `.git` and other names that begin with a dot answer "not found" in every project, on this computer and through a shared or public address. Before, a project without a `public` folder could show them, so if you've shared such a project by a public link, change the passwords in its `.env`. (`.well-known` is still served.)
+- **The first page after Run no longer shows an error.** The web server waits until PHP answers. A PHP that doesn't start is said so, and the other projects run.
+- **With Apache on,** PHP gets the `Authorization` header (REST APIs, WordPress application passwords), and a page that sends its output bit by bit arrives bit by bit.
+- **`wp`** works in the kit's terminals once WP-CLI is in the kit.
+- **A plain website in `public/`** (only an `index.html` there) is a project too.
+- **`own start`, `stop` and `restart`** take several names: `own start mariadb caddy`.
+- **An address with no project** (`typo.localhost`) says so and lists your projects, instead of an empty page.
+- **A portable kit's terminals know `own`**, and the `own` in its `bin` folder works on that kit, not on an installed one.
+- **An update leaves nothing behind.** Its download is deleted once it's in, and so are those of earlier updates.
+- **New MariaDB versions arrive between releases**, like the other tools' (since 22 December).
+
+**Tested**
+
+- On a Mac mini (M1): WordPress with WooCommerce, Laravel, Venturi, Django, Next.js and Go projects made and run; Xdebug stopping at a breakpoint; backups and restores; sharing on the network and by public link; `.htaccess` through Apache; the installer, an update, and a portable kit moved to another folder.
+- Not tried by hand from a Mac: publishing to a Project OWN (Open Web Node) server. Its automatic tests run on Macs too.
+
 ## v0.21.0 (2026-12-05)
 
 **A Venturi shop in one click.**

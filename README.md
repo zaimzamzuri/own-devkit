@@ -149,7 +149,7 @@ Exactly the versions you want, from their makers, side by side, switched without
 | **Only what you pick** | Install PHP alone, Node alone, or a whole stack. No bundled web server you'll never use. |
 | **Official builds, checked** | Every tool comes from its makers' own downloads and must match a SHA-256 pinned in the tool list before anything is unpacked. (Two have no official build for Macs, PHP and MariaDB: there they're [built from their makers' source](#on-a-mac), in the open.) |
 | **Versions side by side** | Each version lives in its own folder. "In use" is a folder link; switching re-points it, so PATH never changes. |
-| **Per-project versions** | `own.toml` in a project folder (`php = "8.3"`, `node = "22"`), and that project's terminal uses them. |
+| **Per-project versions** | `own.toml` in a project folder (`php = "8.3"`, `node = "22"`), and that project's terminal uses them, with `composer`, `npm`, `wp` and the rest beside them. |
 | **PATH, only if you want** | Each tool has its own switch, off by default. Off puts your PATH back exactly as it was. |
 | **Your own builds** | Add a PHP with extra extensions, or a nightly Node.js, from a folder or a zip. |
 | **Up to date by itself** | A daily look at GitHub (switchable): new tool versions from a signed tool list, the day they're out, and one click to update OWN DevKit and restart. |
@@ -183,7 +183,7 @@ See what your projects are doing, do anything by typing, and show your work to a
 |---|---|
 | **Pulse** | Visits with status and time, emails caught, PHP warnings with file and line, dev servers' output, live. |
 | **Ctrl+K** | Run, stop, share, publish, back up, switch, open, anything, by typing (⌘K on a Mac). |
-| **Share it** | To your phone on the same Wi-Fi (with a QR code), to your Tailscale devices, or to anyone with a public link through a Cloudflare tunnel: no account, no router settings. |
+| **Share it** | To your phone on the same Wi-Fi (with a QR code), to your Tailscale devices, or to anyone with a public link through a Cloudflare tunnel: no account, no router settings. Hidden files, such as `.env` and `.git`, are never served. |
 | **A window and a command line** | OWN DevKit's window for clicking, `own` for typing. Same stack. |
 
 ### <kbd>F7</kbd> Services, databases and debugging
@@ -402,7 +402,14 @@ The website is in [`docs/`](docs/), published with GitHub Pages.
 
 ## On a Mac
 
-The same OWN DevKit as a Mac app: a window, an icon in the menu bar, and `own` in Terminal. It asks for no administrator's password and needs none of Apple's developer tools. This is what's different from Windows:
+The same OWN DevKit as a Mac app: a window, an icon in the menu bar, and `own` in Terminal. It asks for no administrator's password and needs none of Apple's developer tools.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/app-mac-dark.webp">
+  <img src="docs/img/app-mac-light.webp" width="830" alt="The OWN DevKit window on a Mac, Projects: blog (WordPress on PHP 8.5 and MariaDB), clinic (Django on Python 3.15), landing (a static site), shop (PHP), storefront (Node.js) and studio (Laravel), each at its .localhost address, with live visits in the Pulse strip.">
+</picture>
+
+This is what's different from Windows:
 
 | | On a Mac |
 |---|---|
@@ -410,7 +417,7 @@ The same OWN DevKit as a Mac app: a window, an icon in the menu bar, and `own` i
 | **MariaDB** 12.3 · 11.8 | [Built the same way](.github/workflows/mariadb-mac.yml), from MariaDB's source. |
 | **PostgreSQL**, **MySQL**, **Node.js**, **Go**, **Java**, **Bun**, **Deno**, **Garnet**, **SQLite**, **Mailpit**, **Caddy**, **restic** and the rest | Their makers' own builds for Apple silicon. |
 | **Python** 3.15 · 3.14 · 3.13 | [python-build-standalone](https://github.com/astral-sh/python-build-standalone)'s builds: python.org's own needs an administrator to install. |
-| **Git** | The build GitHub Desktop uses ([dugite-native](https://github.com/desktop/dugite-native)). |
+| **Git** | The build GitHub Desktop uses ([dugite-native](https://github.com/desktop/dugite-native)). It signs you in to GitHub and others in your browser, and keeps that in your keychain. |
 | **Apache**, for `.htaccess` | The one that comes with macOS, run as you, once you turn it on. |
 | **Editors** | The ones you have: VS Code, VSCodium, Cursor, Windsurf, Antigravity, Zed, Sublime Text, Nova, the JetBrains IDEs, BBEdit, TextMate or Xcode. |
 | **Ruby** | Not in the kit yet: a Ruby project runs with the Ruby you've installed. |

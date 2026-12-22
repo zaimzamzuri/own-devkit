@@ -11,12 +11,14 @@ import WebKit
 let appName = "OWN DevKit"
 let env = ProcessInfo.processInfo.environment
 let arguments = CommandLine.arguments
+// Your home folder, as the kit's own program finds it.
+let home = URL(fileURLWithPath: env["HOME"] ?? NSHomeDirectory())
 // The kit's folder, found as kitFolder does (internal/stack/sys_darwin.go).
 let kit: URL = {
     if let d = env["OWN_DEVKIT_HOME"] { return URL(fileURLWithPath: d) }
     let here = Bundle.main.bundleURL.deletingLastPathComponent()
     if FileManager.default.fileExists(atPath: here.appendingPathComponent("portable.txt").path) { return here }
-    return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".own-devkit")
+    return home.appendingPathComponent(".own-devkit")
 }()
 
 // ------------------------------------------------------------------ the program that does the work
@@ -36,7 +38,7 @@ final class Helper {
         var e = env
         e["OWN_DEVKIT_APP"] = Bundle.main.executablePath
         process.environment = e
-        process.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
+        process.currentDirectoryURL = home
         process.standardInput = input
         process.standardOutput = output
         output.fileHandleForReading.readabilityHandler = { [weak self] h in
