@@ -1,0 +1,21 @@
+// The editors' page in the real window (temporary, for editors.sh)   node editors.mjs KIT PICTURE
+import { execFileSync, spawn } from 'node:child_process';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+const kit = resolve(process.argv[2]), file = join(kit, 'url.txt'), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+execFileSync('reg', ['add', 'HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments', '/v', 'OWN DevKit.exe', '/t', 'REG_SZ', '/d', '--remote-debugging-port=9333', '/f']);
+rmSync(file, { force: true }); const p = spawn(join(kit, 'OWN DevKit.exe'), ['--url-file', file], { stdio: 'ignore' });
+const until = async (f) => { for (let i = 0; i < 300; i++, await sleep(300)) try { const v = await f(); if (v) return v; } catch { /* not yet */ } throw new Error('never'); };
+const url = await until(() => readFileSync(file, 'utf8'));
+const page = await until(async () => (await (await fetch('http://127.0.0.1:9333/json/list')).json()).find((t) => t.type === 'page' && t.url.startsWith(new URL(url).origin)));
+const ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((r) => { ws.onopen = r; });
+let n = 0; const wait = new Map(); ws.onmessage = (m) => { const d = JSON.parse(m.data); wait.get(d.id)?.(d); };
+const ask = (method, params) => new Promise((r) => { wait.set(++n, r); ws.send(JSON.stringify({ id: n, method, params })); });
+const js = async (e) => (await ask('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true })).result.result.value;
+await until(() => js("document.querySelectorAll('button').length > 5"));
+console.log(await js("JSON.stringify(S.d.apps.map((t) => [t.name, t.title, t.editor.exe, t.editor.cli])) + ' opens in ' + S.d.editor"));
+await js("S.kit = 'editors'; go('kit')"); await sleep(800);
+console.log(await js("document.querySelector('main').innerText.replace(/\\n+/g, ' | ')"));
+const shot = await ask('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }); writeFileSync(process.argv[3], Buffer.from(shot.result.data, 'base64'));
+await js("S.kit = 'tools'; render()"); await sleep(500);
+ws.close(); p.kill(); process.exit(0);
