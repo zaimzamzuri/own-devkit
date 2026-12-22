@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main]
+    branches: [main, mac]
   pull_request:
 permissions:
   contents: read
@@ -29,6 +29,19 @@ jobs:
           done
           go build -ldflags "-H windowsgui" -o "dist/OWN DevKit.exe" ./cmd/devkit
           go build -o dist/own.exe ./cmd/own
+      # The real window, on this Windows: light or dark as Windows is, the
+      # owner's choice kept, the title bar along with the page.
+      - name: The window
+        shell: bash
+        run: |
+          mkdir w && cp dist/*.exe w/ && touch w/portable.txt
+          node tools/wintest/window.mjs w pics
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: window
+          path: pics
+          if-no-files-found: ignore
       # Real installs from the makers' sites, checked against their pins,
       # in a portable folder; the services on their own ports.
       - name: Real installs and services
@@ -49,9 +62,26 @@ jobs:
           ./current/mariadb/bin/mariadb.exe -u root -h 127.0.0.1 -P 3307 -e "select version()"
           ./own.exe stop mariadb
           ./own.exe add caddy
-          mkdir -p www/hello && echo '<?php echo "hello from " . PHP_VERSION;' > www/hello/index.php
+          mkdir -p www/hello/.git && echo '<?php echo "hello from " . PHP_VERSION;' > www/hello/index.php
+          echo secret > www/hello/.env; echo secret > www/hello/.git/config
           ./own.exe port caddy 8088
-          ./own.exe start caddy
-          curl -sf --resolve hello.localhost:8088:127.0.0.1 http://hello.localhost:8088/ | grep "hello from 8.4"
+          get() { curl -s --resolve hello.localhost:8088:127.0.0.1 "http://hello.localhost:8088$1" "${@:2}"; }
+          # the first page, asked for at once
+          ./own.exe start caddy && get / -f | grep "hello from 8.4"
+          for f in /.env /.git/config /%2eenv; do test "$(get $f -o /dev/null -w '%{http_code}')" = 404; done
           ./own.exe stop caddy
+          # .htaccess through Apache, with the login header, and a page that sends its output bit by bit
+          ./own.exe add apache
+          node -e 'const f = "settings.json", s = JSON.parse(fs.readFileSync(f)); s.phpServer = "apache"; fs.writeFileSync(f, JSON.stringify(s))'
+          printf 'RewriteEngine On\nRewriteRule ^go/(.*)$ index.php?to=$1 [L]\n' > www/hello/.htaccess
+          echo '<?php echo "to=", $_GET["to"] ?? "", " auth=", $_SERVER["HTTP_AUTHORIZATION"] ?? "none";' > www/hello/index.php
+          echo '<?php for ($i = 0; $i < 3; $i++) { echo "part $i "; ob_flush(); flush(); sleep(1); }' > www/hello/parts.php
+          ./own.exe start caddy
+          get /go/shop -f -H 'Authorization: Bearer abc' | grep "to=shop auth=Bearer abc"
+          get /parts.php -N -o parts.txt -w '%{time_starttransfer} %{time_total}' > took.txt
+          cat took.txt; grep "part 0 part 1 part 2" parts.txt; awk '{exit !($1 < 1 && $2 > 2.5)}' took.txt
+          for f in /.env /.git/config /.htaccess; do test "$(get $f -o /dev/null -w '%{http_code}')" = 404; done
+          ./own.exe stop caddy
+          ./own.exe add wpcli
+          ./own.exe run wp --version | grep WP-CLI
           ./own.exe list

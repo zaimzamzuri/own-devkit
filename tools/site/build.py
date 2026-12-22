@@ -34,6 +34,9 @@ SELL = {
 }
 
 
+DEMO_TOOLS = ('php', 'composer', 'node', 'bun', 'python', 'go', 'ruby', 'mariadb', 'postgresql', 'garnet', 'mailpit', 'caddy')
+
+
 def slug(s):
     s = re.sub(r'<[^>]+>', '', s)
     s = re.sub(r'[`*()]', '', s.lower())
@@ -227,6 +230,19 @@ def mac_count():
     return len([t for t in tools if t['name'] not in ('dotnet', 'cloudflared')]) + 1
 
 
+def versions():
+    """Each system's own versions, for the page's demos: {win: {php: [...], ...}, mac: {...}}."""
+    out = {}
+    for os, f, mb in (('win', 'catalog.json', {'8.4': 33.7, '8.3': 32.6}), ('mac', 'catalog-mac.json', {'8.4': 30.0, '8.3': 30.0})):
+        tools = {t['name']: t['versions'] for t in json.loads((REPO / 'internal/catalog' / f).read_text(encoding='utf-8'))['tools']}
+        out[os] = {n: [v['version'] for v in tools[n]] for n in DEMO_TOOLS if n in tools}
+        for v in tools['php']:  # a PHP download's size in MB, when the list has it
+            if v['line'] in mb and v.get('size', 0) > 1 << 20:
+                mb[v['line']] = round(v['size'] / (1 << 20), 1)
+        out[os]['mb'] = mb
+    return out
+
+
 def faq_jsonld(page):
     sec = re.search(r'<section[^>]*id="faq".*?</section>', page, re.S).group(0)
     qs = []
@@ -252,6 +268,9 @@ def main():
                 .replace('{{MAC_ROWS}}', '\n'.join(f'<tr><th scope="row">{inline(t)}</th><td>{inline(s)}</td></tr>' for t, s in mac_table(src)))
                 .replace('{{MAC_COUNT}}', str(mac_count()))
                 .replace('{{VERSION}}', ver).replace('{{FEATURES}}', feats))
+    vs = versions()
+    page = page.replace('{{VERSIONS}}', json.dumps(vs, separators=(',', ':')))
+    page = re.sub(r'\{\{V:(\w+):([\d.]+)\}\}', lambda m: next(v for v in vs['win'][m.group(1)] if v.startswith(m.group(2) + '.')), page)
     page = page.replace('{{FAQ_JSONLD}}', faq_jsonld(page))
     left = re.findall(r'\{\{[A-Z_]+\}\}', page)
     assert not left, left

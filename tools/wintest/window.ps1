@@ -1,0 +1,40 @@
+# The window as Windows sees it, for window.mjs:
+#   window.ps1 title       1 when its title bar is dark, 0 when light, "none" without a window
+#   window.ps1 tell        tells every program that Windows' colours changed
+#   window.ps1 close       closes it, as its X does
+#   window.ps1 shot FILE   its picture, title bar included
+param([string]$Do, [string]$File)
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class Win {
+  public struct RECT { public int L, T, R, B; }
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string c, string t);
+  [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int n);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint f);
+  [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeoutW(IntPtr h, uint m, IntPtr w, string l, uint f, uint t, out IntPtr r);
+}
+'@
+$none = [IntPtr]::Zero
+if ($Do -eq 'tell') {
+  $r = $none
+  [void][Win]::SendMessageTimeoutW([IntPtr]0xffff, 0x1A, $none, 'ImmersiveColorSet', 2, 3000, [ref]$r)
+  exit 0
+}
+$h = [Win]::FindWindowW($null, 'OWN DevKit')
+if ($h -eq $none) { 'none'; exit 0 }
+switch ($Do) {
+  'title' { $v = 0; [void][Win]::DwmGetWindowAttribute($h, 20, [ref]$v, 4); $v }
+  'close' { [void][Win]::PostMessageW($h, 0x10, $none, $none) }
+  'shot' {
+    Add-Type -AssemblyName System.Drawing
+    $r = New-Object Win+RECT
+    [void][Win]::GetWindowRect($h, [ref]$r)
+    $b = New-Object System.Drawing.Bitmap(($r.R - $r.L), ($r.B - $r.T))
+    $g = [System.Drawing.Graphics]::FromImage($b)
+    $dc = $g.GetHdc(); [void][Win]::PrintWindow($h, $dc, 2); $g.ReleaseHdc($dc)
+    $b.Save($File)
+  }
+}

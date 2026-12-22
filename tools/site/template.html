@@ -179,13 +179,13 @@ kbd.k { display: inline-block; font: 600 .78em/1 var(--mono); padding: .3em .5em
 .w11-c i:nth-child(2)::before { width: 9px; height: 9px; border: 1px solid var(--ink-2); border-radius: 2px; }
 .w11-c i:nth-child(3)::before { width: 11px; height: 11px; background: linear-gradient(45deg, transparent calc(50% - .6px), var(--ink-2) calc(50% - .6px), var(--ink-2) calc(50% + .6px), transparent calc(50% + .6px)), linear-gradient(-45deg, transparent calc(50% - .6px), var(--ink-2) calc(50% - .6px), var(--ink-2) calc(50% + .6px), transparent calc(50% + .6px)); }
 @media (max-width: 520px) { .w11-c i { width: 30px; } .w11-c i:nth-child(2) { display: none; } }
-/* on a Mac, OWN DevKit's windows here look like a Mac's (the terminals stay PowerShell: their output is real, from there) */
+/* on a Mac, the windows and terminals here look like a Mac's */
 html[data-os="mac"] .w11-t { padding: 0 12px; }
-html[data-os="mac"] .w11-t .w11-c { order: -1; align-self: center; gap: 7px; margin-right: 2px; }
-html[data-os="mac"] .w11-t .w11-c i { display: block; width: 11px; height: 11px; border-radius: 50%; background: #ff5f57; }
-html[data-os="mac"] .w11-t .w11-c i::before { display: none; }
-html[data-os="mac"] .w11-t .w11-c i:nth-child(2) { background: #febc2e; }
-html[data-os="mac"] .w11-t .w11-c i:nth-child(3) { background: #28c840; }
+html[data-os="mac"] :is(.w11-t, .wt-t) .w11-c { order: -1; align-self: center; gap: 7px; margin: 0 2px 0 0; }
+html[data-os="mac"] :is(.w11-t, .wt-t) .w11-c i { display: block; width: 11px; height: 11px; border-radius: 50%; background: #ff5f57; }
+html[data-os="mac"] :is(.w11-t, .wt-t) .w11-c i::before { display: none; }
+html[data-os="mac"] :is(.w11-t, .wt-t) .w11-c i:nth-child(2) { background: #febc2e; }
+html[data-os="mac"] :is(.w11-t, .wt-t) .w11-c i:nth-child(3) { background: #28c840; }
 .w11-b { padding: 22px; }
 @media (max-width: 600px) { .w11-b { padding: 16px; } }
 
@@ -196,6 +196,9 @@ html[data-os="mac"] .w11-t .w11-c i:nth-child(3) { background: #28c840; }
 .wt-tab b { min-width: 14px; padding: 0 2px; height: 14px; border-radius: 3px; background: #2b5797; display: grid; place-items: center; font: 700 .55rem var(--mono); color: #fff; }
 .wt-plus { align-self: center; margin-left: 6px; color: var(--term-dim); font-size: 1rem; }
 .wt-t .w11-c { margin-left: auto; align-self: stretch; --ink-2: #c3c9d0; }
+html[data-os="mac"] .wt-t { padding: 0 12px; }
+html[data-os="mac"] .wt-t .w11-c { margin: 0 8px 0 0; }
+html[data-os="mac"] .wt-plus { display: none; }
 .wt pre { margin: 0; padding: 16px 18px 18px; font: 400 .84rem/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; min-height: 4em; }
 .wt .p { color: var(--term-blue); } .wt .g { color: var(--term-lime); } .wt .d { color: var(--term-dim); } .wt .r { color: var(--term-red); } .wt .y { color: var(--term-amber); } .wt .w { color: #fff; font-weight: 600; }
 .wt .bar-p { color: var(--term-lime); }
@@ -643,7 +646,7 @@ html[data-os="win"] #on-a-mac { order: 1; }
 .rel h3 { font-size: 1.25rem; margin-bottom: 6px; }
 .rel > p { color: var(--ink-2); font-size: .94rem; }
 .rel-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 26px; }
-.rel-list li { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; padding: 12px 0; border-top: 1px solid var(--rule); }
+.rel-list li { display: grid; align-content: start; grid-template-columns: auto 1fr; gap: 0 10px; padding: 12px 0; border-top: 1px solid var(--rule); }
 .rel-list a { font: 600 .9rem var(--mono); }
 .rel-list span { font: 500 .78rem var(--mono); color: var(--muted); align-self: center; }
 .rel-list p { grid-column: 1 / -1; margin: 4px 0 0; font-size: .88rem; color: var(--ink-2); }
@@ -778,7 +781,7 @@ footer a { color: var(--ink); }
     <a href="#light"><span class="key">F11</span><small>Light</small></a>
     <a href="#safe"><span class="key">F12</span><small>Safe</small></a>
     <i class="gap" aria-hidden="true"></i>
-    <a href="#features"><span class="key">Ctrl F</span><small>Features</small></a>
+    <a href="#features"><span class="key"><span class="on-win">Ctrl F</span><span class="on-mac">⌘ F</span></span><small>Features</small></a>
     <a href="#inside"><span class="key">Fn</span><small>Inside</small></a>
     <a href="#install"><span class="key lime">Enter</span><small>Install</small></a>
     <a href="#faq"><span class="key">?</span><small>FAQ</small></a>
@@ -834,29 +837,37 @@ footer a { color: var(--ink); }
 <section class="s alt" id="who" aria-labelledby="who-h" data-k="F2">
   <div class="wrap">
     <div class="sh rv"><span class="key big">F2</span><div><p class="path"><span class="on-win">E:\OWN DevKit\www</span><span class="on-mac">~/Sites</span></p><h2 id="who-h">Built for the computer <em>you actually have.</em></h2>
-      <p class="intro">A locked-down lab PC, a laptop full of client sites, a team that needs the same versions everywhere. Pick the one that sounds like you.</p></div></div>
+      <p class="intro">A locked-down lab computer, a laptop full of client sites, a team that needs the same versions everywhere. Pick the one that sounds like you.</p></div></div>
     <div class="who rv">
       <div class="who-tabs" role="tablist" aria-label="Who uses it" aria-orientation="vertical">
-        <button role="tab" id="wt1" aria-controls="wp1" aria-selected="true" type="button"><b>A student</b><span>on a school or lab PC</span></button>
+        <button role="tab" id="wt1" aria-controls="wp1" aria-selected="true" type="button"><b>A student</b><span>on a school or lab computer</span></button>
         <button role="tab" id="wt2" aria-controls="wp2" aria-selected="false" tabindex="-1" type="button"><b>A freelancer</b><span>many client sites</span></button>
         <button role="tab" id="wt3" aria-controls="wp3" aria-selected="false" tabindex="-1" type="button"><b>A Laravel developer</b><span>app, queue, mail, debugger</span></button>
         <button role="tab" id="wt4" aria-controls="wp4" aria-selected="false" tabindex="-1" type="button"><b>A front-end developer</b><span>Next.js, Vite, Astro</span></button>
         <button role="tab" id="wt5" aria-controls="wp5" aria-selected="false" tabindex="-1" type="button"><b>A Python developer</b><span>Django, Flask, FastAPI</span></button>
-        <button role="tab" id="wt6" aria-controls="wp6" aria-selected="false" tabindex="-1" type="button"><b>A Rails developer</b><span>on Windows, really</span></button>
+        <button role="tab" id="wt6" aria-controls="wp6" aria-selected="false" tabindex="-1" type="button"><b>A Rails developer</b><span class="on-win">on Windows, really</span><span class="on-mac">with your own Ruby</span></button>
         <button role="tab" id="wt7" aria-controls="wp7" aria-selected="false" tabindex="-1" type="button"><b>A team lead</b><span>same versions everywhere</span></button>
-        <button role="tab" id="wt8" aria-controls="wp8" aria-selected="false" tabindex="-1" type="button"><b>A teacher</b><span>a class of USB sticks</span></button>
+        <button role="tab" id="wt8" aria-controls="wp8" aria-selected="false" tabindex="-1" type="button"><b>A teacher</b><span class="on-win">a class of USB sticks</span><span class="on-mac">a class with drives</span></button>
       </div>
       <div class="who-panes">
         <div class="who-p" role="tabpanel" id="wp1" aria-labelledby="wt1">
+          <div class="on-win">
           <h3>Your whole setup, on a stick, on any PC</h3>
           <p>The lab PC won't let you install anything. It doesn't need to: OWN DevKit runs from the stick with no admin rights, your editor and its extensions included, and keeps everything in its folder on the stick.</p>
           <div class="who-cols"><div><h4>You bring</h4><p>A USB stick and the portable zip.</p></div><div><h4>OWN DevKit does</h4><ul class="ticks"><li>Runs PHP, Node.js, Python and their databases from the stick</li><li>Keeps VS Code, its extensions and settings in the kit</li><li>Carries your Git identity in the kit, not on the PC</li><li>Works on exFAT sticks too</li></ul></div></div>
           <p class="who-on"><b>Turn on</b> Portable zip · Your editor · Git</p>
+          </div>
+          <div class="on-mac">
+          <h3>Your whole setup, on a drive, on any Mac</h3>
+          <p>The lab's Mac won't let you install anything. It doesn't need to: OWN DevKit runs from your drive, asks for no administrator's password, and keeps everything in its folder there.</p>
+          <div class="who-cols"><div><h4>You bring</h4><p>A drive in the Mac's own format, APFS.</p></div><div><h4>OWN DevKit does</h4><ul class="ticks"><li>Runs PHP, Node.js, Python and their databases from the drive</li><li>Opens projects in the editor that Mac has, with the kit's tools</li><li>Carries your Git identity in the kit, not on the Mac</li><li>Keeps your projects in the same folder, so they travel too</li></ul></div></div>
+          <p class="who-on"><b>Turn on</b> Portable kit · Git</p>
+          </div>
         </div>
         <div class="who-p" role="tabpanel" id="wp2" aria-labelledby="wt2" hidden>
           <h3>Every client on the PHP version their host runs</h3>
-          <p>One client is on PHP 8.1, another on 8.4. Each project pins its own versions in <code>own.toml</code>, and its terminal uses them. WordPress permalinks work through Apache when a site needs <code>.htaccess</code>.</p>
-          <div class="who-cols"><div><h4>You bring</h4><p>A folder per client.</p></div><div><h4>OWN DevKit does</h4><ul class="ticks"><li>PHP 8.6 to 8.1 side by side, switched without touching PATH</li><li>A WordPress site from the template, checksum-checked</li><li>Import a client's <code>.sql</code> dump into its database</li><li>Publish to your own server, and pull its database down</li></ul></div></div>
+          <p>One client is on PHP 8.2, another on 8.4. Each project pins its own versions in <code>own.toml</code>, and its terminal uses them. WordPress permalinks work through Apache when a site needs <code>.htaccess</code>.</p>
+          <div class="who-cols"><div><h4>You bring</h4><p>A folder per client.</p></div><div><h4>OWN DevKit does</h4><ul class="ticks"><li>PHP 8.6 to <span class="on-win">8.1</span><span class="on-mac">8.2</span> side by side, switched without touching PATH</li><li>A WordPress site from the template, checksum-checked</li><li>Import a client's <code>.sql</code> dump into its database</li><li>Publish to your own server, and pull its database down</li></ul></div></div>
           <p class="who-on"><b>Turn on</b> PHP versions · Apache · Publish</p>
         </div>
         <div class="who-p" role="tabpanel" id="wp3" aria-labelledby="wt3" hidden>
@@ -874,26 +885,34 @@ footer a { color: var(--ink); }
         <div class="who-p" role="tabpanel" id="wp5" aria-labelledby="wt5" hidden>
           <h3>A virtual environment and a database, made for you</h3>
           <p>Django, Flask and FastAPI are read from <code>manage.py</code>, <code>requirements.txt</code> or <code>pyproject.toml</code>. The project gets its own <code>.venv</code>, its packages and its dev server.</p>
-          <div class="who-cols"><div><h4>You bring</h4><p>A Python project, or a new Django one.</p></div><div><h4>OWN DevKit does</h4><ul class="ticks"><li>Python 3.15, 3.14 or 3.13, from python.org's own package</li><li><code>python -m venv .venv</code> and <code>pip install</code></li><li><code>manage.py migrate</code> and <code>runserver</code>, or uvicorn or Flask</li><li>PostgreSQL 19 or 18, with no password on this PC</li></ul></div></div>
+          <div class="who-cols"><div><h4>You bring</h4><p>A Python project, or a new Django one.</p></div><div><h4>OWN DevKit does</h4><ul class="ticks"><li>Python 3.15, 3.14 or 3.13<span class="on-win">, from python.org's own package</span><span class="on-mac"> side by side</span></li><li><code>python -m venv .venv</code> and <code>pip install</code></li><li><code>manage.py migrate</code> and <code>runserver</code>, or uvicorn or Flask</li><li>PostgreSQL 19 or 18, with no password on this computer</li></ul></div></div>
           <p class="who-on"><b>Turn on</b> Python + PostgreSQL stack</p>
         </div>
         <div class="who-p" role="tabpanel" id="wp6" aria-labelledby="wt6" hidden>
+          <div class="on-win">
           <h3>Rails on Windows, compilers and all</h3>
           <p>Ruby comes from RubyInstaller, and the gems that need compiling are built with MSYS2, which OWN DevKit keeps in the kit and sets up for you, once.</p>
           <div class="who-cols"><div><h4>You bring</h4><p>A Rails, Sinatra or Rack app, or a new Rails one.</p></div><div><h4>OWN DevKit does</h4><ul class="ticks"><li>Ruby 4.0 or 3.4, MSYS2's compilers when the gems need them</li><li><code>bundle install</code> and <code>bin/rails db:prepare</code></li><li>The kit's database through <code>DATABASE_URL</code></li><li><code>bin/rails server</code> behind <code>NAME.localhost</code></li></ul></div></div>
           <p class="who-on"><b>Turn on</b> Ruby · MSYS2 · MariaDB or PostgreSQL</p>
+          </div>
+          <div class="on-mac">
+          <h3>Rails, with the Ruby you have</h3>
+          <p>OWN DevKit has no Ruby for Macs yet, so a Rails, Sinatra or Rack project runs with the one you've installed. The rest is the same: its gems, its database and its server.</p>
+          <div class="who-cols"><div><h4>You bring</h4><p>A Rails, Sinatra or Rack app, and Ruby.</p></div><div><h4>OWN DevKit does</h4><ul class="ticks"><li><code>bundle install</code> and <code>bin/rails db:prepare</code></li><li>MariaDB or PostgreSQL, through <code>DATABASE_URL</code></li><li><code>bin/rails server</code> behind <code>NAME.localhost</code></li><li>A Garnet cache, and mail caught in Mailpit</li></ul></div></div>
+          <p class="who-on"><b>Turn on</b> MariaDB or PostgreSQL · Mailpit</p>
+          </div>
         </div>
         <div class="who-p" role="tabpanel" id="wp7" aria-labelledby="wt7" hidden>
           <h3>"Works on my machine" becomes every machine</h3>
           <p>Save the stack once, and a teammate loads the same versions with one command. New tool versions come from a list only the project can sign.</p>
-          <div class="who-cols"><div><h4>You bring</h4><p>A stack that works.</p></div><div><h4>OWN DevKit does</h4><ul class="ticks"><li><code>own stack save</code> writes <code>own-stack.json</code></li><li><code>own stack load</code> installs what's missing on their PC</li><li>Ready-made stacks: Laravel, WordPress, Node.js, Python or Go with PostgreSQL</li><li><code>own.toml</code> in the repository pins each project's versions</li></ul></div></div>
+          <div class="who-cols"><div><h4>You bring</h4><p>A stack that works.</p></div><div><h4>OWN DevKit does</h4><ul class="ticks"><li><code>own stack save</code> writes <code>own-stack.json</code></li><li><code>own stack load</code> installs what's missing on their computer</li><li>Ready-made stacks: Laravel, WordPress, Node.js, Python or Go with PostgreSQL</li><li><code>own.toml</code> in the repository pins each project's versions</li></ul></div></div>
           <p class="who-on"><b>Turn on</b> Stacks · own.toml</p>
         </div>
         <div class="who-p" role="tabpanel" id="wp8" aria-labelledby="wt8" hidden>
-          <h3>One kit, copied to every stick in the room</h3>
-          <p>Set the kit up once, copy the folder to each student's stick, and every PC in the room has the same stack without installing anything.</p>
-          <div class="who-cols"><div><h4>You bring</h4><p>A kit, and a stick per student.</p></div><div><h4>OWN DevKit does</h4><ul class="ticks"><li>Runs without admin rights on locked-down PCs</li><li>New projects from templates: Laravel, WordPress, Venturi, Next.js, Django, Rails, Go</li><li>Each student's editor settings and Git identity on their own stick</li><li>Backups of their work to another drive, on a schedule</li></ul></div></div>
-          <p class="who-on"><b>Turn on</b> Portable zip · Templates · Backups</p>
+          <h3>One kit, copied to every <span class="on-win">stick</span><span class="on-mac">drive</span> in the room</h3>
+          <p>Set the kit up once, copy the folder to each student's <span class="on-win">stick, and every PC</span><span class="on-mac">drive, and every Mac</span> in the room has the same stack without installing anything.</p>
+          <div class="who-cols"><div><h4>You bring</h4><p>A kit, and a <span class="on-win">stick</span><span class="on-mac">drive</span> per student.</p></div><div><h4>OWN DevKit does</h4><ul class="ticks"><li>Runs without admin rights on locked-down <span class="on-win">PCs</span><span class="on-mac">Macs</span></li><li>New projects from templates: Laravel, WordPress, Venturi, Next.js, Django<span class="on-win">, Rails</span>, Go</li><li>Each student's <span class="on-win">editor settings and Git identity on their own stick</span><span class="on-mac">projects and Git identity on their own drive</span></li><li>Backups of their work to another drive, on a schedule</li></ul></div></div>
+          <p class="who-on"><b>Turn on</b> Portable <span class="on-win">zip</span><span class="on-mac">kit</span> · Templates · Backups</p>
         </div>
       </div>
     </div>
@@ -903,7 +922,7 @@ footer a { color: var(--ink); }
 <!-- F3 projects -->
 <section class="s" id="projects" aria-labelledby="projects-h" data-k="F3">
   <div class="wrap">
-    <div class="sh rv"><span class="key big">F3</span><div><p class="path">E:\OWN DevKit\www\shop</p><h2 id="projects-h">Drop a folder in. <em>It runs.</em></h2>
+    <div class="sh rv"><span class="key big">F3</span><div><p class="path"><span class="on-win">E:\OWN DevKit\www\shop</span><span class="on-mac">~/Sites/shop</span></p><h2 id="projects-h">Drop a folder in. <em>It runs.</em></h2>
       <p class="intro">Every folder is a project, read from its own files: Laravel, Symfony, WordPress, Venturi, Next.js, Nuxt, Vite, Astro, SvelteKit, Express, Django, Flask, FastAPI, Rails, Sinatra or any Rack app, Go, or a static site. Run installs what it needs, sets it up and starts it behind <code>NAME.localhost</code>. Nothing in the folder is changed to find out what it is. Pick a folder and watch.</p></div></div>
     <div class="pj rv">
       <div class="pj-drop" role="group" aria-label="Pick a project folder">
@@ -927,9 +946,9 @@ footer a { color: var(--ink); }
     <figure class="shot rv on-win"><img class="theme-light" src="img/app-projects-light.webp" width="1280" height="800" loading="lazy" alt="The OWN DevKit window, Projects: clinic (Django on Python 3.15), landing (a static site), shop (PHP 8.4) and storefront (Node.js), each at its .localhost address, with live visits in the Pulse strip."><img class="theme-dark" src="img/app-projects-dark.webp" width="1280" height="800" loading="lazy" alt="The OWN DevKit window, Projects: clinic (Django on Python 3.15), landing (a static site), shop (PHP 8.4) and storefront (Node.js), each at its .localhost address, with live visits in the Pulse strip."><figcaption>The real window: four projects of four kinds, each at its own <code>.localhost</code> address.</figcaption></figure>
     <figure class="shot rv on-mac"><img class="theme-light" src="img/app-mac-light.webp" width="1280" height="800" loading="lazy" alt="The OWN DevKit window on a Mac, Projects: blog (WordPress on PHP 8.5 and MariaDB), clinic (Django on Python 3.15), landing (a static site), shop (PHP), storefront (Node.js) and studio (Laravel), each at its .localhost address, with live visits in the Pulse strip."><img class="theme-dark" src="img/app-mac-dark.webp" width="1280" height="800" loading="lazy" alt="The OWN DevKit window on a Mac, Projects: blog (WordPress on PHP 8.5 and MariaDB), clinic (Django on Python 3.15), landing (a static site), shop (PHP), storefront (Node.js) and studio (Laravel), each at its .localhost address, with live visits in the Pulse strip."><figcaption>The real window on a Mac: six projects of six kinds, with their visits passing by in the Pulse strip below.</figcaption></figure>
     <dl class="spec">
-      <div><dt>New or existing</dt><dd>Drop a project folder in, or start from a template: Laravel, WordPress, Venturi, Next.js, Django, Rails or Go.</dd></div>
+      <div><dt>New or existing</dt><dd>Drop a project folder in, or start from a template: Laravel, WordPress, Venturi, Next.js, Django<span class="on-win">, Rails</span> or Go.</dd></div>
       <div><dt>No hosts file</dt><dd>With Caddy, each folder in your projects folder is a site at <code>NAME.localhost</code>, served from its <code>public</code> folder if it has one.</dd></div>
-      <div><dt>HTTPS, locally</dt><dd>Every project at <code>https://NAME.localhost</code> too, with a certificate from the kit's own authority, trusted on your PC with one click.</dd></div>
+      <div><dt>HTTPS, locally</dt><dd>Every project at <code>https://NAME.localhost</code> too, with a certificate from the kit's own authority, trusted with one click.</dd></div>
       <div><dt>.htaccess when you need it</dt><dd>Turn on Apache for PHP projects: Caddy stays in front, Apache reads each project's <code>.htaccess</code>.</dd></div>
     </dl>
   </div>
@@ -938,24 +957,24 @@ footer a { color: var(--ink); }
 <!-- F4 versions -->
 <section class="s alt" id="versions" aria-labelledby="versions-h" data-k="F4">
   <div class="wrap">
-    <div class="sh rv"><span class="key big">F4</span><div><p class="path">E:\OWN DevKit\current\php</p><h2 id="versions-h">Every version, side by side. <em>Switched by a link.</em></h2>
+    <div class="sh rv"><span class="key big">F4</span><div><p class="path"><span class="on-win">E:\OWN DevKit\current\php</span><span class="on-mac">~/.own-devkit/current/php</span></p><h2 id="versions-h">Every version, side by side. <em>Switched by a link.</em></h2>
       <p class="intro">Each version lives in its own folder. "In use" is a folder link; switching re-points it, so PATH never changes. A project can ask for its own versions in <code>own.toml</code>, and its terminal puts them first.</p></div></div>
     <div class="vs rv">
       <div class="w11 vs-w">
         <div class="w11-t"><img src="devkit-mark.svg" alt=""><span>PHP · versions on this kit</span><em class="try">Try it</em><span class="w11-c" aria-hidden="true"><i></i><i></i><i></i></span></div>
         <div class="w11-b">
-          <p class="lbl">Installed, from windows.php.net</p>
+          <p class="lbl"><span class="on-win">Installed, from windows.php.net</span><span class="on-mac">Installed, built from php.net's source</span></p>
           <div class="vs-list" id="vsList" role="radiogroup" aria-label="PHP version in use"></div>
-          <div class="vs-link" aria-live="polite"><span class="vs-from">current\php</span><svg class="i"><use href="#i-link"/></svg><span class="vs-to" id="vsTo">tools\php\8.4.28</span></div>
-          <p class="vs-say" id="vsSay">Every terminal with PHP on PATH now runs PHP 8.4.28. PATH itself didn't change.</p>
+          <div class="vs-link" aria-live="polite"><span class="vs-from"><span class="on-win">current\php</span><span class="on-mac">current/php</span></span><svg class="i"><use href="#i-link"/></svg><span class="vs-to" id="vsTo">tools\php\{{V:php:8.4}}</span></div>
+          <p class="vs-say" id="vsSay">Every terminal with PHP on PATH now runs PHP {{V:php:8.4}}. PATH itself didn't change.</p>
           <div class="toml">
             <p class="lbl">A project's own.toml</p>
-            <div class="toml-ed"><span class="d"># the versions this project uses</span><label>php = "<select id="tomlPhp" aria-label="PHP version for this project"><option>8.4</option><option selected>8.3</option><option>8.1</option></select>"</label><label>node = "<select id="tomlNode" aria-label="Node.js version for this project"><option>26</option><option selected>24</option><option>22</option></select>"</label></div>
+            <div class="toml-ed"><span class="d"># the versions this project uses</span><label>php = "<select id="tomlPhp" aria-label="PHP version for this project"><option>8.5</option><option>8.4</option><option selected>8.3</option><option>8.2</option></select>"</label><label>node = "<select id="tomlNode" aria-label="Node.js version for this project"><option>26</option><option selected>24</option><option>22</option></select>"</label></div>
           </div>
         </div>
       </div>
-      <div class="wt vs-t" aria-label="PowerShell, real output">
-        <div class="wt-t"><span class="wt-tab"><b>&gt;_</b>PowerShell</span><span class="wt-plus" aria-hidden="true">+</span><span class="w11-c" aria-hidden="true"><i></i><i></i><i></i></span></div>
+      <div class="wt vs-t" aria-label="A terminal">
+        <div class="wt-t"><span class="wt-tab"><b>&gt;_</b><span class="on-win">PowerShell</span><span class="on-mac">Terminal</span></span><span class="wt-plus" aria-hidden="true">+</span><span class="w11-c" aria-hidden="true"><i></i><i></i><i></i></span></div>
         <pre id="vsTerm" aria-live="polite"></pre>
       </div>
     </div>
@@ -996,7 +1015,7 @@ footer a { color: var(--ink); }
 <!-- F6 pulse -->
 <section class="s alt" id="pulse" aria-labelledby="pulse-h" data-k="F6">
   <div class="wrap">
-    <div class="sh rv"><span class="key big">F6</span><div><p class="path">E:\OWN DevKit\logs</p><h2 id="pulse-h">See everything. <em>Do anything by typing.</em></h2>
+    <div class="sh rv"><span class="key big">F6</span><div><p class="path"><span class="on-win">E:\OWN DevKit\logs</span><span class="on-mac">~/.own-devkit/logs</span></p><h2 id="pulse-h">See everything. <em>Do anything by typing.</em></h2>
       <p class="intro">Pulse is a live feed of what your projects are doing: visits with their status and time, emails caught, PHP warnings with the file and line, dev servers' output. And <kbd class="k"><span class="on-win">Ctrl</span><span class="on-mac">⌘</span></kbd> <kbd class="k">K</kbd> does anything the window can, by typing. Try it here: press <kbd class="k"><span class="on-win">Ctrl</span><span class="on-mac">⌘</span></kbd> <kbd class="k">K</kbd> or click the box.</p></div></div>
     <div class="pk rv">
       <div class="w11 pal-w">
@@ -1020,7 +1039,7 @@ footer a { color: var(--ink); }
     </div>
     <div class="duo rv">
       <figure class="shot"><img class="theme-light" src="img/app-pulse-light.webp" width="1280" height="800" loading="lazy" alt="Pulse: visits in the last minute, the slowest page, emails caught, warnings and errors, and a live feed of visits, an order email Mailpit caught and a PHP warning with its file and line."><img class="theme-dark" src="img/app-pulse-dark.webp" width="1280" height="800" loading="lazy" alt="Pulse: visits in the last minute, the slowest page, emails caught, warnings and errors, and a live feed of visits, an order email Mailpit caught and a PHP warning with its file and line."><figcaption>Pulse in the real window.</figcaption></figure>
-      <figure class="shot"><img class="theme-light" src="img/app-palette-light.webp" width="1280" height="800" loading="lazy" alt="Ctrl+K with 'store' typed: stop storefront, open it in the browser or VS Code, a terminal in it, share it to a phone or with a public link, or see its backups."><img class="theme-dark" src="img/app-palette-dark.webp" width="1280" height="800" loading="lazy" alt="Ctrl+K with 'store' typed: stop storefront, open it in the browser or VS Code, a terminal in it, share it to a phone or with a public link, or see its backups."><figcaption><kbd class="k">Ctrl</kbd> <kbd class="k">K</kbd> with "store" typed.</figcaption></figure>
+      <figure class="shot"><img class="theme-light" src="img/app-palette-light.webp" width="1280" height="800" loading="lazy" alt="Ctrl+K with 'store' typed: stop storefront, open it in the browser or VS Code, a terminal in it, share it to a phone or with a public link, or see its backups."><img class="theme-dark" src="img/app-palette-dark.webp" width="1280" height="800" loading="lazy" alt="Ctrl+K with 'store' typed: stop storefront, open it in the browser or VS Code, a terminal in it, share it to a phone or with a public link, or see its backups."><figcaption><kbd class="k"><span class="on-win">Ctrl</span><span class="on-mac">⌘</span></kbd> <kbd class="k">K</kbd> with "store" typed.</figcaption></figure>
     </div>
   </div>
 </section>
@@ -1028,8 +1047,8 @@ footer a { color: var(--ink); }
 <!-- F7 services -->
 <section class="s" id="services" aria-labelledby="services-h" data-k="F7">
   <div class="wrap">
-    <div class="sh rv"><span class="key big">F7</span><div><p class="path">E:\OWN DevKit\data\mariadb</p><h2 id="services-h">Services that stay quiet, <em>and say why.</em></h2>
-      <p class="intro">MariaDB, MySQL, PostgreSQL, Garnet, Mailpit and Caddy run with no window, on 127.0.0.1 only. Before one starts, its port is checked: if another program holds it, you're told which port and what to do, and that program is left alone. Start MariaDB on a PC that already runs another database, and see.</p></div></div>
+    <div class="sh rv"><span class="key big">F7</span><div><p class="path"><span class="on-win">E:\OWN DevKit\data\mariadb</span><span class="on-mac">~/.own-devkit/data/mariadb</span></p><h2 id="services-h">Services that stay quiet, <em>and say why.</em></h2>
+      <p class="intro">MariaDB, MySQL, PostgreSQL, Garnet, Mailpit and Caddy run with no window, on 127.0.0.1 only. Before one starts, its port is checked: if another program holds it, you're told which port and what to do, and that program is left alone. Start MariaDB on a computer that already runs another database, and see.</p></div></div>
     <div class="sv rv">
       <div class="w11 sv-w">
         <div class="w11-t"><img src="devkit-mark.svg" alt=""><span>My kit · Services</span><em class="try">Try it</em><span class="w11-c" aria-hidden="true"><i></i><i></i><i></i></span></div>
@@ -1039,7 +1058,7 @@ footer a { color: var(--ink); }
         </div>
       </div>
       <div class="wt sv-t">
-        <div class="wt-t"><span class="wt-tab"><b>&gt;_</b>PowerShell</span><span class="wt-plus" aria-hidden="true">+</span><span class="w11-c" aria-hidden="true"><i></i><i></i><i></i></span></div>
+        <div class="wt-t"><span class="wt-tab"><b>&gt;_</b><span class="on-win">PowerShell</span><span class="on-mac">Terminal</span></span><span class="wt-plus" aria-hidden="true">+</span><span class="w11-c" aria-hidden="true"><i></i><i></i><i></i></span></div>
         <pre id="svTerm" aria-live="polite"></pre>
       </div>
     </div>
@@ -1055,7 +1074,7 @@ footer a { color: var(--ink); }
 <!-- F8 share -->
 <section class="s alt" id="share" aria-labelledby="share-h" data-k="F8">
   <div class="wrap">
-    <div class="sh rv"><span class="key big">F8</span><div><p class="path">https://shop.localhost</p><h2 id="share-h">From your PC to a phone, <em>or the world.</em></h2>
+    <div class="sh rv"><span class="key big">F8</span><div><p class="path">https://shop.localhost</p><h2 id="share-h">From your <span class="on-win">PC</span><span class="on-mac">Mac</span> to a phone, <em>or the world.</em></h2>
       <p class="intro">Show a project to your phone on the same Wi-Fi with a QR code, to your Tailscale devices, or to anyone with a public link through a Cloudflare tunnel. No account, no router settings. Pick who should see it.</p></div></div>
     <div class="sh-g rv">
       <div class="w11">
@@ -1069,7 +1088,7 @@ footer a { color: var(--ink); }
         </div>
       </div>
       <ul class="share-facts">
-        <li><b>This PC</b><span><code>http://shop.localhost</code> and, with HTTPS on, <code>https://shop.localhost</code>.</span></li>
+        <li><b><span class="on-win">This PC</span><span class="on-mac">This Mac</span></b><span><code>http://shop.localhost</code> and, with HTTPS on, <code>https://shop.localhost</code>.</span></li>
         <li><b>Same Wi-Fi</b><span>Your phone opens it from a QR code: test the real layout on the real device.</span></li>
         <li><b>Tailscale</b><span>Your own devices, anywhere, through your tailnet.</span></li>
         <li><b>Public link</b><span>A Cloudflare quick tunnel, no account: send it to a client, close it when you're done.</span></li>
@@ -1081,7 +1100,7 @@ footer a { color: var(--ink); }
 <!-- F9 backups -->
 <section class="s" id="backups" aria-labelledby="backups-h" data-k="F9">
   <div class="wrap">
-    <div class="sh rv"><span class="key big">F9</span><div><p class="path">H:\OWN DevKit backups</p><h2 id="backups-h">Every backup complete. <em>Only changes take space.</em></h2>
+    <div class="sh rv"><span class="key big">F9</span><div><p class="path"><span class="on-win">H:\OWN DevKit backups</span><span class="on-mac">/Volumes/Backup/OWN DevKit backups</span></p><h2 id="backups-h">Every backup complete. <em>Only changes take space.</em></h2>
       <p class="intro">Every project and its database, to another drive, a USB stick, a shared folder, S3-compatible storage or an SFTP server, from every 15 minutes to once a day, kept as long as you say. Any one backup brings everything back, yet a file that didn't change is never stored again. Set a schedule and see what you'd keep.</p></div></div>
     <div class="bk rv">
       <div class="w11">
@@ -1112,7 +1131,7 @@ footer a { color: var(--ink); }
     </div>
     <dl class="spec">
       <div><dt>Restore what you need</dt><dd>A whole project, or the files and folders you pick: into a new folder beside it, or back where they were, after a backup of the project as it is.</dd></div>
-      <div><dt>Off this PC</dt><dd>S3-compatible storage (AWS S3, Backblaze B2, Cloudflare R2, Wasabi, MinIO) or an SFTP server, with the key kept in the kit and the server's own key pinned.</dd></div>
+      <div><dt>Off this computer</dt><dd>S3-compatible storage (AWS S3, Backblaze B2, Cloudflare R2, Wasabi, MinIO) or an SFTP server, with the key kept in the kit and the server's own key pinned.</dd></div>
       <div><dt>A password, or not</dt><dd>With one (the default), everything is encrypted, databases too. Without one, there's no password to lose. Switch whenever you like.</dd></div>
       <div><dt>Made by restic</dt><dd><code>node_modules</code>, <code>vendor</code>, <code>.venv</code> and build caches are left out, since a project gets them back by itself.</dd></div>
     </dl>
@@ -1150,7 +1169,7 @@ footer a { color: var(--ink); }
 <!-- F11 light -->
 <section class="s" id="light" aria-labelledby="light-h" data-k="F11">
   <div class="wrap">
-    <div class="sh rv"><span class="key big">F11</span><div><p class="path">E:\OWN DevKit\own-stack.json</p><h2 id="light-h">Only what you pick. <em>Nothing you'll never use.</em></h2>
+    <div class="sh rv"><span class="key big">F11</span><div><p class="path"><span class="on-win">E:\OWN DevKit\own-stack.json</span><span class="on-mac">~/Sites/own-stack.json</span></p><h2 id="light-h">Only what you pick. <em>Nothing you'll never use.</em></h2>
       <p class="intro">Install PHP alone, Node.js alone, or a whole stack. There's no bundled web server to run if you don't want one, and closing the window leaves OWN DevKit in the <span class="on-win">tray at about 20 MB</span><span class="on-mac">menu bar at about 40 MB</span>, your projects and backups still running. Build a stack and get the file that sets it up on a teammate's PC or Mac.</p></div></div>
     <div class="st rv" id="stacks">
       <div class="w11">
@@ -1223,7 +1242,7 @@ footer a { color: var(--ink); }
 <!-- Ctrl F features -->
 <section class="s" id="features" aria-labelledby="features-h" data-k="Ctrl F">
   <div class="wrap">
-    <div class="sh rv"><span class="key big">Ctrl F</span><div><p class="path">README.md</p><h2 id="features-h">All {{FEATURE_COUNT}} features. <em>Find one.</em></h2>
+    <div class="sh rv"><span class="key big"><span class="on-win">Ctrl F</span><span class="on-mac">⌘ F</span></span><div><p class="path">README.md</p><h2 id="features-h">All {{FEATURE_COUNT}} features. <em>Find one.</em></h2>
       <p class="intro">The complete list from the README, in {{PART_COUNT}} folders, nothing shortened. Search it, open a folder, or link straight to one feature.</p></div></div>
     <div class="dk-find rv">
       <div class="dk-q"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="dkQ" type="search" placeholder="Search: xdebug, exFAT, postgres, tray…" aria-label="Search the features" autocomplete="off" spellcheck="false"><span class="dk-qk" aria-hidden="true"><kbd class="k">/</kbd></span></div>
@@ -1405,6 +1424,14 @@ $('#theme').addEventListener('click', () => setTheme(isDark() ? 'light' : 'dark'
 /* ---------- Windows or a Mac: the visitor's own (the head's script), or the one they pick */
 const onMac = () => R.getAttribute('data-os') === 'mac';
 const osDraw = [];
+// each system's own tool versions (from its tool list, by tools/site/build.py)
+const VERS = {{VERSIONS}};
+const vers = (t) => (onMac() ? VERS.mac : VERS.win)[t] || [];
+const ver = (t, line) => vers(t).find((v) => !line || v.startsWith(line + '.')) || '';
+const here = () => (onMac() ? 'this Mac' : 'this PC');
+const PS1 = () => (onMac() ? '%' : 'PS&gt;');
+// a demo's Windows words, as a Mac says them
+const osWords = (s) => (onMac() ? s.replace(/^copy /, 'cp ').replace(/\\/g, '/') : s);
 function osShow() { $$('[data-os-set]').forEach((b) => b.setAttribute('aria-pressed', (b.dataset.osSet === 'mac') === onMac())); osDraw.forEach((f) => f()); }
 $$('[data-os-set]').forEach((b) => b.addEventListener('click', () => { R.setAttribute('data-os', b.dataset.osSet); try { localStorage.setItem('devkit-os', b.dataset.osSet); } catch (e) {} osShow(); }));
 
@@ -1454,7 +1481,7 @@ function Term(pre) {
       for (const s of steps) {
         if (me !== run) return false;
         if (s.cmd !== undefined) {
-          const d = line('<span class="p">PS&gt;</span> <span class="w"></span><span class="caret"></span>');
+          const d = line(`<span class="p">${PS1()}</span> <span class="w"></span><span class="caret"></span>`);
           const w = d.querySelector('.w');
           if (reduce) w.textContent = s.cmd; else for (const ch of s.cmd) { if (me !== run) return false; w.textContent += ch; await sleep(18 + Math.random() * 30); }
           await sleep(160); d.querySelector('.caret').remove();
@@ -1483,10 +1510,10 @@ function kitMac() {
     ['fil', 'OWN DevKit.app', 'the window'],
     ['fil', 'portable.txt', 'keeps it all in this folder'],
     ['fil', 'bin/own', 'the command line'],
-    ['dir', 'tools/php/8.4.29/', "from php.net's source"],
-    ['dir', 'tools/node/24.24.0/', 'nodejs.org'],
-    ['dir', 'tools/mariadb/11.8.10/', "from MariaDB's source"],
-    ['lnk', 'current/php <i>→ 8.4.29</i>', 'link', 1],
+    ['dir', `tools/php/${ver('php', '8.4')}/`, "from php.net's source"],
+    ['dir', `tools/node/${ver('node', '24')}/`, 'nodejs.org'],
+    ['dir', `tools/mariadb/${ver('mariadb', '11.8')}/`, "from MariaDB's source"],
+    ['lnk', `current/php <i>→ ${ver('php', '8.4')}</i>`, 'link', 1],
     ['dir', 'data/mariadb/', 'your databases'],
     ['fil', 'data/git/gitconfig', 'your Git identity'],
     ['dir', 'www/shop/', 'shop.localhost'],
@@ -1506,11 +1533,11 @@ function kitDraw() {
     ['fil', 'OWN DevKit.exe', 'the window'],
     ['fil', 'portable.txt', 'keeps it all in this folder'],
     ['fil', 'bin\\own.exe', 'the command line'],
-    ['dir', 'tools\\php\\8.4.28\\', 'windows.php.net'],
-    ['dir', 'tools\\node\\24.23.0\\', 'nodejs.org'],
-    ['dir', 'tools\\mariadb\\11.8.10\\', 'mariadb.org'],
+    ['dir', `tools\\php\\${ver('php', '8.4')}\\`, 'windows.php.net'],
+    ['dir', `tools\\node\\${ver('node', '24')}\\`, 'nodejs.org'],
+    ['dir', `tools\\mariadb\\${ver('mariadb', '11.8')}\\`, 'mariadb.org'],
     ['dir', 'tools\\vscode\\1.148.0\\data\\', 'extensions, settings'],
-    kit.fat ? ['dir', 'current\\', 'not used on exFAT'] : ['lnk', 'current\\php <i>→ 8.4.28</i>', 'link', 1],
+    kit.fat ? ['dir', 'current\\', 'not used on exFAT'] : ['lnk', `current\\php <i>→ ${ver('php', '8.4')}</i>`, 'link', 1],
     ['dir', 'data\\mariadb\\', 'your databases'],
     ['fil', 'data\\git\\gitconfig', 'your Git identity'],
     ['dir', 'www\\shop\\', 'shop.localhost'],
@@ -1577,51 +1604,54 @@ tabs($('.who-tabs'));
 const PROJ = [
   { n: 'shop', k: 'Laravel 12', f: 'composer.json, artisan',
     read: [['composer.json', 'laravel/framework ^12.0, php ^8.2'], ['.env.example', 'DB_CONNECTION=mariadb, QUEUE_CONNECTION=database'], ['package.json', '"dev": "vite"'], ['routes/console.php', 'schedules a command']],
-    needs: [['PHP', '8.2 or newer'], ['Composer', '2.11.3'], ['MariaDB', '11.8.10'], ['Node.js', '24.23.0']],
+    needs: () => [['PHP', '8.2 or newer'], ['Composer', ver('composer')], ['MariaDB', ver('mariadb', '11.8')], ['Node.js', ver('node', '24')]],
     setup: [['composer install', 'unless vendor\\ is there'], ['copy .env.example .env', 'unless .env is there'], ['php artisan key:generate', 'unless it has a key'], ['php artisan migrate', 'unless it has run'], ['npm install', 'unless node_modules\\ is there']],
     dev: [['npm run dev', 'Vite'], ['php artisan queue:listen', 'the queue isn\'t sync'], ['php artisan schedule:work', 'it schedules something']] },
   { n: 'storefront', k: 'Next.js 16', f: 'package.json',
     read: [['package.json', '"next": "^16.0.0", "dev": "next dev"']],
-    needs: [['Node.js', '24.23.0']],
+    needs: () => [['Node.js', ver('node', '24')]],
     setup: [['npm install', 'unless node_modules\\ is there']],
     dev: [['npm run dev', 'on its own port, on 127.0.0.1']] },
   { n: 'clinic', k: 'Django 5', f: 'manage.py',
     read: [['manage.py', 'a Django project'], ['requirements.txt', 'Django>=5.2']],
-    needs: [['Python', '3.15.2']],
+    needs: () => [['Python', ver('python')]],
     setup: [['python -m venv .venv', 'unless .venv\\ is there'], ['pip install -r requirements.txt', 'into .venv, once'], ['python manage.py migrate', 'unless db.sqlite3 is there']],
     dev: [['python manage.py runserver', 'on 127.0.0.1']] },
   { n: 'blog', k: 'WordPress 6.9', f: 'wp-includes\\',
     read: [['wp-includes/version.php', "$wp_version = '6.9'"], ['wp-config.php', 'not there yet']],
-    needs: [['PHP', '8.4.28'], ['MariaDB', '11.8.10']], setup: [], dev: [],
+    needs: () => [['PHP', ver('php', '8.4')], ['MariaDB', ver('mariadb', '11.8')]], setup: [], dev: [],
     note: 'Served by Caddy with PHP, nothing to start. WordPress asks for its database on the first visit: database blog, user root, no password, host 127.0.0.1 with MariaDB\'s port.' },
   { n: 'tracker', k: 'Rails 8', f: 'Gemfile, bin\\rails',
     read: [['Gemfile', 'gem "rails", "~> 8.0"'], ['config/database.yml', 'adapter: postgresql']],
-    needs: [['Ruby', '4.0.10'], ['MSYS2', 'compiles gems'], ['PostgreSQL', '19.0']],
+    needs: () => (onMac() ? [['Ruby', "the one you've installed"], ['PostgreSQL', ver('postgresql')]] : [['Ruby', ver('ruby')], ['MSYS2', 'compiles gems'], ['PostgreSQL', ver('postgresql')]]),
     setup: [['bundle install', 'once'], ['bin/rails db:prepare', 'with DATABASE_URL set to the kit\'s PostgreSQL']],
     dev: [['bin/rails server', 'on 127.0.0.1']] },
   { n: 'api', k: 'Go 1.26', f: 'go.mod',
-    read: [['go.mod', 'go 1.26']], needs: [['Go', '1.26 or newer']], setup: [],
+    read: [['go.mod', 'go 1.26']], needs: () => [['Go', '1.26 or newer']], setup: [],
     dev: [['go run .', 'its port in PORT']] },
   { n: 'landing', k: 'Static site', f: 'index.html',
-    read: [['index.html', 'no framework: a static site']], needs: [], setup: [], dev: [],
+    read: [['index.html', 'no framework: a static site']], needs: () => [], setup: [], dev: [],
     note: 'Served by Caddy as it is. Nothing to install, nothing to start.' },
 ];
-let pj = PROJ[0], pjRun = 0;
-$('#pjPick').innerHTML = PROJ.map((p, i) => `<button type="button" aria-pressed="${i === 0}" data-i="${i}"><svg aria-hidden="true"><use href="#i-dir"/></svg><span><b>${p.n}</b><span>${esc(p.f)}</span></span></button>`).join('');
+let pj = PROJ[0], pjRun = 0, pjLive = false;
+$('#pjPick').innerHTML = PROJ.map((p, i) => `<button type="button" aria-pressed="${i === 0}" data-i="${i}"><svg aria-hidden="true"><use href="#i-dir"/></svg><span><b>${p.n}</b><span></span></span></button>`).join('');
 function pjDraw() {
-  pjRun++;
+  pjRun++; pjLive = false;
+  $$('#pjPick button > span > span').forEach((x, i) => { x.textContent = osWords(PROJ[i].f); });
   $('#pjTitle').textContent = 'OWN DevKit · Projects · ' + pj.n;
   $('#pjName').textContent = pj.n;
   $('#pjKind').textContent = pj.k;
   $('#pjRead').innerHTML = pj.read.map((r, i) => `<li style="animation-delay:${i * 60}ms"><code>${esc(r[0])}</code><span>${esc(r[1])}</span></li>`).join('');
-  $('#pjNeeds').innerHTML = pj.needs.length ? pj.needs.map((r, i) => `<li style="animation-delay:${i * 60}ms"><b>${r[0]}</b><span>${esc(r[1])}</span></li>`).join('') : '<li><span>Nothing: Caddy serves it</span></li>';
-  const st = pj.setup.map((s) => ({ c: s[0], w: s[1], dev: false })).concat(pj.dev.map((s) => ({ c: s[0], w: s[1], dev: true })));
+  const needs = pj.needs();
+  $('#pjNeeds').innerHTML = needs.length ? needs.map((r, i) => `<li style="animation-delay:${i * 60}ms"><b>${r[0]}</b><span>${esc(r[1])}</span></li>`).join('') : '<li><span>Nothing: Caddy serves it</span></li>';
+  const st = pj.setup.map((s) => ({ c: osWords(s[0]), w: osWords(s[1]), dev: false })).concat(pj.dev.map((s) => ({ c: s[0], w: s[1], dev: true })));
   $('#pjSteps').innerHTML = st.length ? st.map((s) => `<li data-dev="${s.dev}"><span><code>${esc(s.c)}</code> <span class="why">${esc(s.w)}</span></span><span class="run"></span></li>`).join('') : '<li class="done"><span>Nothing to set up or start</span><span class="run"></span></li>';
   $('#pjUrl').innerHTML = '';
   const b = $('#pjRun'); b.disabled = false; b.textContent = 'Run';
 }
 $$('#pjPick button').forEach((b) => b.addEventListener('click', () => { $$('#pjPick button').forEach((x) => x.setAttribute('aria-pressed', x === b)); pj = PROJ[+b.dataset.i]; pjDraw(); }));
 $('#pjRun').addEventListener('click', async () => {
+  if (pjLive) { pjDraw(); return; } // Stop
   const me = ++pjRun, b = $('#pjRun');
   b.disabled = true; b.textContent = 'Running…';
   for (const li of $$('#pjSteps li[data-dev]')) {
@@ -1633,42 +1663,53 @@ $('#pjRun').addEventListener('click', async () => {
   }
   const url = 'http://' + pj.n + '.localhost';
   $('#pjUrl').innerHTML = `<span class="pill ok">running</span> ${url}` + (pj.note ? `<br><small class="why" style="font-family:var(--sans);font-weight:400">${esc(pj.note)}</small>` : '');
-  b.textContent = 'Stop'; b.disabled = false;
-  b.onclick = () => { b.onclick = null; pjDraw(); };
+  b.textContent = 'Stop'; b.disabled = false; pjLive = true;
 });
+osDraw.push(pjDraw);
 pjDraw();
 
 /* ---------- F4: versions, switched by a link */
-const PHPV = ['8.6.0', '8.5.13', '8.4.28', '8.3.37', '8.2.36', '8.1.34'];
 const line2 = (v) => v.split('.').slice(0, 2).join('.');
-$('#vsList').innerHTML = PHPV.map((v) => `<label><input type="radio" name="vsPhp" value="${v}"${v === '8.4.28' ? ' checked' : ''}><span>${line2(v)}<small>${v}</small></span></label>`).join('');
 const vsT = Term($('#vsTerm'));
-let vsReady = false;
-function vsUse(v, typed) {
+let vsReady = false, vsSeen = false;
+function vsShow(v) {
   const to = $('#vsTo');
-  to.textContent = 'tools\\php\\' + v; to.classList.remove('flash'); void to.offsetWidth; to.classList.add('flash');
+  to.textContent = osWords('tools\\php\\' + v); to.classList.remove('flash'); void to.offsetWidth; to.classList.add('flash');
   $('#vsSay').textContent = `Every terminal with PHP on PATH now runs PHP ${v}. PATH itself didn't change.`;
   const r = $(`#vsList input[value="${v}"]`); if (r) r.checked = true;
+}
+function vsUse(v, typed) {
+  vsShow(v);
   if (typed) vsT.play([{ out: '' }, { cmd: 'own use php ' + line2(v) }, { out: 'Now using PHP ' + v }]);
 }
+function vsDraw() {
+  $('#vsList').innerHTML = vers('php').map((v) => `<label><input type="radio" name="vsPhp" value="${v}"><span>${line2(v)}<small>${v}</small></span></label>`).join('');
+  vsShow(ver('php', '8.4'));
+}
+vsDraw();
 $('#vsList').addEventListener('change', (e) => { if (e.target.name === 'vsPhp') vsUse(e.target.value, vsReady); });
-const NODEV = { 26: '26.14.0', 24: '24.23.0', 22: '22.23.5' };
 function tomlRun() {
   const p = $('#tomlPhp').value, n = $('#tomlNode').value;
-  const pv = PHPV.find((v) => line2(v) === p);
-  vsT.play([{ out: '' }, { cmd: 'own shell' }, { out: '<span class="d"># own.toml: php = "' + p + '", node = "' + n + '", first on PATH here</span>' }, { cmd: 'php -r "echo PHP_VERSION;"' }, { out: pv }, { cmd: 'node -v' }, { out: 'v' + NODEV[n] }]);
+  vsT.play([{ out: '' }, { cmd: 'own shell' }, { out: '<span class="d"># own.toml: php = "' + p + '", node = "' + n + '", first on PATH here</span>' }, { cmd: 'php -r "echo PHP_VERSION;"' }, { out: ver('php', p) }, { cmd: 'node -v' }, { out: 'v' + ver('node', n) }]);
 }
 $('#tomlPhp').addEventListener('change', () => { if (vsReady) tomlRun(); });
 $('#tomlNode').addEventListener('change', () => { if (vsReady) tomlRun(); });
-onSeen($('#vsTerm'), async () => {
+// own add php LINE, as each system prints it
+const added = (line) => [{ out: `Installing PHP ${ver('php', line)} from ${onMac() ? 'github.com' : 'windows.php.net'}` }, { bar: [(onMac() ? VERS.mac : VERS.win).mb[line]] }];
+async function vsPlay() {
+  vsSeen = true; vsReady = false; vsT.clear();
+  const a = ver('php', '8.4'), b = ver('php', '8.3');
   const ok = await vsT.play([
-    { cmd: 'own add php 8.4' }, { out: 'Installing PHP 8.4.28 from windows.php.net' }, { bar: [33.7] }, { out: 'PHP 8.4.28 is installed. In use: 8.4.28', then: () => vsUse('8.4.28') },
-    { out: '' }, { cmd: 'own add php 8.3' }, { out: 'Installing PHP 8.3.37 from windows.php.net' }, { bar: [32.6] }, { out: 'PHP 8.3.37 is installed. In use: 8.4.28' },
-    { out: '' }, { cmd: 'own use php 8.3' }, { out: 'Now using PHP 8.3.37', then: () => vsUse('8.3.37') },
+    { cmd: 'own add php 8.4' }, ...added('8.4'), { out: `PHP ${a} is installed. In use: ${a}`, then: () => vsUse(a) },
+    { out: '' }, { cmd: 'own add php 8.3' }, ...added('8.3'), { out: `PHP ${b} is installed. In use: ${a}` },
+    { out: '' }, { cmd: 'own use php 8.3' }, { out: 'Now using PHP ' + b, then: () => vsUse(b) },
   ]);
+  if (!ok) return;
   vsReady = true;
-  if (ok) vsT.line('<span class="d"># your turn: pick a version, or change the project\'s own.toml</span>');
-});
+  vsT.line('<span class="d"># your turn: pick a version, or change the project\'s own.toml</span>');
+}
+onSeen($('#vsTerm'), vsPlay);
+osDraw.push(() => { vsDraw(); if (vsSeen) vsPlay(); });
 // a change before the replay ends cancels it and carries on from there
 ['#vsList', '#tomlPhp', '#tomlNode'].forEach((s) => $(s).addEventListener('change', () => { vsReady = true; }, true));
 
@@ -1800,14 +1841,15 @@ onSeen(pulseList, pulseGo);
 
 /* ---------- F7: services that check their port first */
 const SV = [
-  { id: 'mariadb', t: 'MariaDB', v: '11.8.10', port: 3306, note: (p) => `Host 127.0.0.1, port ${p}, user root, no password`, taken: true },
-  { id: 'postgresql', t: 'PostgreSQL', v: '19.0', port: 5432, note: (p) => `Host 127.0.0.1, port ${p}, user postgres, no password` },
-  { id: 'mailpit', t: 'Mailpit', v: '1.34.1', port: 1025, note: (p) => `SMTP on 127.0.0.1:${p}, no login; the inbox at http://127.0.0.1:8025` },
-  { id: 'garnet', t: 'Garnet', v: '2.2.14', port: 6379, note: (p) => `Host 127.0.0.1, port ${p}, no password (Redis' protocol)` },
+  { id: 'mariadb', t: 'MariaDB', line: '11.8', port: 3306, note: (p) => `Host 127.0.0.1, port ${p}, user root, no password`, taken: true },
+  { id: 'postgresql', t: 'PostgreSQL', port: 5432, note: (p) => `Host 127.0.0.1, port ${p}, user postgres, no password` },
+  { id: 'mailpit', t: 'Mailpit', port: 1025, note: (p) => `SMTP on 127.0.0.1:${p}, no login; the inbox at http://127.0.0.1:8025` },
+  { id: 'garnet', t: 'Garnet', port: 6379, note: (p) => `Host 127.0.0.1, port ${p}, no password (Redis' protocol)` },
 ];
 const svT = Term($('#svTerm'));
+const svTaken = () => `own: something else on ${here()} already uses port 3306 (another MySQL or MariaDB server, perhaps one that came with another program): stop it, or give MariaDB another port`;
 function svDraw() {
-  $('#svList').innerHTML = SV.map((s, i) => `<li><span><b>${s.t}</b><small>${s.v} · port ${s.port}</small></span>${s.on ? '<span class="pill ok">running</span>' : s.blocked ? '<span class="pill wait">port taken</span>' : '<span class="pill dim">stopped</span>'}<button class="btn ${s.on ? 'ghost' : 'lime'} sm" type="button" data-i="${i}">${s.on ? 'Stop' : 'Start'}</button></li>`).join('');
+  $('#svList').innerHTML = SV.map((s, i) => `<li><span><b>${s.t}</b><small>${ver(s.id, s.line)} · port ${s.port}</small></span>${s.on ? '<span class="pill ok">running</span>' : s.blocked ? '<span class="pill wait">port taken</span>' : '<span class="pill dim">stopped</span>'}<button class="btn ${s.on ? 'ghost' : 'lime'} sm" type="button" data-i="${i}">${s.on ? 'Stop' : 'Start'}</button></li>`).join('');
 }
 $('#svList').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-i]'); if (!b) return;
@@ -1815,7 +1857,7 @@ $('#svList').addEventListener('click', (e) => {
   if (s.on) { s.on = false; svDraw(); svT.play([{ out: '' }, { cmd: 'own stop ' + s.id }, { out: s.t + ': stopped' }]); return; }
   if (s.taken && s.port === 3306) {
     s.blocked = true; svDraw();
-    svT.play([{ out: '' }, { cmd: 'own start ' + s.id }, { out: 'own: something else on this PC already uses port 3306 (another MySQL or MariaDB server, perhaps one that came with another program): stop it, or give MariaDB another port', cls: 'r', then: () => { $('#svPort').hidden = false; } }]);
+    svT.play([{ out: '' }, { cmd: 'own start ' + s.id }, { out: svTaken(), cls: 'r', then: () => { $('#svPort').hidden = false; } }]);
     return;
   }
   s.on = true; s.blocked = false; svDraw();
@@ -1827,19 +1869,20 @@ $('#svPortGo').addEventListener('click', () => {
   if (SV.some((x) => x !== s && x.port === p)) { toast(`Port ${p} is ${SV.find((x) => x.port === p).t}'s`); inp.focus(); return; }
   s.port = p; s.blocked = false;
   const steps = [{ out: '' }, { cmd: `own port mariadb ${p}` }, { out: `MariaDB will use port ${p} from its next start` }, { out: '' }, { cmd: 'own start mariadb' }];
-  if (p === 3306) { s.blocked = true; steps.push({ out: 'own: something else on this PC already uses port 3306 (another MySQL or MariaDB server, perhaps one that came with another program): stop it, or give MariaDB another port', cls: 'r' }); }
+  if (p === 3306) { s.blocked = true; steps.push({ out: svTaken(), cls: 'r' }); }
   else steps.push({ out: `MariaDB: running. ${s.note(p)}`, cls: 'g', then: () => { s.on = true; svDraw(); $('#svPort').hidden = true; } });
   svDraw(); svT.play(steps);
 });
 $('#svPortIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#svPortGo').click(); });
+osDraw.push(svDraw);
 svDraw();
-svT.line('<span class="d"># another database already holds 3306 on this PC. Press Start on MariaDB.</span>');
+svT.line('<span class="d"># another database already holds 3306 on this computer. Press Start on MariaDB.</span>');
 
 /* ---------- F8: share it */
 const SH = [
-  { id: 'pc', t: 'This PC', s: 'only you', url: 'http://shop.localhost', who: "Only this PC: every project's address is on 127.0.0.1.", qr: false },
+  { id: 'pc', t: 'This computer', s: 'only you', url: 'http://shop.localhost', who: "Only this computer: every project's address is on 127.0.0.1.", qr: false },
   { id: 'wifi', t: 'Same Wi-Fi', s: 'your phone', url: 'http://192.168.1.20:8101', who: 'A phone on the same Wi-Fi scans the code. Shared, the project also answers on a port of its own. (An example address.)', qr: true },
-  { id: 'ts', t: 'Tailscale', s: 'your devices', url: 'http://100.101.20.7:8101', who: 'Your own devices, anywhere, through your tailnet, when Tailscale is on this PC. (An example address.)', qr: true },
+  { id: 'ts', t: 'Tailscale', s: 'your devices', url: 'http://100.101.20.7:8101', who: 'Your own devices, anywhere, through your tailnet, when Tailscale is on this computer. (An example address.)', qr: true },
   { id: 'pub', t: 'Public link', s: 'anyone', url: 'https://quiet-river-lamp.trycloudflare.com', who: 'A random address through a Cloudflare quick tunnel: no account, no router settings. It ends when you turn it off. (An example address.)', qr: true },
 ];
 $('#shOps').innerHTML = SH.map((o, i) => `<label><input type="radio" name="shOp" value="${i}"${i === 1 ? ' checked' : ''}><span><b>${o.t}</b><small>${o.s}</small></span></label>`).join('');
@@ -1902,8 +1945,8 @@ const PUB = {
   publish: { h: 'Pick its site, press Publish', p: "The server deploys what you've committed, and you see the deploy through to its end.", go: 'Publish', steps: ['Connected to your panel with an API token made there', 'Site picked: shop.example.com', "What you've committed is what goes", 'The server deploys it: you follow every step here', 'Live at https://shop.example.com'], done: 'Published.' },
   make: { h: 'Or make its site on your server', p: 'Give it a domain, and OWN DevKit makes the site the project needs, then publishes it.', go: 'Make the site', steps: ['Domain: shop.example.com', 'The site it needs: the PHP or app version, as here', 'Its own database, on the same engine as here: MariaDB or PostgreSQL', 'Its repository, with the build its framework needs', 'Its .env, wp-config.php or DATABASE_URL, written for the server', 'Then published'], done: 'Made and published.' },
   staging: { h: 'Try it on a staging copy first', p: 'The server copies the site to another domain; you publish there, from any branch, and push to live when it\'s right. Needs Project OWN v0.25.0.', go: 'Make a staging copy', steps: ['The server copies the site, files and databases, to staging.shop.example.com', 'The project publishes there from any branch (a new branch is pushed for you)', 'Looks right? Push to the live site: files, databases, or both', 'The server takes a safety snapshot of the live site first'], done: 'Staging pushed to live.' },
-  db: { h: 'The database, both ways', p: 'Pull the live database here to work on real data, or push yours there. Needs Project OWN v0.23.0 (v0.24.0 for PostgreSQL).', go: 'Pull from the server', steps: ['This PC\'s database is saved first', 'The live database comes down: MariaDB, or PostgreSQL', "A WordPress site's address is changed on the way, with WP-CLI", 'Loaded into the kit\'s database. Push to the server works the same way back'], done: 'Pulled.' },
-  copy: { h: "Your server's backups, on this PC", p: 'Keep a copy of your Project OWN server\'s backups on a drive or a NAS, and open one here. Needs Project OWN v0.29.0.', go: 'Fetch the copy', steps: ['Every few hours, only what\'s new: each file checked against its SHA-256', 'Your PC asks and the server answers: it works behind your router', 'A break-in on the server can\'t reach the copy; files the server removed stay 30 more days', 'Still encrypted: the server\'s recovery kit opens it', 'Open one: the site comes back here as a project, its databases loaded with their users'], done: 'Copy up to date.' },
+  db: { h: 'The database, both ways', p: 'Pull the live database here to work on real data, or push yours there. Needs Project OWN v0.23.0 (v0.24.0 for PostgreSQL).', go: 'Pull from the server', steps: ['Your database here is saved first', 'The live database comes down: MariaDB, or PostgreSQL', "A WordPress site's address is changed on the way, with WP-CLI", 'Loaded into the kit\'s database. Push to the server works the same way back'], done: 'Pulled.' },
+  copy: { h: "Your server's backups, kept here", p: 'Keep a copy of your Project OWN server\'s backups on a drive or a NAS, and open one here. Needs Project OWN v0.29.0.', go: 'Fetch the copy', steps: ['Every few hours, only what\'s new: each file checked against its SHA-256', 'Your computer asks and the server answers: it works behind your router', 'A break-in on the server can\'t reach the copy; files the server removed stay 30 more days', 'Still encrypted: the server\'s recovery kit opens it', 'Open one: the site comes back here as a project, its databases loaded with their users'], done: 'Copy up to date.' },
 };
 let pbRun = 0;
 function pbDraw(panel) {
@@ -1924,10 +1967,11 @@ tabs($('.pb-tabs'), () => { pbRun++; $$('.pb-p').forEach(pbDraw); });
 
 /* ---------- F11: build a stack, get own-stack.json */
 const ST = [
-  ['php', 'PHP', '8.4.28'], ['composer', 'Composer', '2.11.3'], ['node', 'Node.js', '24.23.0'], ['bun', 'Bun', '1.4.5'],
-  ['python', 'Python', '3.15.2'], ['go', 'Go', '1.27.4'], ['ruby', 'Ruby', '4.0.10'], ['mariadb', 'MariaDB', '11.8.10'],
-  ['postgresql', 'PostgreSQL', '19.0'], ['garnet', 'Garnet', '2.2.14'], ['mailpit', 'Mailpit', '1.34.1'], ['caddy', 'Caddy', '2.11.9'],
+  ['php', 'PHP', '8.4'], ['composer', 'Composer'], ['node', 'Node.js', '24'], ['bun', 'Bun'],
+  ['python', 'Python'], ['go', 'Go'], ['ruby', 'Ruby'], ['mariadb', 'MariaDB', '11.8'],
+  ['postgresql', 'PostgreSQL'], ['garnet', 'Garnet'], ['mailpit', 'Mailpit'], ['caddy', 'Caddy'],
 ];
+const stTools = () => ST.filter((t) => ver(t[0], t[2])).map((t) => [t[0], t[1], ver(t[0], t[2])]);
 const SERVICES = ['mariadb', 'postgresql', 'garnet', 'mailpit', 'caddy'];
 const PRESETS = [
   ['laravel', 'Laravel', ['php', 'composer', 'node', 'mariadb', 'mailpit'], ['mariadb', 'mailpit']],
@@ -1937,17 +1981,17 @@ const PRESETS = [
   ['go', 'Go + PostgreSQL', ['go', 'postgresql'], ['postgresql']],
 ];
 $('#stPre').innerHTML = PRESETS.map((p, i) => `<button type="button" aria-pressed="${i === 0}" data-i="${i}">${p[1]}</button>`).join('');
-$('#stTools').innerHTML = ST.map((t) => `<label><input type="checkbox" value="${t[0]}"><span><b>${t[1]}</b><small>${t[2]}</small></span></label>`).join('');
 const stOn = new Set(), stSvc = new Set();
 function stDraw() {
+  $('#stTools').innerHTML = stTools().map((t) => `<label><input type="checkbox" value="${t[0]}"><span><b>${t[1]}</b><small>${t[2]}</small></span></label>`).join('');
   $$('#stTools input').forEach((c) => { c.checked = stOn.has(c.value); });
-  const tools = ST.filter((t) => stOn.has(t[0])).map((t) => [t[0], t[2]]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  const tools = stTools().filter((t) => stOn.has(t[0])).map((t) => [t[0], t[2]]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
   const svc = [...stSvc].filter((s) => stOn.has(s)).sort();
   const k = (s) => `<span class="p">"${s}"</span>`, v = (s) => `<span class="g">"${s}"</span>`;
   let out = `{\n  ${k('kind')}: ${v('own-devkit-stack')},\n  ${k('version')}: <span class="y">1</span>,\n  ${k('tools')}: {` + (tools.length ? '\n' + tools.map((t) => `    ${k(t[0])}: ${v(t[1])}`).join(',\n') + '\n  }' : '}');
   if (svc.length) out += `,\n  ${k('services')}: [\n` + svc.map((s) => `    ${v(s)}`).join(',\n') + '\n  ]';
   out += '\n}';
-  out += `\n\n<span class="d"># on a teammate's PC:</span>\n<span class="p">PS&gt;</span> <span class="w">own stack load own-stack.json</span>`;
+  out += `\n\n<span class="d"># on a teammate's computer:</span>\n<span class="p">${PS1()}</span> <span class="w">own stack load own-stack.json</span>`;
   $('#stOut').innerHTML = out;
 }
 function stPreset(i) {
@@ -1961,30 +2005,33 @@ $('#stTools').addEventListener('change', (e) => {
   const n = e.target.value;
   if (e.target.checked) { stOn.add(n); if (SERVICES.includes(n)) stSvc.add(n); } else { stOn.delete(n); stSvc.delete(n); }
   $$('#stPre button').forEach((b) => b.setAttribute('aria-pressed', 'false'));
-  stDraw();
+  stDraw(); const c = $(`#stTools input[value="${n}"]`); if (c) c.focus();
 });
+osDraw.push(stDraw);
 stPreset(0);
 
 /* ---------- F12: checked before it runs; what it reaches */
 const sfT = Term($('#sfTerm'));
-sfT.line('<span class="d"># every download must match the SHA-256 pinned in the tool list</span>');
-$('#sfGood').addEventListener('click', () => { sfT.clear(); sfT.play([{ cmd: 'own add php 8.4' }, { out: 'Installing PHP 8.4.28 from windows.php.net' }, { bar: [33.7] }, { out: '<span class="d"># matches its pinned SHA-256: unpacked</span>' }, { out: 'PHP 8.4.28 is installed. In use: 8.4.28', cls: 'g' }]); });
-$('#sfBad').addEventListener('click', () => { sfT.clear(); sfT.play([{ cmd: 'own add php 8.4' }, { out: 'Installing PHP 8.4.28 from windows.php.net' }, { bar: [33.7] }, { out: "own: the download doesn't match its pinned SHA-256 (got 9b1f0c37e2a4d815), so it wasn't used", cls: 'r' }, { out: '<span class="d"># the file is deleted, never unpacked; nothing changed</span>' }]); });
+const sfHint = '<span class="d"># every download must match the SHA-256 pinned in the tool list</span>';
+sfT.line(sfHint);
+$('#sfGood').addEventListener('click', () => { sfT.clear(); sfT.play([{ cmd: 'own add php 8.4' }, ...added('8.4'), { out: '<span class="d"># matches its pinned SHA-256: unpacked</span>' }, { out: `PHP ${ver('php', '8.4')} is installed. In use: ${ver('php', '8.4')}`, cls: 'g' }]); });
+$('#sfBad').addEventListener('click', () => { sfT.clear(); sfT.play([{ cmd: 'own add php 8.4' }, ...added('8.4'), { out: "own: the download doesn't match its pinned SHA-256 (got 9b1f0c37e2a4d815), so it wasn't used", cls: 'r' }, { out: '<span class="d"># the file is deleted, never unpacked; nothing changed</span>' }]); });
 function netDraw() {
   const upd = $('#sfUpd').checked;
   const rows = [
     ['GitHub', 'a newer OWN DevKit? the signed tool list', upd ? ['ok', 'once a day'] : ['dim', 'off']],
     ['GitHub', 'OWN DevKit itself, when you update', ['wait', 'when you ask']],
-    ["The makers' download sites", 'windows.php.net, nodejs.org, python.org, mariadb.org…', ['wait', 'when you add a tool']],
+    ["The makers' download sites", onMac() ? 'nodejs.org, go.dev, postgresql.org…, and GitHub for PHP, MariaDB and Python' : 'windows.php.net, nodejs.org, python.org, mariadb.org…', ['wait', 'when you add a tool']],
     ['Cloudflare', 'a public link for a project', ['dim', 'only if you turn it on']],
     ['Your Project OWN servers', 'Publish', ['dim', 'only if you connect one']],
     ['wordpress.org · github.com · your editor\'s marketplace', 'a new WordPress site · a new Venturi shop · Set VS Code up', ['wait', 'when you ask']],
     ['Where your backups go', 'a folder, S3-compatible storage, SFTP', ['dim', 'only if you set it']],
-    ['Analytics, telemetry, an account', 'about you or your PC', ['no', 'never']],
+    ['Analytics, telemetry, an account', 'about you or your computer', ['no', 'never']],
   ];
   $('#sfNet').innerHTML = rows.map((r) => `<li><span>${esc(r[0])}<small>${esc(r[1])}</small></span><span class="pill ${r[2][0]}">${r[2][1]}</span></li>`).join('');
 }
 $('#sfUpd').addEventListener('change', netDraw);
+osDraw.push(() => { netDraw(); sfT.clear(); sfT.line(sfHint); });
 netDraw();
 
 /* ---------- Ctrl F: the feature index */
