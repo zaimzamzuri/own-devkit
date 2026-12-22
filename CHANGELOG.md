@@ -19,14 +19,9 @@
 
 **Better on Windows too**
 
-- **Hidden files are never served.** `.env`, `.git` and other names that begin with a dot answer "not found" in every project, on this computer and through a shared or public address. Before, a project without a `public` folder could show them, so if you've shared such a project by a public link, change the passwords in its `.env`. (`.well-known` is still served.)
-- **PHP's source is never shown.** A `.php` file that no PHP runs (in a kit without PHP, or in a folder of plain files) used to be sent as text, passwords in it too. Now the page says it needs PHP.
 - **Switch PHP and your running projects go on with it**, from the window or with `own use php 8.3`. Before, they kept the old version until the web server started again.
 - **The window and `own` in a terminal share one set of settings.** Before, an open window didn't see what a terminal changed, and undid it the next time it saved something itself. Services start and stop one at a time across both, too.
 - **Removing a version takes all of it.** Removing a PHP that was serving projects stopped halfway on Windows ("Access is denied"); now the web server lets go of it first and goes on with the version in use.
-- **Letters outside English, curly quotes and emoji arrive right with a WordPress site's database.** Sent to a Project OWN server, `Größe` turned into `GrÃ¶ÃŸe` there. If a site you published shows such letters, send its database again (it replaces the one on the server).
-- **Publishing to a repository at an `ssh://` address** (`ssh://git@server:2222/shop.git`) works. Its user name was left out, so the server refused it.
-- **When Git can't push or clone, you see its real reason,** not only its last line.
 - **The first page after Run no longer shows an error.** The web server waits until PHP answers. A PHP that doesn't start is said so, and the other projects run.
 - **With Apache on,** PHP gets the `Authorization` header (REST APIs, WordPress application passwords), and a page that sends its output bit by bit arrives bit by bit.
 - **`wp`** works in the kit's terminals once WP-CLI is in the kit.
@@ -36,10 +31,26 @@
 - **A portable kit's terminals know `own`**, and the `own` in its `bin` folder works on that kit, not on an installed one.
 - **An update leaves nothing behind.** Its download is deleted once it's in, and so are those of earlier updates.
 - **New MariaDB versions arrive between releases**, like the other tools' (since 22 December).
+- **A version its makers have taken away is no dead end.** Many keep only their newest for download. OWN DevKit gets the newest signed tool list then, and adds the version that took its place (not if you've turned the daily look at GitHub off).
 
 **Tested**
 
-- On a Mac mini (M1): WordPress with WooCommerce, Laravel, Venturi, Django, Next.js and Go projects made and run; Xdebug stopping at a breakpoint; backups and restores; sharing on the network and by public link; `.htaccess` through Apache; publishing a PHP project and a WordPress to a Project OWN (Open Web Node) server, with the database sent and brought back; the installer, an update, and a portable kit moved to another folder.
+- On a Mac mini (M1): WordPress with WooCommerce, Laravel, Venturi, Django, Next.js and Go projects made and run; Xdebug stopping at a breakpoint; backups and restores; sharing on the network and by public link; `.htaccess` through Apache; publishing a PHP project and a WordPress to a Project OWN (Open Web Node) server, with the database sent and brought back; a copy of that server's backups, and the WordPress opened from it; the installer, an update, and a portable kit moved to another folder.
+
+## v0.21.1 (2026-12-23)
+
+**Hidden files stay hidden, and WordPress keeps its letters when you publish it. Update if you share projects by a public link, or publish WordPress sites.**
+
+- **Hidden files are never served.** `.env`, `.git` and other names that begin with a dot answer "not found" in every project, on this PC, on your network and through a public link. Before, a project without a `public` folder could show them. **If you've shared such a project by a public link, change the passwords in its `.env`.** (`.well-known` is still served, and a dev server such as Vite still answers for its own files.)
+- **PHP's source is never shown.** A `.php` file that no PHP runs (in a kit without PHP, or in a folder of plain files) used to be sent as text, passwords in it too. Now the page says it needs PHP. `.phtml` files, which the kit's PHP doesn't run, aren't shown either.
+- Both hold with Apache on too, and for every way Windows lets a name be written: `ENV~1` is the same file as `.env`.
+- **Letters outside English, curly quotes and emoji arrive right with a WordPress site's database.** Sent to a Project OWN (Open Web Node) server, `Größe` turned into `GrÃ¶ÃŸe` there. If a site you published shows such letters, send its database again (it replaces the one on the server).
+- **Publishing to a repository at an `ssh://` address** (`ssh://git@server:2222/shop.git`) works. Its user name was left out, so the server refused it.
+- **When Git can't push or clone, you see its real reason,** not only its last line.
+- **Adding a tool no longer stops at "Access is denied".** A virus scanner looks at new files for a moment, and Windows doesn't let them be moved meanwhile; OWN DevKit waits for it now.
+- The tool list inside has the versions of 22 December. As always, a newer signed list arrives every day.
+
+Tested on Windows 11: 44 ways to ask for a hidden file or for PHP's source, in a PHP project and in a plain folder, with and without Apache; and a WordPress database sent to a Project OWN server and brought back, compared table by table.
 
 ## v0.21.0 (2026-12-05)
 

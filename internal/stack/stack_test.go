@@ -61,13 +61,13 @@ func TestInstallUseRemove(t *testing.T) {
 	ctx := context.Background()
 	// a download that doesn't match its pin is refused
 	bad := catalog.Build{Version: "9.9.9", URL: srv.URL + "/bad.zip", SHA256: sum(v1), Format: "zip"}
-	if err := s.Install(ctx, tool, bad, nil); err == nil || !strings.Contains(err.Error(), "SHA-256") {
+	if _, err := s.Install(ctx, tool, bad, nil); err == nil || !strings.Contains(err.Error(), "SHA-256") {
 		t.Errorf("bad download: %v", err)
 	}
 	// the first install comes from the mirror, and is put in use
 	b22, _ := tool.Find("22")
 	var seen int64
-	if err := s.Install(ctx, tool, b22, func(done, total int64) { seen = done }); err != nil {
+	if _, err := s.Install(ctx, tool, b22, func(done, total int64) { seen = done }); err != nil {
 		t.Fatal(err)
 	}
 	if s.Active("node") != "22.5.0" || seen == 0 {
@@ -78,7 +78,7 @@ func TestInstallUseRemove(t *testing.T) {
 	}
 	// a second version doesn't take over until asked
 	b24, _ := tool.Find("")
-	if err := s.Install(ctx, tool, b24, nil); err != nil {
+	if _, err := s.Install(ctx, tool, b24, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := s.Installed("node"); strings.Join(got, ",") != "24.1.0,22.5.0" || s.Active("node") != "22.5.0" {
@@ -225,14 +225,18 @@ func TestCaddyfile(t *testing.T) {
 	}
 	// hidden files: nobody's to read, in the three it serves itself (one is
 	// shared too), but a dev server answers for its own
-	if n := strings.Count(c, "respond @hidden 404"); n != 4 {
+	if n := strings.Count(c, "respond @hidden 404\n\t@inside path_regexp ^/\\.well-known/(.*/)?\\.\n\trespond @inside 404"); n != 4 {
 		t.Errorf("hidden files are kept back %d times, not 4:\n%s", n, c)
 	}
 	if c := caddyfile("/d", 8080, 0, []webSite{{Name: "x", Host: "x.localhost", Serve: "static", Root: "/w/x"}}, nil, nil); !strings.Contains(c, "http://x.localhost:8080 {") || !strings.Contains(c, "default_bind 127.0.0.1") || strings.Contains(c, "php_fastcgi") || !strings.Contains(c, "auto_https off") {
 		t.Errorf("no PHP, port 8080:\n%s", c)
 	}
 	// PHP's source is never shown: not in a plain folder, nor in a project
-	// whose PHP is gone (its front page says what to do)
+	// whose PHP is gone (its front page says what to do), nor in a file
+	// PHP doesn't run
+	if n := strings.Count(caddyfile("/dk/data/caddy", 80, 0, sites, php, nil), "respond @phtml "); n != 3 {
+		t.Errorf(".phtml files are kept back %d times, not 3", n)
+	}
 	if n := strings.Count(c, "respond @php "); n != 1 {
 		t.Errorf("PHP's source is kept back %d times, not once (in landing):\n%s", n, c)
 	}
@@ -401,7 +405,8 @@ func TestApache(t *testing.T) {
 		`LoadModule proxy_fcgi_module "/dk/tools/apache/2.4.71/modules/mod_proxy_fcgi.so"`, `TypesConfig "/dk/tools/apache/2.4.71/conf/mime.types"`,
 		"Listen 127.0.0.1:3104", "<VirtualHost 127.0.0.1:3104>", "ServerName blog.localhost", "AllowOverride All\n\t\tCGIPassAuth On", `SetEnvIf X-Forwarded-Proto "^https$" HTTPS=on`,
 		"<Proxy \"balancer://php-8.4.28/\">\n\tBalancerMember \"fcgi://127.0.0.1:9100\" flushpackets=auto", `SetHandler "proxy:balancer://php-8.4.28/"`,
-		"ProxyFCGIBackendType GENERIC", `SCRIPT_FILENAME "$1"`, "Require all denied"} {
+		"ProxyFCGIBackendType GENERIC", `SCRIPT_FILENAME "$1"`, "Require all denied",
+		`<DirectoryMatch "(?i)^/dk/www/blog/(.*/)?\.(?!well-known(/|$))">` + "\n\t\tRequire all denied", `<FilesMatch "^\.(?!well-known$)|\.(?i:phtml|pht)$">` + "\n\t\tRequire all denied"} {
 		if !strings.Contains(conf, want) {
 			t.Errorf("httpd.conf lacks %q:\n%s", want, conf)
 		}
@@ -420,7 +425,7 @@ func TestApache(t *testing.T) {
 		t.Errorf("httpd.conf serves more than it should:\n%s", conf)
 	}
 	c := caddyfile("/dk/data/caddy", 80, 0, sites, php, nil)
-	if !strings.Contains(c, "http://blog.localhost {") || !strings.Contains(c, "respond @hidden 404\n\tencode gzip\n\treverse_proxy 127.0.0.1:3104") || strings.Contains(c, "php_fastcgi") {
+	if !strings.Contains(c, "http://blog.localhost {") || !strings.Contains(c, "respond @hidden 404") || !strings.Contains(c, "\tencode gzip\n\treverse_proxy 127.0.0.1:3104") || strings.Contains(c, "php_fastcgi") {
 		t.Errorf("Caddy doesn't hand blog to Apache:\n%s", c)
 	}
 	s, _ := OpenAt(t.TempDir(), true)

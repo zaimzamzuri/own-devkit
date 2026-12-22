@@ -35,6 +35,7 @@ import (
 	"time"
 
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
+	"github.com/zaimzamzuri/own-devkit/internal/files"
 )
 
 // Stack is the tools in one root folder.
@@ -45,6 +46,9 @@ type Stack struct {
 	// USB sticks are), so current\NAME isn't used: PATH points at the
 	// version in use itself, and moves when the version does.
 	NoLinks bool
+	// FreshList takes the newest signed tool list, if there's a newer one
+	// (the programs set it: it's a request to GitHub).
+	FreshList func(context.Context) error
 
 	mu       sync.Mutex
 	settings Settings
@@ -165,7 +169,7 @@ func OpenAt(root string, portable bool) (*Stack, error) {
 	if s.settings.Installed.IsZero() {
 		// one that isn't whole (edited by hand, say) is kept beside the new one
 		if b, err := os.ReadFile(s.settingsFile()); err == nil && !json.Valid(b) {
-			os.Rename(s.settingsFile(), s.settingsFile()+".broken")
+			files.Move(s.settingsFile(), s.settingsFile()+".broken")
 		}
 		s.Update(func(st *Settings) {
 			if st.Installed.IsZero() {
@@ -233,11 +237,42 @@ func (s *Stack) BinDirs(t catalog.Tool, dir string) []string {
 type Progress func(done, total int64)
 
 // Install downloads, checks and unpacks a version, then makes it the one in
-// use if the tool had none.
-func (s *Stack) Install(ctx context.Context, t catalog.Tool, b catalog.Build, progress Progress) error {
-	if err := s.installBuild(ctx, t, b, progress); err != nil {
-		return err
+// use if the tool had none. It says which it was: when a tool's makers have
+// taken b away (many keep only their newest), the newest signed list knows
+// what's there now, and b's successor comes instead.
+func (s *Stack) Install(ctx context.Context, t catalog.Tool, b catalog.Build, progress Progress) (catalog.Build, error) {
+	err := s.installBuild(ctx, t, b, progress)
+	var gone errGone
+	if errors.As(err, &gone) {
+		if nt, nb, ok := s.successor(ctx, t.Name, b); ok {
+			t, b = nt, nb
+			err = s.installBuild(ctx, t, b, progress)
+		}
 	}
+	if err != nil {
+		return b, err
+	}
+	return b, s.installNeeds(ctx, t, b, progress)
+}
+
+var getTool = catalog.Get // (a test has its own)
+
+// successor takes the newest signed tool list and finds the build that
+// took b's place. Not when the owner turned the daily look off: then
+// OWN DevKit doesn't ask by itself.
+func (s *Stack) successor(ctx context.Context, tool string, b catalog.Build) (catalog.Tool, catalog.Build, bool) {
+	if s.FreshList == nil || s.Settings().NoUpdateCheck || s.FreshList(ctx) != nil {
+		return catalog.Tool{}, b, false
+	}
+	t, err := getTool(tool)
+	if err != nil {
+		return t, b, false
+	}
+	n, err := t.Find(b.Line)
+	return t, n, err == nil && n.SHA256 != b.SHA256
+}
+
+func (s *Stack) installNeeds(ctx context.Context, t catalog.Tool, b catalog.Build, progress Progress) error {
 	// what it runs on: a PHP line phpMyAdmin still supports, then what it
 	// needs if there's none (PHP for Adminer and Composer, .NET for Garnet)
 	if b.PHP != "" {
@@ -286,7 +321,7 @@ func (s *Stack) installBuild(ctx context.Context, t catalog.Tool, b catalog.Buil
 		return err
 	}
 	os.RemoveAll(dest)
-	if err := os.Rename(tmp, dest); err != nil {
+	if err := files.Move(tmp, dest); err != nil {
 		return err
 	}
 	if err := s.afterPlace(ctx, t, dest); err != nil {
@@ -338,6 +373,11 @@ var fetchIdle, fetchPause = time.Minute, 2 * time.Second
 // errFinal is a download failure another try won't fix.
 type errFinal struct{ error }
 
+func (e errFinal) Unwrap() error { return e.error }
+
+// errGone is a download that isn't there any more, or is another file now.
+type errGone struct{ error }
+
 // fetch downloads url to path, checked against its SHA-256. A download that
 // stalls or breaks off (common on long routes to far-away servers) is tried
 // again, carrying on from what already arrived where the server allows it;
@@ -370,7 +410,7 @@ func fetch(ctx context.Context, url, path, want string, size int64, progress Pro
 		return err
 	}
 	os.Remove(path)
-	return os.Rename(part, path)
+	return files.Move(part, path)
 }
 
 // fetchTry is one try, carrying on from part when the server sends the
@@ -427,6 +467,8 @@ func fetchTry(parent context.Context, url, part, want string, size int64, progre
 		return false, fmt.Errorf("%s answered %s", url, resp.Status)
 	case resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500:
 		return false, fmt.Errorf("%s answered %s", url, resp.Status)
+	case resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone:
+		return false, errFinal{errGone{fmt.Errorf("%s answered %s", url, resp.Status)}}
 	default:
 		return false, errFinal{fmt.Errorf("%s answered %s", url, resp.Status)}
 	}
@@ -472,7 +514,7 @@ func fetchTry(parent context.Context, url, part, want string, size int64, progre
 	}
 	if got := hex.EncodeToString(h.Sum(nil)); got != want {
 		os.Remove(part)
-		return moved, errFinal{fmt.Errorf("the download doesn't match its pinned SHA-256 (got %s), so it wasn't used", got[:16])}
+		return moved, errFinal{errGone{fmt.Errorf("the download doesn't match its pinned SHA-256 (got %s), so it wasn't used", got[:16])}}
 	}
 	return moved, nil
 }
@@ -745,7 +787,7 @@ func (s *Stack) un7z(ctx context.Context, archive, dir string, strip int, progre
 		return err
 	}
 	for _, e := range entries {
-		if err := os.Rename(filepath.Join(src, e.Name()), filepath.Join(dir, e.Name())); err != nil {
+		if err := files.Move(filepath.Join(src, e.Name()), filepath.Join(dir, e.Name())); err != nil {
 			return err
 		}
 	}

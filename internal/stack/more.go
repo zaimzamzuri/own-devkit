@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
+	"github.com/zaimzamzuri/own-devkit/internal/files"
 )
 
 // ---- stack files
@@ -132,7 +133,7 @@ func (s *Stack) AddLocal(t catalog.Tool, version, src string) error {
 	if err := os.WriteFile(filepath.Join(tmp, ".own-build"), []byte(version+" your own build\n"), 0o644); err != nil {
 		return err
 	}
-	if err := os.Rename(tmp, dest); err != nil {
+	if err := files.Move(tmp, dest); err != nil {
 		return err
 	}
 	if t.Name == "php" {
@@ -159,7 +160,7 @@ func liftSingleFolder(dir string) error {
 		return err
 	}
 	for _, k := range kids {
-		if err := os.Rename(filepath.Join(inner, k.Name()), filepath.Join(dir, k.Name())); err != nil {
+		if err := files.Move(filepath.Join(inner, k.Name()), filepath.Join(dir, k.Name())); err != nil {
 			return err
 		}
 	}

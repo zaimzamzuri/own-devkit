@@ -52,6 +52,7 @@ func run(args []string) error {
 	if err != nil {
 		return err
 	}
+	st.FreshList = update.FreshList(st.KeepCatalog)
 	ctx := context.Background()
 	tool := func() (catalog.Tool, error) {
 		if len(args) < 2 {
@@ -78,7 +79,7 @@ func run(args []string) error {
 			return err
 		}
 		fmt.Printf("Installing %s %s from %s\n", t.Title, b.Version, hostOf(b.URL))
-		err = st.Install(ctx, t, b, bar)
+		b, err = st.Install(ctx, t, b, bar)
 		fmt.Println()
 		if err != nil {
 			return err
@@ -333,10 +334,7 @@ func run(args []string) error {
 		fmt.Printf("Your %s %s is added. In use: %s\n", t.Title, arg(2), st.Active(t.Name))
 	case "catalog":
 		if arg(1) == "update" {
-			data, sig, err := update.FetchCatalog(ctx)
-			if err == nil {
-				err = st.KeepCatalog(data, sig)
-			}
+			err := st.FreshList(ctx)
 			switch {
 			case errors.Is(err, catalog.ErrNotNewer):
 				fmt.Println("The tool list in use is the newest.")
@@ -396,7 +394,7 @@ func setUp(ctx context.Context, st *stack.Stack, wants []want, start []string) e
 				return err
 			}
 			fmt.Printf("Installing %s %s\n", w.tool.Title, b.Version)
-			err = st.Install(ctx, w.tool, b, bar)
+			b, err = st.Install(ctx, w.tool, b, bar)
 			fmt.Println()
 			if err != nil {
 				return err

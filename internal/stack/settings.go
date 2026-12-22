@@ -8,11 +8,11 @@ package stack
 import (
 	"encoding/json"
 	"errors"
-	"io/fs"
 	"os"
 	"path/filepath"
-	"runtime"
 	"time"
+
+	"github.com/zaimzamzuri/own-devkit/internal/files"
 )
 
 // settingsMark is settings.json as this program last read it.
@@ -124,16 +124,8 @@ func (s *Stack) save() error {
 	if err != nil {
 		return err
 	}
-	for i := 0; ; i++ {
-		err = os.Rename(tmp, s.settingsFile())
-		// Windows says no while another program reads it
-		if err == nil || runtime.GOOS != "windows" || errors.Is(err, fs.ErrNotExist) || i == 80 {
-			break
-		}
-		time.Sleep(25 * time.Millisecond)
-	}
 	s.seen = settingsMark{}
-	return err
+	return files.Move(tmp, s.settingsFile()) // another program may be reading it
 }
 
 // lock has the kit's programs do something one at a time, across all of

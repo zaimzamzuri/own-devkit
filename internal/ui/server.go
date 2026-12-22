@@ -29,6 +29,7 @@ import (
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
 	"github.com/zaimzamzuri/own-devkit/internal/project"
 	"github.com/zaimzamzuri/own-devkit/internal/stack"
+	"github.com/zaimzamzuri/own-devkit/internal/update"
 )
 
 //go:embed web
@@ -73,6 +74,7 @@ func Start(ctx context.Context, st *stack.Stack, version string) (string, error)
 		return "", err
 	}
 	s := &Server{stack: st, token: randomHex(24), addr: ln.Addr().String(), version: version, jobs: map[string]*job{}, busy: map[string]bool{}}
+	st.FreshList = update.FreshList(st.KeepCatalog)
 	srv := &http.Server{Handler: s.routes(), ReadHeaderTimeout: 10 * time.Second}
 	current = s
 	go srv.Serve(ln)
@@ -336,7 +338,8 @@ func (s *Server) install(r *http.Request) (any, error) {
 	}
 	return s.startJob(t.Name, "Installing "+t.Title+" "+b.Version, func(j *job, progress stack.Progress) error {
 		j.Step = "Downloading from " + hostOf(b.URL)
-		return s.stack.Install(context.Background(), t, b, progress)
+		_, err := s.stack.Install(context.Background(), t, b, progress)
+		return err
 	})
 }
 

@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
+	"github.com/zaimzamzuri/own-devkit/internal/files"
 	"github.com/zaimzamzuri/own-devkit/internal/project"
 )
 
@@ -359,7 +360,7 @@ func rewrite(file string, r io.Reader, in *os.File) error {
 		err = e
 	}
 	if err == nil {
-		err = os.Rename(tmp, file)
+		err = files.Move(tmp, file)
 	}
 	if err != nil {
 		os.Remove(tmp)

@@ -194,7 +194,7 @@ func (s *Server) cloneProject(r *http.Request) (any, error) {
 		if s.stack.Active("git") == "" {
 			if t, err := catalog.Get("git"); err == nil {
 				j.Step = "Getting Git"
-				if err := s.stack.Install(ctx, t, mustNewest(t), progress); err != nil {
+				if _, err := s.stack.Install(ctx, t, mustNewest(t), progress); err != nil {
 					return err
 				}
 			}

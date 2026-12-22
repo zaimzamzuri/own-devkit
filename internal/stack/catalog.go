@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
+	"github.com/zaimzamzuri/own-devkit/internal/files"
 )
 
 func (s *Stack) catalogFiles() (string, string) {
@@ -63,8 +64,8 @@ func (s *Stack) KeepCatalog(data, sig []byte) error {
 			return err
 		}
 	}
-	if err := os.Rename(sigFile+".new", sigFile); err != nil {
+	if err := files.Move(sigFile+".new", sigFile); err != nil {
 		return err
 	}
-	return os.Rename(list+".new", list)
+	return files.Move(list+".new", list)
 }

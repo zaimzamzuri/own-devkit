@@ -221,6 +221,18 @@ func FetchCatalog(ctx context.Context) (data, sig []byte, err error) {
 	return data, sig, nil
 }
 
+// FreshList fetches the signed tool list and hands it to keep, which checks
+// it and takes it if it's newer (a kit's KeepCatalog).
+func FreshList(keep func(data, sig []byte) error) func(context.Context) error {
+	return func(ctx context.Context) error {
+		data, sig, err := FetchCatalog(ctx)
+		if err != nil {
+			return err
+		}
+		return keep(data, sig)
+	}
+}
+
 func small(ctx context.Context, url string) (string, error) {
 	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	req.Header.Set("User-Agent", userAgent)

@@ -102,10 +102,8 @@ func (s *Stack) ensureTool(ctx context.Context, t catalog.Tool, min string, prog
 	if pick == nil {
 		return "", fmt.Errorf("it needs %s %s or newer, and OWN DevKit's newest is older", t.Title, min)
 	}
-	if err := s.Install(ctx, t, *pick, progress); err != nil {
-		return "", err
-	}
-	return pick.Version, nil
+	b, err := s.Install(ctx, t, *pick, progress)
+	return b.Version, err
 }
 
 // pin keeps the version a project uses when it isn't the one in use.

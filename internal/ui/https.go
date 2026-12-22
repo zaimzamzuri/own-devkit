@@ -41,7 +41,7 @@ func (s *Server) setPHPServer(r *http.Request) (any, error) {
 			if err != nil {
 				return err
 			}
-			if err := s.stack.Install(ctx, t, b, progress); err != nil {
+			if _, err := s.stack.Install(ctx, t, b, progress); err != nil {
 				return err
 			}
 		}

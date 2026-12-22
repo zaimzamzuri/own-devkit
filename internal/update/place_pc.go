@@ -15,6 +15,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/zaimzamzuri/own-devkit/internal/files"
 )
 
 const (
@@ -89,7 +91,7 @@ func Swap(from, to string) error {
 		for i := len(done) - 1; i >= 0; i-- {
 			os.Remove(done[i].dst)
 			if done[i].old != "" {
-				os.Rename(done[i].old, done[i].dst)
+				files.Move(done[i].old, done[i].dst)
 			}
 		}
 	}
@@ -102,7 +104,7 @@ func Swap(from, to string) error {
 		if _, err := os.Stat(dst); err == nil {
 			m.old = dst + ".old"
 			os.Remove(m.old) // a previous update's
-			if err := os.Rename(dst, m.old); err != nil {
+			if err := files.Move(dst, m.old); err != nil {
 				undo()
 				return fmt.Errorf("couldn't move the old %s aside (is the folder read-only?): %w", e.Name(), err)
 			}

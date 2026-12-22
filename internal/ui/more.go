@@ -62,7 +62,7 @@ func (s *Server) setUp(j *job, progress stack.Progress, wants []want, start []st
 			s.mu.Lock()
 			j.Step, j.Done, j.Total = "Installing "+w.tool.Title+" "+b.Version, 0, 0
 			s.mu.Unlock()
-			if err := s.stack.Install(ctx, w.tool, b, progress); err != nil {
+			if b, err = s.stack.Install(ctx, w.tool, b, progress); err != nil {
 				return fmt.Errorf("%s: %w", w.tool.Title, err)
 			}
 			v = b.Version

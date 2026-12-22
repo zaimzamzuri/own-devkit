@@ -82,7 +82,8 @@ func (s *Stack) ensurePHPUpTo(ctx context.Context, maxLine string, progress Prog
 	if err != nil {
 		return err
 	}
-	return s.Install(ctx, t, b, progress)
+	_, err = s.Install(ctx, t, b, progress)
+	return err
 }
 
 // toolSites are the database browsers to serve: installed, with a PHP to

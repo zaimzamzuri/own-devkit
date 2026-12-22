@@ -22,6 +22,7 @@ import (
 	"strings"
 
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
+	"github.com/zaimzamzuri/own-devkit/internal/files"
 )
 
 // editorPlaced readies a freshly unpacked version of an editor.
@@ -32,7 +33,7 @@ func (s *Stack) editorPlaced(t catalog.Tool, dir string) error {
 		// settings kept when the last version was removed come back
 		if saved := s.DataDir(t.Name); fileExists(saved) && s.Active(t.Name) == "" {
 			os.RemoveAll(data)
-			if err := os.Rename(saved, data); err != nil {
+			if err := files.Move(saved, data); err != nil {
 				return fmt.Errorf("couldn't bring back your %s settings: %w", t.Title, err)
 			}
 		}
@@ -60,12 +61,12 @@ func (s *Stack) moveEditorData(t catalog.Tool, from, to string) error {
 	stock := dst + ".stock"
 	os.RemoveAll(stock)
 	if fileExists(dst) {
-		if err := os.Rename(dst, stock); err != nil {
+		if err := files.Move(dst, stock); err != nil {
 			return fmt.Errorf("close %s first: %w", t.Title, err)
 		}
 	}
-	if err := os.Rename(src, dst); err != nil {
-		os.Rename(stock, dst)
+	if err := files.Move(src, dst); err != nil {
+		files.Move(stock, dst)
 		return fmt.Errorf("close %s first, so its settings can move to %s: %w", t.Title, to, err)
 	}
 	os.RemoveAll(stock)
@@ -84,7 +85,7 @@ func (s *Stack) keepEditorData(t catalog.Tool, version string) error {
 	dst := s.DataDir(t.Name)
 	os.RemoveAll(dst)
 	os.MkdirAll(filepath.Dir(dst), 0o755)
-	if err := os.Rename(src, dst); err != nil {
+	if err := files.Move(src, dst); err != nil {
 		return fmt.Errorf("close %s first, so its settings can be kept: %w", t.Title, err)
 	}
 	return nil

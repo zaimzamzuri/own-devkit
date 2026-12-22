@@ -244,10 +244,9 @@ func caddyfile(data string, port, https int, sites []webSite, php map[string][]s
 	}
 	logTo := fmt.Sprintf("\tlog {\n\t\toutput file %s {\n\t\t\troll_size 10MiB\n\t\t\troll_keep 2\n\t\t}\n\t\tformat json\n\t}\n", q(filepath.Join(data, "access.log")))
 	handle := func(b *strings.Builder, w webSite) {
+		runs := w.Serve == "php" && len(php[w.PHP]) > 0
 		if w.Serve != "proxy" {
-			// .env, .git and the like are nobody's to read, least of all
-			// through a public link
-			b.WriteString("\t@hidden {\n\t\tpath */.*\n\t\tnot path /.well-known/*\n\t}\n\trespond @hidden 404\n")
+			b.WriteString(guard(w, runs))
 		}
 		if w.Apache > 0 {
 			// Apache serves it (its .htaccess rules work), told by the
@@ -262,17 +261,8 @@ func caddyfile(data string, port, https int, sites []webSite, php map[string][]s
 			fmt.Fprintf(b, "\treverse_proxy 127.0.0.1:%d {\n\t\theader_up Host {upstream_hostport}\n\t}\n", w.Proxy)
 		default:
 			fmt.Fprintf(b, "\troot * %s\n\tencode gzip\n", q(w.Root))
-			if w.Serve == "php" && len(php[w.PHP]) > 0 {
+			if runs {
 				fmt.Fprintf(b, "\tphp_fastcgi %s\n", strings.Join(php[w.PHP], " "))
-			} else {
-				// PHP that nothing runs is never shown as text (there may be
-				// passwords in it), nor by a name Windows takes for the
-				// same: wp-config.php. and "wp-config.php "
-				const say = `"This page needs PHP: press Run on the project in OWN DevKit, and it's added." 503`
-				b.WriteString("\t@php path_regexp \"(?i)\\.(php|phtml)[. ]*(/|$)\"\n\trespond @php " + say + "\n")
-				if w.NoPHP {
-					b.WriteString("\trespond / " + say + "\n")
-				}
 			}
 			b.WriteString("\tfile_server\n")
 		}
@@ -326,6 +316,25 @@ func siteName(folder string) string {
 		}
 	}
 	return strings.Trim(string(out), "-")
+}
+
+// guard keeps back what's nobody's to read, least of all through a public
+// link: .env, .git and other hidden names, and PHP's source where nothing
+// runs it (there may be passwords in it), also by a name Windows takes for
+// the same: wp-config.php. and "wp-config.php ". Short names such as ENV~1
+// are refused by Caddy itself, and by Apache's own rules.
+func guard(w webSite, runs bool) string {
+	g := "\t@hidden {\n\t\tpath */.*\n\t\tnot path /.well-known /.well-known/*\n\t}\n\trespond @hidden 404\n" +
+		"\t@inside path_regexp ^/\\.well-known/(.*/)?\\.\n\trespond @inside 404\n"
+	if runs {
+		return g + "\t@phtml path_regexp \"(?i)\\.(phtml|pht)[. ]*(/|$)\"\n\trespond @phtml \"PHP runs the files here that end in .php, not .phtml.\" 404\n"
+	}
+	const say = `"This page needs PHP: press Run on the project in OWN DevKit, and it's added." 503`
+	g += "\t@php path_regexp \"(?i)\\.(php|phtml|pht)[. ]*(/|$)\"\n\trespond @php " + say + "\n"
+	if w.NoPHP {
+		g += "\trespond / " + say + "\n"
+	}
+	return g
 }
 
 // SiteURL is where a project is served (over HTTPS when that's on).

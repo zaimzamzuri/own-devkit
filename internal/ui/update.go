@@ -102,10 +102,7 @@ func (s *Server) refreshTools(ctx context.Context) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	data, sig, err := update.FetchCatalog(ctx)
-	if err == nil {
-		err = s.stack.KeepCatalog(data, sig)
-	}
+	err := s.stack.FreshList(ctx)
 	if errors.Is(err, catalog.ErrNotNewer) || errors.Is(err, update.ErrNoCatalog) {
 		err = nil
 	}
