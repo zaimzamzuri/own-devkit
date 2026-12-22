@@ -74,6 +74,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     private var window: NSWindow?
     private var web: WKWebView?
     private var tray: NSStatusItem?
+    private var told: NSPopover?
     private let state = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private var backup: NSMenuItem!, login: NSMenuItem!
     private var trayOn = true, look = "", wanted = !arguments.contains("--tray"), leaving = false
@@ -320,6 +321,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         p.contentViewController = c
         p.behavior = .transient
         p.show(relativeTo: b.bounds, of: b, preferredEdge: .minY)
+        told = p
         DispatchQueue.main.asyncAfter(deadline: .now() + 8) { p.close() }
     }
 
@@ -345,10 +347,12 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     // The page's process ended (the Mac was short of memory): load it again.
     func webViewWebContentProcessDidTerminate(_ v: WKWebView) { if let page { v.load(URLRequest(url: page)) } }
 
+    // An open question never stands in the way of Quit, or of an update.
     private func ask(_ text: String, _ buttons: [String], _ done: @escaping (Bool) -> Void) {
         let a = NSAlert()
         a.messageText = text
         buttons.forEach { a.addButton(withTitle: $0) }
+        a.window.preventsApplicationTerminationWhenModal = false
         guard let window else { done(false); return }
         a.beginSheetModal(for: window) { done($0 == .alertFirstButtonReturn) }
     }
@@ -366,6 +370,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         o.canChooseFiles = true
         o.canChooseDirectories = p.allowsDirectories
         o.allowsMultipleSelection = p.allowsMultipleSelection
+        o.preventsApplicationTerminationWhenModal = false
         guard let window else { completionHandler(nil); return }
         o.beginSheetModal(for: window) { completionHandler($0 == .OK ? o.urls : nil) }
     }
@@ -415,7 +420,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
                 did((self.tray?.menu?.items ?? []).map { $0.isSeparatorItem ? "--" : "\($0.title)\($0.isEnabled ? "" : " (off)")\($0.state == .on ? " (on)" : "")\($0.isHidden ? " (hidden)" : "")" }.joined(separator: "\n"))
             }
-        case "state": did("window \(window != nil) tray \(tray != nil) dock \(NSApp.activationPolicy() == .regular) look \(look) dark \(isDark(window?.effectiveAppearance ?? NSApp.effectiveAppearance)) sheets \(window?.sheets.count ?? 0)")
+        case "state": did("window \(window != nil) tray \(tray != nil) dock \(NSApp.activationPolicy() == .regular) look \(look) dark \(isDark(window?.effectiveAppearance ?? NSApp.effectiveAppearance)) sheets \(window?.sheets.count ?? 0) note \(told?.isShown ?? false)")
+        case "answer": // the question on the window: ok or cancel
+            guard let window, let s = window.sheets.first else { did("no question"); return }
+            window.endSheet(s, returnCode: w.last == "ok" ? .alertFirstButtonReturn : .alertSecondButtonReturn)
+            did("ok")
         case "js":
             guard let web else { did("no window"); return }
             web.callAsyncJavaScript(w.count > 1 ? w[1] : "", arguments: [:], in: nil, in: .page) { r in
@@ -426,6 +435,12 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             }
         case "shot":
             guard w.count == 2, let web, let window else { did("no window"); return }
+            if let v = window.sheets.first?.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) { // a question, by itself
+                v.cacheDisplay(in: v.bounds, to: rep)
+                try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: w[1]))
+                did("the question")
+                return
+            }
             web.takeSnapshot(with: nil) { image, _ in
                 // the page as it's drawn, under the window's own title bar
                 guard let image, let frame = window.contentView?.superview, let rep = frame.bitmapImageRepForCachingDisplay(in: frame.bounds) else { did("no picture"); return }
