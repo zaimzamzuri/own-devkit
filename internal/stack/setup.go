@@ -80,7 +80,15 @@ func gitCommand(dir string) error {
 			return err
 		}
 	}
-	return nil
+	// It comes with the helper that signs you in to GitHub and others in
+	// your browser and keeps that in the Mac's keychain, but doesn't use it
+	// unless told, as Git for Windows is.
+	conf := filepath.Join(dir, "etc", "gitconfig")
+	b, err := os.ReadFile(conf)
+	if err != nil || !fileExists(filepath.Join(dir, "libexec", "git-core", "git-credential-manager")) || strings.Contains(string(b), "helper = manager") {
+		return nil
+	}
+	return os.WriteFile(conf, append(b, "\n# from OWN DevKit: sign in in the browser\n[credential]\n\thelper = manager\n"...), 0o644)
 }
 
 // afterPlace runs once a version is in its final folder.
