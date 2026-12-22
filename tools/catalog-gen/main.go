@@ -341,7 +341,9 @@ func mariadb() []catalog.Build {
 		for v, r := range rel.Releases {
 			for _, f := range r.Files {
 				if strings.HasSuffix(f.Name, "-winx64.zip") && !strings.Contains(f.Name, "debug") {
-					out = append(out, catalog.Build{Version: v, Line: m.ID, Format: "zip", Strip: 1, URL: f.URL, SHA256: f.Checksum.SHA256})
+					// MariaDB's list writes http://, which OWN DevKit doesn't take from a signed list
+					url := strings.Replace(f.URL, "http://", "https://", 1)
+					out = append(out, catalog.Build{Version: v, Line: m.ID, Format: "zip", Strip: 1, URL: url, SHA256: f.Checksum.SHA256})
 				}
 			}
 		}

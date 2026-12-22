@@ -308,7 +308,7 @@
         {
           "version": "12.3.4",
           "line": "12.3",
-          "url": "http://downloads.mariadb.org/rest-api/mariadb/12.3.4/mariadb-12.3.4-winx64.zip",
+          "url": "https://downloads.mariadb.org/rest-api/mariadb/12.3.4/mariadb-12.3.4-winx64.zip",
           "sha256": "178020ae8ff7d0caf77b5a3ad7e33e574e13001352d31b02503f97224e4b1f77",
           "format": "zip",
           "strip": 1
@@ -316,7 +316,7 @@
         {
           "version": "11.8.10",
           "line": "11.8",
-          "url": "http://downloads.mariadb.org/rest-api/mariadb/11.8.10/mariadb-11.8.10-winx64.zip",
+          "url": "https://downloads.mariadb.org/rest-api/mariadb/11.8.10/mariadb-11.8.10-winx64.zip",
           "sha256": "05d04b46763ea3dc9111bfc82dc061e0a158c682a73d31ba34b13f2653c88d17",
           "format": "zip",
           "strip": 1
