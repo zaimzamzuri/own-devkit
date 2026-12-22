@@ -413,7 +413,7 @@ This is what's different from Windows:
 
 | | On a Mac |
 |---|---|
-| **PHP** 8.6 · 8.5 · 8.4 · 8.3 · 8.2 | PHP has no official build for Macs, so [this repository builds it](.github/workflows/php-mac.yml), with Xdebug, from the source php.net publishes, on GitHub's own Macs. A new PHP is picked up within a day, and each build runs through its own checks before it's published. |
+| **PHP** 8.6 · 8.5 · 8.4 · 8.3 · 8.2 | PHP has no official build for Macs, so [this repository builds it](.github/workflows/php-mac.yml), with Xdebug (8.6 gets it once Xdebug is ready for 8.6), from the source php.net publishes, on GitHub's own Macs. A new PHP is picked up within a day, and each build runs through its own checks before it's published. |
 | **MariaDB** 12.3 · 11.8 | [Built the same way](.github/workflows/mariadb-mac.yml), from MariaDB's source. |
 | **PostgreSQL**, **MySQL**, **Node.js**, **Go**, **Java**, **Bun**, **Deno**, **Garnet**, **SQLite**, **Mailpit**, **Caddy**, **restic** and the rest | Their makers' own builds for Apple silicon. |
 | **Python** 3.15 · 3.14 · 3.13 | [python-build-standalone](https://github.com/astral-sh/python-build-standalone)'s builds: python.org's own needs an administrator to install. |

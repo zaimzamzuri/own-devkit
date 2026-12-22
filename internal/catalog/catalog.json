@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-01",
+  "generated": "2026-12-22T22:12:02Z",
   "tools": [
     {
       "name": "php",
@@ -13,53 +13,53 @@
       ],
       "versions": [
         {
-          "version": "8.6.0",
+          "version": "8.6.1",
           "line": "8.6",
-          "url": "https://windows.php.net/downloads/releases/php-8.6.0-nts-Win32-vs18-x64.zip",
+          "url": "https://windows.php.net/downloads/releases/php-8.6.1-nts-Win32-vs18-x64.zip",
           "mirrors": [
-            "https://windows.php.net/downloads/releases/archives/php-8.6.0-nts-Win32-vs18-x64.zip"
+            "https://windows.php.net/downloads/releases/archives/php-8.6.1-nts-Win32-vs18-x64.zip"
           ],
-          "sha256": "d4783fffe1f4ab072600daff1622a7a2df936957a787a338c59e3dbd4d846d98",
+          "sha256": "48dc7691fd204713785e348f1556abf799524ef53694d5b237de388342dbe397",
           "format": "zip"
         },
         {
-          "version": "8.5.13",
+          "version": "8.5.14",
           "line": "8.5",
-          "url": "https://windows.php.net/downloads/releases/php-8.5.13-nts-Win32-vs17-x64.zip",
+          "url": "https://windows.php.net/downloads/releases/php-8.5.14-nts-Win32-vs17-x64.zip",
           "mirrors": [
-            "https://windows.php.net/downloads/releases/archives/php-8.5.13-nts-Win32-vs17-x64.zip"
+            "https://windows.php.net/downloads/releases/archives/php-8.5.14-nts-Win32-vs17-x64.zip"
           ],
-          "sha256": "4ae6c72bc0ca4f6b8f3e9b107874bae0135699f3aabe6c26a1f6103d040eea97",
+          "sha256": "4cebe0d74f4945e2713062466d5d7cd32c50868ea38bc5606fe95360d582d8ae",
           "format": "zip"
         },
         {
-          "version": "8.4.28",
+          "version": "8.4.29",
           "line": "8.4",
-          "url": "https://windows.php.net/downloads/releases/php-8.4.28-nts-Win32-vs17-x64.zip",
+          "url": "https://windows.php.net/downloads/releases/php-8.4.29-nts-Win32-vs17-x64.zip",
           "mirrors": [
-            "https://windows.php.net/downloads/releases/archives/php-8.4.28-nts-Win32-vs17-x64.zip"
+            "https://windows.php.net/downloads/releases/archives/php-8.4.29-nts-Win32-vs17-x64.zip"
           ],
-          "sha256": "c1f9280588b7b6ad7b518969022f0b0175f106fab9d0639ad0e4ce7cd47ac1ed",
+          "sha256": "ed349675f2a8d34dd19867285465ee594e24157c4969c1fe7538366892f0eaa6",
           "format": "zip"
         },
         {
-          "version": "8.3.37",
+          "version": "8.3.38",
           "line": "8.3",
-          "url": "https://windows.php.net/downloads/releases/php-8.3.37-nts-Win32-vs16-x64.zip",
+          "url": "https://windows.php.net/downloads/releases/php-8.3.38-nts-Win32-vs16-x64.zip",
           "mirrors": [
-            "https://windows.php.net/downloads/releases/archives/php-8.3.37-nts-Win32-vs16-x64.zip"
+            "https://windows.php.net/downloads/releases/archives/php-8.3.38-nts-Win32-vs16-x64.zip"
           ],
-          "sha256": "38808a798485e1c0938dfcce7e942131415fc6c7834f83a5a85a4c4edb5539d6",
+          "sha256": "609140c75d5a7af995ab350be3f5a0013940b9c36bfb5d7396ce11c94a50ca03",
           "format": "zip"
         },
         {
-          "version": "8.2.36",
+          "version": "8.2.37",
           "line": "8.2",
-          "url": "https://windows.php.net/downloads/releases/php-8.2.36-nts-Win32-vs16-x64.zip",
+          "url": "https://windows.php.net/downloads/releases/php-8.2.37-nts-Win32-vs16-x64.zip",
           "mirrors": [
-            "https://windows.php.net/downloads/releases/archives/php-8.2.36-nts-Win32-vs16-x64.zip"
+            "https://windows.php.net/downloads/releases/archives/php-8.2.37-nts-Win32-vs16-x64.zip"
           ],
-          "sha256": "0b541b7e9db3c55b9324f3f1f30f084a340657d1b57ca4f7a3acaca6b2e8a799",
+          "sha256": "bd1a97d7330c7d4561a20cd632b8b52241570d63e191015451549062f724d4e7",
           "format": "zip"
         },
         {
@@ -89,10 +89,10 @@
       ],
       "versions": [
         {
-          "version": "2.11.3",
+          "version": "2.11.4",
           "line": "2",
-          "url": "https://getcomposer.org/download/2.11.3/composer.phar",
-          "sha256": "04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec",
+          "url": "https://getcomposer.org/download/2.11.4/composer.phar",
+          "sha256": "564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de",
           "format": "file",
           "file": "composer.phar"
         }
@@ -110,26 +110,26 @@
       ],
       "versions": [
         {
-          "version": "26.14.0",
+          "version": "26.15.1",
           "line": "26",
-          "url": "https://nodejs.org/dist/v26.14.0/node-v26.14.0-win-x64.zip",
-          "sha256": "3a86e25cddbf8d669289f91130c59ba6b0d4a0f4726a5a1d85f26ea50806920c",
+          "url": "https://nodejs.org/dist/v26.15.1/node-v26.15.1-win-x64.zip",
+          "sha256": "d2547f11d5f9b9d227c73ae32ce7c47ea9acfdf1fe77421268909c5e0c37de1e",
           "format": "zip",
           "strip": 1
         },
         {
-          "version": "24.23.0",
+          "version": "24.24.0",
           "line": "24",
-          "url": "https://nodejs.org/dist/v24.23.0/node-v24.23.0-win-x64.zip",
-          "sha256": "7f8cb5585b380e593928948c25f94dedea987f5f5a8d51fbbf3b2a1511cc8772",
+          "url": "https://nodejs.org/dist/v24.24.0/node-v24.24.0-win-x64.zip",
+          "sha256": "97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc",
           "format": "zip",
           "strip": 1
         },
         {
-          "version": "22.23.5",
+          "version": "22.24.0",
           "line": "22",
-          "url": "https://nodejs.org/dist/v22.23.5/node-v22.23.5-win-x64.zip",
-          "sha256": "4a191082e9706866830379d577d2cc8a50c776fcd9436a8d061b063ed0d9a0e3",
+          "url": "https://nodejs.org/dist/v22.24.0/node-v22.24.0-win-x64.zip",
+          "sha256": "4263b6f719b291ceec663d4416100e745429f3981e76eb97d362409e635e3366",
           "format": "zip",
           "strip": 1
         }
@@ -147,13 +147,13 @@
       ],
       "versions": [
         {
-          "version": "1.4.5",
+          "version": "1.5.0",
           "line": "1",
-          "url": "https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-windows-x64.zip",
-          "sha256": "815ab45ec7f549abf87e6869584b506eab088e24225683957b7e150b47d6de30",
+          "url": "https://github.com/oven-sh/bun/releases/download/bun-v1.5.0/bun-windows-x64.zip",
+          "sha256": "a0d14cdac6a3b97cb232fa0786fd371f2634241067e3e6b7f0ed73dcb3054511",
           "format": "zip",
           "strip": 1,
-          "size": 54437990
+          "size": 81664439
         }
       ]
     },
@@ -169,12 +169,12 @@
       ],
       "versions": [
         {
-          "version": "2.9.8",
+          "version": "2.9.10",
           "line": "2",
-          "url": "https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-pc-windows-msvc.zip",
-          "sha256": "cba84b26e0df5ae7f74fc66b86a95b866872a86292ebd84fa1e959927edd93bf",
+          "url": "https://github.com/denoland/deno/releases/download/v2.9.10/deno-x86_64-pc-windows-msvc.zip",
+          "sha256": "a450f28de01bcad49005eb4a1963883e871c19a0a1f642292882e5d079f3482d",
           "format": "zip",
-          "size": 42917472
+          "size": 44231544
         }
       ]
     },
@@ -191,22 +191,22 @@
       ],
       "versions": [
         {
-          "version": "3.15.2",
+          "version": "3.15.3",
           "line": "3.15",
-          "url": "https://api.nuget.org/v3-flatcontainer/python/3.15.2/python.3.15.2.nupkg",
-          "sha256": "294f5ed7ab97148fcbb57b8c06ba428f6d282c2bbaa266dbe3137284497998f0",
+          "url": "https://api.nuget.org/v3-flatcontainer/python/3.15.3/python.3.15.3.nupkg",
+          "sha256": "eab0df8436d8edef599d8fabdc24364698441c26e066aa8428d29dba0c6de7b4",
           "format": "zip",
           "prefix": "tools/",
-          "size": 16672834
+          "size": 16905808
         },
         {
-          "version": "3.14.10",
+          "version": "3.14.11",
           "line": "3.14",
-          "url": "https://api.nuget.org/v3-flatcontainer/python/3.14.10/python.3.14.10.nupkg",
-          "sha256": "f54ba67c9951c3d773ea47d2bb095150c037c399f0423a968bcda22809241784",
+          "url": "https://api.nuget.org/v3-flatcontainer/python/3.14.11/python.3.14.11.nupkg",
+          "sha256": "8a4fa1ea5416120d30b6488ac4757cd0ccca3f132e3b7da22d696ccad30090ae",
           "format": "zip",
           "prefix": "tools/",
-          "size": 15589216
+          "size": 15875752
         },
         {
           "version": "3.13.17",
@@ -231,22 +231,22 @@
       ],
       "versions": [
         {
-          "version": "1.27.4",
+          "version": "1.27.5",
           "line": "1.27",
-          "url": "https://go.dev/dl/go1.27.4.windows-amd64.zip",
-          "sha256": "178ab98950ac69ab25069307dc6ade79f3816e414cce95b4da166a115cde1e7e",
+          "url": "https://go.dev/dl/go1.27.5.windows-amd64.zip",
+          "sha256": "d32fac0b088b92c35df5c230fd5e8a71f3b68c5196c5c53dd349cbcb989e1847",
           "format": "zip",
           "strip": 1,
-          "size": 79077744
+          "size": 79174232
         },
         {
-          "version": "1.26.11",
+          "version": "1.26.12",
           "line": "1.26",
-          "url": "https://go.dev/dl/go1.26.11.windows-amd64.zip",
-          "sha256": "71ae086f0137e665f855a811cc119152b6a783e0bbc1b906e709f46d80141eb0",
+          "url": "https://go.dev/dl/go1.26.12.windows-amd64.zip",
+          "sha256": "9c7ccefaccc9865cc5493fb02f6eddc053d45acbc6e86f30ab6c400613d7fcf4",
           "format": "zip",
           "strip": 1,
-          "size": 75074581
+          "size": 75203661
         }
       ]
     },
@@ -359,27 +359,88 @@
       ]
     },
     {
-      "name": "wpcli",
-      "title": "WP-CLI",
-      "kind": "tool",
-      "description": "WordPress's command line: wp, in a project's terminal. OWN DevKit uses it too, to move a WordPress site's database to and from your server: it changes the site's address everywhere in the database, PHP's serialized settings included.",
-      "homepage": "https://wp-cli.org",
-      "license": "MIT",
+      "name": "ruby",
+      "title": "Ruby",
+      "kind": "language",
+      "description": "Ruby from RubyInstaller, the Windows build the Ruby community uses, with gem and Bundler. For Rails, Sinatra and any Rack app. Gems with C code in them are compiled with MSYS2, which OWN DevKit adds for the Ruby projects that need it.",
+      "homepage": "https://rubyinstaller.org",
+      "license": "Ruby or BSD-2-Clause",
       "bin": [
-        ""
-      ],
-      "needs": [
-        "php"
+        "bin"
       ],
       "versions": [
         {
-          "version": "2.12.0",
-          "line": "2",
-          "url": "https://github.com/wp-cli/wp-cli/releases/download/v2.12.0/wp-cli-2.12.0.phar",
-          "sha256": "ce34ddd838f7351d6759068d09793f26755463b4a4610a5a5c0a97b68220d85c",
-          "format": "file",
-          "file": "wp-cli.phar",
-          "size": 7142777
+          "version": "4.0.10",
+          "line": "4.0",
+          "url": "https://github.com/oneclick/rubyinstaller2/releases/download/RubyInstaller-4.0.10-1/rubyinstaller-4.0.10-1-x64.7z",
+          "sha256": "0d8f693bb4027378d2c92c285c0bb405f9825623bfbf2caad0d52acabbd4978c",
+          "format": "7z",
+          "strip": 1,
+          "size": 17776622
+        },
+        {
+          "version": "3.4.13",
+          "line": "3.4",
+          "url": "https://github.com/oneclick/rubyinstaller2/releases/download/RubyInstaller-3.4.13-1/rubyinstaller-3.4.13-1-x64.7z",
+          "sha256": "228d698c2311dee6207017634faac64a07b7208cdc7a6a50972c4b19d9153a42",
+          "format": "7z",
+          "strip": 1,
+          "size": 16051693
+        }
+      ]
+    },
+    {
+      "name": "msys2",
+      "title": "MSYS2",
+      "kind": "tool",
+      "description": "The compilers and build tools Ruby's gems with C code in them are built with (Rails' puma, bootsnap and more), set up as RubyInstaller's ridk install does: MSYS2's UCRT64 GCC, make and friends. Ruby finds it in the kit; it isn't put on PATH.",
+      "homepage": "https://www.msys2.org",
+      "license": "BSD-3-Clause, and each package its own",
+      "bin": [],
+      "versions": [
+        {
+          "version": "2026.12.16",
+          "line": "2026",
+          "url": "https://github.com/msys2/msys2-installer/releases/download/2026-12-16/msys2-base-x86_64-20261216.tar.xz",
+          "sha256": "4fc0648206189b7a97146dcd52ab305e26f64475910d7933f2e905d3d5c2b702",
+          "format": "tar.xz",
+          "strip": 1,
+          "size": 43212840
+        }
+      ]
+    },
+    {
+      "name": "mysql",
+      "title": "MySQL",
+      "kind": "database",
+      "description": "Oracle's MySQL, for apps that need MySQL itself rather than MariaDB. User root, no password, on this PC only. On 3306 like MariaDB: give one of them another port to run both.",
+      "homepage": "https://dev.mysql.com",
+      "license": "GPL-2.0",
+      "bin": [
+        "bin"
+      ],
+      "service": {
+        "port": 3306,
+        "note": "Host 127.0.0.1, port {port}, user root, no password"
+      },
+      "versions": [
+        {
+          "version": "9.7.4",
+          "line": "9.7",
+          "url": "https://cdn.mysql.com/Downloads/MySQL-9.7/mysql-9.7.4-winx64.zip",
+          "sha256": "641bdaf01004927194c561b956f14f915a3166c9b0f9b1b5464ae63152bf4b96",
+          "format": "zip",
+          "strip": 1,
+          "size": 344052123
+        },
+        {
+          "version": "8.4.13",
+          "line": "8.4",
+          "url": "https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-8.4.13-winx64.zip",
+          "sha256": "e9cd98b1d23f122987b1afca26ad942efec5891481103d48ae3cde237fa3ea54",
+          "format": "zip",
+          "strip": 1,
+          "size": 281154912
         }
       ]
     },
@@ -447,98 +508,12 @@
       "bin": [],
       "versions": [
         {
-          "version": "2.4.71",
+          "version": "2.4.72",
           "line": "2.4",
-          "url": "https://www.apachelounge.com/download/VS18/binaries/httpd-2.4.71-261112-Win64-VS18.zip",
-          "sha256": "44961a929dff16b767b3adbcea55760a942a00239b2891dc55806be34029e1fc",
+          "url": "https://www.apachelounge.com/download/VS18/binaries/httpd-2.4.72-261209-Win64-VS18.zip",
+          "sha256": "12940ba85884332b3cbf6c0e3b03dd74819087df6bc42032b4105b7d847c61a2",
           "format": "zip",
           "strip": 1
-        }
-      ]
-    },
-    {
-      "name": "ruby",
-      "title": "Ruby",
-      "kind": "language",
-      "description": "Ruby from RubyInstaller, the Windows build the Ruby community uses, with gem and Bundler. For Rails, Sinatra and any Rack app. Gems with C code in them are compiled with MSYS2, which OWN DevKit adds for the Ruby projects that need it.",
-      "homepage": "https://rubyinstaller.org",
-      "license": "Ruby or BSD-2-Clause",
-      "bin": [
-        "bin"
-      ],
-      "versions": [
-        {
-          "version": "4.0.10",
-          "line": "4.0",
-          "url": "https://github.com/oneclick/rubyinstaller2/releases/download/RubyInstaller-4.0.10-1/rubyinstaller-4.0.10-1-x64.7z",
-          "sha256": "0d8f693bb4027378d2c92c285c0bb405f9825623bfbf2caad0d52acabbd4978c",
-          "format": "7z",
-          "strip": 1,
-          "size": 17776622
-        },
-        {
-          "version": "3.4.13",
-          "line": "3.4",
-          "url": "https://github.com/oneclick/rubyinstaller2/releases/download/RubyInstaller-3.4.13-1/rubyinstaller-3.4.13-1-x64.7z",
-          "sha256": "228d698c2311dee6207017634faac64a07b7208cdc7a6a50972c4b19d9153a42",
-          "format": "7z",
-          "strip": 1,
-          "size": 16051693
-        }
-      ]
-    },
-    {
-      "name": "msys2",
-      "title": "MSYS2",
-      "kind": "tool",
-      "description": "The compilers and build tools Ruby's gems with C code in them are built with (Rails' puma, bootsnap and more), set up as RubyInstaller's ridk install does: MSYS2's UCRT64 GCC, make and friends. Ruby finds it in the kit; it isn't put on PATH.",
-      "homepage": "https://www.msys2.org",
-      "license": "BSD-3-Clause, and each package its own",
-      "bin": [],
-      "versions": [
-        {
-          "version": "2026.11.20",
-          "line": "2026",
-          "url": "https://github.com/msys2/msys2-installer/releases/download/2026-11-20/msys2-base-x86_64-20261120.tar.xz",
-          "sha256": "bd267f65e3656706d5e3b27d4f7d6c498e8ee3a54fcc3be200b7079bfc01f74a",
-          "format": "tar.xz",
-          "strip": 1,
-          "size": 42463788
-        }
-      ]
-    },
-    {
-      "name": "mysql",
-      "title": "MySQL",
-      "kind": "database",
-      "description": "Oracle's MySQL, for apps that need MySQL itself rather than MariaDB. User root, no password, on this PC only. On 3306 like MariaDB: give one of them another port to run both.",
-      "homepage": "https://dev.mysql.com",
-      "license": "GPL-2.0",
-      "bin": [
-        "bin"
-      ],
-      "service": {
-        "port": 3306,
-        "note": "Host 127.0.0.1, port {port}, user root, no password"
-      },
-      "versions": [
-        {
-          "version": "9.7.4",
-          "line": "9.7",
-          "url": "https://cdn.mysql.com/Downloads/MySQL-9.7/mysql-9.7.4-winx64.zip",
-          "sha256": "641bdaf01004927194c561b956f14f915a3166c9b0f9b1b5464ae63152bf4b96",
-          "format": "zip",
-          "strip": 1,
-          "size": 344052123
-        },
-        {
-          "version": "8.4.13",
-          "line": "8.4",
-          "url": "https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-8.4.13-winx64.zip",
-          "sha256": "e9cd98b1d23f122987b1afca26ad942efec5891481103d48ae3cde237fa3ea54",
-          "format": "zip",
-          "strip": 1,
-          "size": 281154912
         }
       ]
     },
@@ -572,12 +547,12 @@
       "bin": [],
       "versions": [
         {
-          "version": "10.0.15",
+          "version": "10.0.16",
           "line": "10.0",
-          "url": "https://builds.dotnet.microsoft.com/dotnet/Runtime/10.0.15/dotnet-runtime-10.0.15-win-x64.zip",
-          "sha256": "c9f219ad2ec570478f4b1950ae56f88a48e76cabba75e7f54764a1d8a9009e87",
+          "url": "https://builds.dotnet.microsoft.com/dotnet/Runtime/10.0.16/dotnet-runtime-10.0.16-win-x64.zip",
+          "sha256": "d1259eddbd6dcbceee3ec848373bbd22dffc49961807fea1912e2da29ce61e74",
           "format": "zip",
-          "size": 36980907
+          "size": 36983775
         }
       ]
     },
@@ -598,13 +573,13 @@
       ],
       "versions": [
         {
-          "version": "2.2.14",
+          "version": "2.2.15",
           "line": "2",
-          "url": "https://github.com/microsoft/garnet/releases/download/v2.2.14/win-x64-based-readytorun.zip",
-          "sha256": "8d7a99ab34fce4ecdb6c63b54db03407fd442ac083514c752fe98328897e384a",
+          "url": "https://github.com/microsoft/garnet/releases/download/v2.2.15/win-x64-based-readytorun.zip",
+          "sha256": "4edb21afc42d036b2e7feca27e982377988097428e32d0cdf300c07ca822d42a",
           "format": "zip",
           "strip": 1,
-          "size": 29357864
+          "size": 29514222
         }
       ]
     },
@@ -620,12 +595,12 @@
       ],
       "versions": [
         {
-          "version": "3.54.1",
+          "version": "3.55.0",
           "line": "3",
-          "url": "https://sqlite.org/2026/sqlite-tools-win-x64-3540100.zip",
-          "sha256": "fb20997ade5583a5fbf1e36db7bc3c82c9416b3f314f16961e1572aa4e49487d",
+          "url": "https://sqlite.org/2026/sqlite-tools-win-x64-3550000.zip",
+          "sha256": "dc37d68b0009281e489531dbd76b078161e5d002a08056ec4f79e6e31542ebfe",
           "format": "zip",
-          "size": 6984432
+          "size": 4676892
         }
       ]
     },
@@ -642,13 +617,13 @@
       ],
       "versions": [
         {
-          "version": "6.3.1",
+          "version": "6.3.3",
           "line": "6",
-          "url": "https://github.com/vrana/adminer/releases/download/v6.3.1/adminer-6.3.1-en.php",
-          "sha256": "edf3afcf58db7d8b41edff76ec1664de7a20fa1878cab3d05357724283bf6216",
+          "url": "https://github.com/vrana/adminer/releases/download/v6.3.3/adminer-6.3.3-en.php",
+          "sha256": "4f78acf285b3cdac5a9b74ec695790f9cf116223858c39a7aabc0745cbd1f71d",
           "format": "file",
           "file": "adminer.php",
-          "size": 434964
+          "size": 442625
         }
       ]
     },
@@ -671,7 +646,32 @@
           "sha256": "a59e54436489a9676edc0a8b2294ade4092bdad1c25919f857b20ec96b944920",
           "format": "zip",
           "strip": 1,
-          "php": "8.3"
+          "php": "8.6"
+        }
+      ]
+    },
+    {
+      "name": "wpcli",
+      "title": "WP-CLI",
+      "kind": "tool",
+      "description": "WordPress's command line: wp, in a project's terminal. OWN DevKit uses it too, to move a WordPress site's database to and from your server: it changes the site's address everywhere in the database, PHP's serialized settings included.",
+      "homepage": "https://wp-cli.org",
+      "license": "MIT",
+      "bin": [
+        ""
+      ],
+      "needs": [
+        "php"
+      ],
+      "versions": [
+        {
+          "version": "3.0.1",
+          "line": "3",
+          "url": "https://github.com/wp-cli/wp-cli/releases/download/v3.0.1/wp-cli-3.0.1.phar",
+          "sha256": "9fa301a5a49818abc77f5a0c70656978487cefc53150c1abc3ac2562d733a161",
+          "format": "file",
+          "file": "wp-cli.phar",
+          "size": 5828830
         }
       ]
     },
@@ -692,12 +692,12 @@
       },
       "versions": [
         {
-          "version": "1.34.1",
+          "version": "1.35.1",
           "line": "1",
-          "url": "https://github.com/axllent/mailpit/releases/download/v1.34.1/mailpit-windows-amd64.zip",
-          "sha256": "6a562cb4d37d5806fa024e0614de7513e0b132934d47bd9b249bed1ff31eced3",
+          "url": "https://github.com/axllent/mailpit/releases/download/v1.35.1/mailpit-windows-amd64.zip",
+          "sha256": "9d2c3cff5066130b4ec441a6d4e8bc53bc291ad9eaaab640ae120f912d708d27",
           "format": "zip",
-          "size": 11348991
+          "size": 11399149
         }
       ]
     },
@@ -734,13 +734,13 @@
       ],
       "versions": [
         {
-          "version": "2026.11.2",
+          "version": "2026.12.2",
           "line": "2026",
-          "url": "https://github.com/cloudflare/cloudflared/releases/download/2026.11.2/cloudflared-windows-amd64.exe",
-          "sha256": "555b46c85582461d189cac30d14ad05480d612613801be9f110b8ce08c5b2113",
+          "url": "https://github.com/cloudflare/cloudflared/releases/download/2026.12.2/cloudflared-windows-amd64.exe",
+          "sha256": "6957105acaf646bd45a85f651057bde93738a7124dc41d6324f8abfe530a7264",
           "format": "file",
           "file": "cloudflared.exe",
-          "size": 55470800
+          "size": 56006800
         }
       ]
     },
@@ -807,10 +807,10 @@
       },
       "versions": [
         {
-          "version": "1.148.0",
-          "line": "1.148",
-          "url": "https://vscode.download.prss.microsoft.com/dbazure/download/stable/661626d0e72f97806550790a98fb87116c9db825/VSCode-win32-x64-1.148.0.zip",
-          "sha256": "56ee0e1f9bd36c55c84bfc435971c9a95802a80197f7cc13c009bf686187abc7",
+          "version": "1.151.1",
+          "line": "1.151",
+          "url": "https://vscode.download.prss.microsoft.com/dbazure/download/stable/5333c1dd678257d8b3d71cbd683e0923ad2d3d0d/VSCode-win32-x64-1.151.1.zip",
+          "sha256": "4e6ab3d7468ea9c0aeb743c81a38af44031605be9e410f62d6f830ed5e46d75a",
           "format": "zip"
         }
       ]
@@ -905,13 +905,13 @@
       },
       "versions": [
         {
-          "version": "0.12.6",
-          "line": "0.12",
-          "url": "https://github.com/neovim/neovim/releases/download/v0.12.6/nvim-win64.zip",
-          "sha256": "4e12b7103b601ffc8f25954b4da100f339faa73dccb69a5b135e897fa3d893ed",
+          "version": "0.13.0",
+          "line": "0.13",
+          "url": "https://github.com/neovim/neovim/releases/download/v0.13.0/nvim-win64.zip",
+          "sha256": "9d740f043722c2c400d36d8ca3fd2e56b8b4438c2dc52e4070111a91194537b8",
           "format": "zip",
           "strip": 1,
-          "size": 12624741
+          "size": 13140088
         }
       ]
     },
@@ -930,12 +930,12 @@
       },
       "versions": [
         {
-          "version": "2026.3.0.1",
+          "version": "2026.3.2",
           "line": "2026.3",
-          "url": "https://download.jetbrains.com/webide/PhpStorm-2026.3.0.1.win.zip",
-          "sha256": "4ec812c6e8f1605ade85a31321b5e9b19b0310753ffe8e605e908ed954273b8a",
+          "url": "https://download.jetbrains.com/webide/PhpStorm-2026.3.2.win.zip",
+          "sha256": "c1898cb9e830a5e41368558d375eed521b05b197dfc608cf8a2aa80a17ec77da",
           "format": "zip",
-          "size": 1218599133
+          "size": 1327306135
         }
       ]
     },
@@ -954,12 +954,12 @@
       },
       "versions": [
         {
-          "version": "2026.3.0.1",
+          "version": "2026.3.2",
           "line": "2026.3",
-          "url": "https://download.jetbrains.com/webstorm/WebStorm-2026.3.0.1.win.zip",
-          "sha256": "0eaa3272270c753a698c0682120e281bdec894671f8d06f63a8c1c0f9a093088",
+          "url": "https://download.jetbrains.com/webstorm/WebStorm-2026.3.2.win.zip",
+          "sha256": "952443ac293039cbdb09ef1167ae19f825a93a1b57c071e326e969e22a7c9881",
           "format": "zip",
-          "size": 1247035998
+          "size": 1352751180
         }
       ]
     },
@@ -978,12 +978,12 @@
       },
       "versions": [
         {
-          "version": "2026.3.0.2",
+          "version": "2026.3.2",
           "line": "2026.3",
-          "url": "https://download.jetbrains.com/python/pycharm-2026.3.0.2.win.zip",
-          "sha256": "e48ca06633450f4580d91ee8cf0f75ec4c6f06030c7938e05058ad48239526aa",
+          "url": "https://download.jetbrains.com/python/pycharm-2026.3.2.win.zip",
+          "sha256": "5cb0a6713539f5010fa22d73757d5479c9572837c475964da75fc1385df568c5",
           "format": "zip",
-          "size": 1401643981
+          "size": 1512753117
         }
       ]
     },
@@ -1002,12 +1002,12 @@
       },
       "versions": [
         {
-          "version": "2026.3.0.1",
+          "version": "2026.3.2",
           "line": "2026.3",
-          "url": "https://download.jetbrains.com/idea/idea-2026.3.0.1.win.zip",
-          "sha256": "8c44f8f179f5b5974fd4f597f45ae1cc648a0ee52020ae48a2a8b82b4ace1f1e",
+          "url": "https://download.jetbrains.com/idea/idea-2026.3.2.win.zip",
+          "sha256": "0d54c20b2263642db8a39d3fcb3fffed3ad224a7097f4bbf4ec556e46b9a0292",
           "format": "zip",
-          "size": 1681209310
+          "size": 1790493695
         }
       ]
     },
@@ -1026,12 +1026,12 @@
       },
       "versions": [
         {
-          "version": "2026.3.0.1",
+          "version": "2026.3.2",
           "line": "2026.3",
-          "url": "https://download.jetbrains.com/go/goland-2026.3.0.1.win.zip",
-          "sha256": "264665f48f2ca3163ec8e628126b9bed8addf8a354a102eb416f859e86c8127b",
+          "url": "https://download.jetbrains.com/go/goland-2026.3.2.win.zip",
+          "sha256": "9f618c398ee2a5ee57314c9772354696ef83151b627863cc903e8ae103fa408e",
           "format": "zip",
-          "size": 1359911695
+          "size": 1468771773
         }
       ]
     }

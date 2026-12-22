@@ -28,7 +28,7 @@ const is = (what, got, want) => { const ok = String(got) === String(want); if (!
 async function open() {
   const file = join(kit, 'url.txt');
   rmSync(file, { force: true });
-  const p = spawn(join(kit, 'OWN DevKit.exe'), ['--url-file', file], { stdio: 'ignore', env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9333' } });
+  const p = spawn(join(kit, 'OWN DevKit.exe'), ['--url-file', file], { stdio: 'ignore' });
   const url = await until('the page has an address', () => readFileSync(file, 'utf8'));
   const page = await until('the window shows the page', async () => (await (await fetch('http://127.0.0.1:9333/json/list')).json()).find((t) => t.type === 'page' && t.url.startsWith(new URL(url).origin)));
   const ws = new WebSocket(page.webSocketDebuggerUrl);
@@ -57,6 +57,8 @@ async function wears(app, what, look) {
 }
 
 try {
+  // the page answers questions on this port. (A policy: as an administrator, which GitHub's runner is, the window ignores the variable for it.)
+  execFileSync('reg', ['add', 'HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments', '/v', 'OWN DevKit.exe', '/t', 'REG_SZ', '/d', '--remote-debugging-port=9333', '/f']);
   windowsLight(true);
   let app = await open();
   await wears(app, 'Automatic, Windows light', 'light');
