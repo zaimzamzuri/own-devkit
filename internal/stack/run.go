@@ -130,7 +130,10 @@ func (s *Stack) pin(project, tool, version string) {
 func (s *Stack) Prepare(ctx context.Context, in project.Info, step func(string), progress Progress) error {
 	for _, n := range in.Needs {
 		t, err := catalog.Get(n.Tool)
-		if err != nil {
+		if err != nil { // not in this system's kit: the person's own will do
+			if _, err := lookPath(n.Tool); err != nil {
+				return errNotHere(n.Tool)
+			}
 			continue
 		}
 		if v := s.versionFor(t.Name, in.Dir); v != "" && atLeast(v, n.Min) {
@@ -173,6 +176,16 @@ func (s *Stack) Prepare(ctx context.Context, in project.Info, step func(string),
 		}
 	}
 	return nil
+}
+
+// errNotHere is for a project that needs a tool the kit doesn't have on
+// this system.
+func errNotHere(tool string) error {
+	name := map[string]string{"ruby": "Ruby", "msys2": "MSYS2"}[tool]
+	if name == "" {
+		name = tool
+	}
+	return fmt.Errorf("it needs %[1]s, which OWN DevKit doesn't bring to %[2]s yet. Install %[1]s yourself, and OWN DevKit uses yours", name, systemName)
 }
 
 func (s *Stack) markerDir(name string) string {

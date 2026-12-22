@@ -16,8 +16,9 @@ const eol = "\r\n" // Windows' text files
 
 // What messages call the computer, and a web server it may have already.
 const (
-	thisPC  = "this PC"
-	likeIIS = ", such as IIS"
+	thisPC     = "this PC"
+	systemName = "Windows"
+	likeIIS    = ", such as IIS"
 
 	noLinksNote = "Links in it weren't made: Windows makes them only in Developer Mode (Settings, System, For developers)."
 	whereSSH    = ": Windows' OpenSSH (Settings, System, Optional features) or Git in My kit"

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -534,7 +535,14 @@ func rubyProject(dir string, in *Info, has func(string) bool) {
 		}
 		in.Dev = []Command{{Name: "web", Args: []string{"bundle", "exec", "rackup", "-p", "{port}", "-o", "127.0.0.1"}, Show: "bundle exec rackup", Serves: true}}
 	}
-	if in.Kind == "rails" || rubyCompiles(readAll(filepath.Join(dir, "Gemfile.lock"))) {
+	compiles := in.Kind == "rails" || rubyCompiles(readAll(filepath.Join(dir, "Gemfile.lock")))
+	switch {
+	case runtime.GOOS == "darwin":
+		in.Notes = append(in.Notes, "OWN DevKit has no Ruby for Macs yet, so it uses the one you've installed.")
+		if compiles {
+			in.Notes = append(in.Notes, "Gems with C code in them are compiled with Apple's command line tools (xcode-select --install, in Terminal).")
+		}
+	case compiles:
 		in.Needs = append(in.Needs, Need{Tool: "msys2"})
 		in.Notes = append(in.Notes, "Gems with C code in them are compiled with MSYS2's compilers, which OWN DevKit adds once (about 1 GB).")
 	}

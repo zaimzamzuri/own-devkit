@@ -1,7 +1,9 @@
 package stack
 
 import (
+	"context"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -99,5 +101,42 @@ func TestAtLeast(t *testing.T) {
 		if atLeast(c.v, c.min) != c.ok {
 			t.Errorf("atLeast(%s, %s)", c.v, c.min)
 		}
+	}
+}
+
+// A project that needs a tool this system's kit doesn't have runs with the
+// person's own, or says what to do.
+func TestToolNotInTheKit(t *testing.T) {
+	s, _ := OpenAt(t.TempDir(), true)
+	in := project.Info{Name: "blog", Dir: t.TempDir(), Needs: []project.Need{{Tool: "no-such-tool"}}}
+	err := s.Prepare(context.Background(), in, func(string) {}, nil)
+	if err == nil || !strings.Contains(err.Error(), "Install no-such-tool yourself") {
+		t.Errorf("a tool that's nowhere: %v", err)
+	}
+	own := "sh"
+	if runtime.GOOS == "windows" {
+		own = "cmd"
+	}
+	in.Needs[0].Tool = own
+	if err := s.Prepare(context.Background(), in, func(string) {}, nil); err != nil {
+		t.Errorf("a tool of the person's own: %v", err)
+	}
+	if got := errNotHere("ruby").Error(); !strings.Contains(got, "it needs Ruby, which OWN DevKit doesn't bring to "+systemName) {
+		t.Error(got)
+	}
+}
+
+// The page for an address with no project says so, and which there are.
+func TestNoProjectPage(t *testing.T) {
+	sites := []webSite{{Name: "shop", Host: "shop.localhost", Serve: "static"}}
+	url := func(h string) string { return "http://" + h }
+	none, index := indexPage(sites, nil, url, true), indexPage(sites, nil, url, false)
+	for _, p := range []string{none, index} {
+		if !strings.Contains(p, `<a href="http://shop.localhost">`) {
+			t.Errorf("the project isn't on the page:\n%s", p)
+		}
+	}
+	if !strings.Contains(none, "<h1>No project at this address</h1>") || strings.Contains(index, "No project") {
+		t.Errorf("the pages say:\n%s\n%s", none, index)
 	}
 }

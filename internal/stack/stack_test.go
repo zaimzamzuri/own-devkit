@@ -214,7 +214,7 @@ func TestCaddyfile(t *testing.T) {
 	if strings.Contains(c, not) {
 		t.Errorf("Caddyfile has %q:\n%s", not, c)
 	}
-	for _, want := range []string{"admin off", here, "http://localhost {",
+	for _, want := range []string{"admin off", here, "http://localhost {", "http://:80 {", "rewrite * /none.html\n\tfile_server {\n\t\tstatus 404",
 		"http://my-shop.localhost {", `root * "/dk/www/My Shop/public"`, "php_fastcgi " + strings.Join(php["8.4.28"], " "),
 		"http://old.localhost {", "php_fastcgi " + strings.Join(php["8.2.36"], " "),
 		"http://:8101 {\n\tbind 0.0.0.0", "reverse_proxy 127.0.0.1:3102 {\n\t\theader_up Host {upstream_hostport}",

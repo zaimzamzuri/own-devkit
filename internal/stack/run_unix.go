@@ -20,8 +20,9 @@ const eol = "\n"
 
 // What messages call the computer, and a web server it may have already.
 const (
-	thisPC  = "this Mac"
-	likeIIS = ""
+	thisPC     = "this Mac"
+	systemName = "Macs"
+	likeIIS    = ""
 
 	noLinksNote = "Links in it couldn't be made there."
 	whereSSH    = ""

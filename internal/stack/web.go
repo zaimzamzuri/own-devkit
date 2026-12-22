@@ -118,8 +118,10 @@ func (s *Stack) startWeb(dir string, port int) error {
 		return err
 	}
 	https := s.HTTPSPort()
-	if err := os.WriteFile(filepath.Join(data, "index", "index.html"), []byte(indexPage(sites, tools, s.toolURL)), 0o644); err != nil {
-		return err
+	for name, none := range map[string]bool{"index.html": false, "none.html": true} {
+		if err := os.WriteFile(filepath.Join(data, "index", name), []byte(indexPage(sites, tools, s.toolURL, none)), 0o644); err != nil {
+			return err
+		}
 	}
 	if err := os.WriteFile(filepath.Join(data, "Caddyfile"), []byte(caddyfile(data, port, https, sites, workers, tools)), 0o644); err != nil {
 		return err
@@ -218,7 +220,9 @@ func caddyfile(data string, port, https int, sites []webSite, php map[string][]s
 		tls = "\tauto_https disable_redirects\n\tlocal_certs\n\tskip_install_trust\n"
 	}
 	fmt.Fprintf(&b, "# Written by OWN DevKit each time the web server starts.\n{\n\tadmin off\n%s\tpersist_config off\n%s\tgrace_period 1s\n\tstorage file_system %s\n}\n\n", tls, bind, q(filepath.Join(data, "storage")))
-	fmt.Fprintf(&b, "%s {\n%s\troot * %s\n\tfile_server\n}\n", addr("localhost"), here, q(filepath.Join(data, "index")))
+	index := q(filepath.Join(data, "index"))
+	fmt.Fprintf(&b, "%s {\n%s\troot * %s\n\tfile_server\n}\n", addr("localhost"), here, index)
+	fmt.Fprintf(&b, "\n# an address with no project\nhttp://:%d {\n%s\troot * %s\n\trewrite * /none.html\n\tfile_server {\n\t\tstatus 404\n\t}\n}\n", port, here, index)
 	for _, w := range tools {
 		fmt.Fprintf(&b, "\n# %s, on this PC only\n%s {\n%s", w.Name, addr(w.Host), here)
 		// another site's page can't make it change anything
@@ -266,11 +270,22 @@ func (s *Stack) SiteURL(project string) string {
 	return s.toolURL(siteName(project) + ".localhost")
 }
 
-func indexPage(sites []webSite, tools []toolSite, urlOf func(string) string) string {
+// indexPage lists the projects, at http://localhost; with none, for an
+// address that has no project.
+func indexPage(sites []webSite, tools []toolSite, urlOf func(string) string, none bool) string {
 	var b strings.Builder
-	b.WriteString(`<!doctype html><meta charset="utf-8"><title>OWN DevKit</title><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>body{font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem;background:#0a0b0d;color:#eceff3}a{color:#ff8a6b}li{margin:.3rem 0}</style>
-<h1>OWN DevKit</h1><p>Your projects:</p><ul>`)
+	title := "OWN DevKit"
+	if none {
+		title = "No project at this address"
+	}
+	fmt.Fprintf(&b, `<!doctype html><html lang="en"><meta charset="utf-8"><title>%[1]s</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>:root{color-scheme:light dark;--bg:#faf9f7;--ink:#1b1d21;--link:#a63a1b}@media(prefers-color-scheme:dark){:root{--bg:#0a0b0d;--ink:#eceff3;--link:#ff8a6b}}
+body{font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem;background:var(--bg);color:var(--ink)}a{color:var(--link)}li{margin:.3rem 0}</style>
+<h1>%[1]s</h1>`, title)
+	if none {
+		b.WriteString("<p>OWN DevKit serves each folder in your projects folder at its own name: a folder called <b>shop</b> is at shop.localhost. If this one is new, press Run on it in OWN DevKit.</p>")
+	}
+	b.WriteString("<p>Your projects:</p><ul>")
 	for _, w := range sites {
 		u := urlOf(w.Host)
 		fmt.Fprintf(&b, `<li><a href="%s">%s</a></li>`, u, u)
