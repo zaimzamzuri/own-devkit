@@ -77,9 +77,22 @@ func ParseStackFile(b []byte) (StackFile, error) {
 
 // ---- your own builds
 
+// TakesOwn says whether a tool can be your own build: whether OWN DevKit
+// knows by which file to tell that it's really that tool.
+func TakesOwn(tool string) bool { return len(exeOf[tool]) > 0 }
+
 // AddLocal adds your own build of a tool, from a folder or a zip, as a
 // version of its own: a PHP with extra extensions, a nightly Node.js.
 func (s *Stack) AddLocal(t catalog.Tool, version, src string) error {
+	if !TakesOwn(t.Name) {
+		var takes []string
+		for _, o := range catalog.All().Tools {
+			if TakesOwn(o.Name) {
+				takes = append(takes, o.Title)
+			}
+		}
+		return fmt.Errorf("%s can't be a build of your own: %s can", t.Title, strings.Join(takes, ", "))
+	}
 	if !versionText.MatchString(version) {
 		return errors.New("give it a version such as 8.4.14-custom")
 	}

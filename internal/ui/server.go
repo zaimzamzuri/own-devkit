@@ -194,6 +194,7 @@ type toolView struct {
 	State    stack.ServiceState `json:"state"`
 	Auto     bool               `json:"autostart"`
 	Busy     bool               `json:"busy"`
+	TakesOwn bool               `json:"takesOwn"` // your own build of it
 }
 
 type projectView struct {
@@ -207,7 +208,7 @@ func (s *Server) state(r *http.Request) (any, error) {
 	set := s.stack.Settings()
 	var tools []toolView
 	for _, t := range catalog.All().Tools {
-		v := toolView{Tool: t, Active: s.stack.Active(t.Name), Path: set.Path[t.Name], Auto: set.Autostart[t.Name], PathDirs: s.stack.PathEntries(t)}
+		v := toolView{Tool: t, Active: s.stack.Active(t.Name), Path: set.Path[t.Name], Auto: set.Autostart[t.Name], PathDirs: s.stack.PathEntries(t), TakesOwn: stack.TakesOwn(t.Name)}
 		installed := map[string]bool{}
 		for _, iv := range s.stack.Installed(t.Name) {
 			installed[iv] = true
@@ -247,7 +248,7 @@ func (s *Server) state(r *http.Request) (any, error) {
 		editor = t.Name
 	}
 	for _, t := range s.stack.Editors() {
-		if filepath.IsAbs(t.Editor.Exe) { // the Mac's own apps
+		if filepath.IsAbs(t.Editor.Exe) { // the PC's own, or the Mac's apps
 			apps = append(apps, t)
 		}
 	}

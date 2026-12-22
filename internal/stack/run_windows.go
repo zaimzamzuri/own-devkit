@@ -8,8 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-
-	"github.com/zaimzamzuri/own-devkit/internal/catalog"
 )
 
 const eol = "\r\n" // Windows' text files
@@ -54,10 +52,6 @@ var exeOf = map[string][]string{
 	"bun": {"bun.exe"}, "deno": {"deno.exe"}, "mariadb": {"bin/mariadbd.exe", "bin/mysqld.exe"}, "postgresql": {"bin/postgres.exe"},
 	"mailpit": {"mailpit.exe"}, "caddy": {"caddy.exe"}, "composer": {"composer.phar"},
 }
-
-// systemEditors are the editors outside the kit that projects open in:
-// none, on Windows.
-func systemEditors() []catalog.Tool { return nil }
 
 func tailscaleProgram() string {
 	return filepath.Join(os.Getenv("ProgramFiles"), "Tailscale", "tailscale.exe")

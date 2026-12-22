@@ -131,9 +131,9 @@ const onMac = () => !!(S.d && S.d.mac);
 const pc = () => (onMac() ? 'Mac' : 'PC');
 const tray = () => (onMac() ? 'menu bar' : 'tray');
 const folderExample = (name) => (onMac() ? '/Volumes/Work/' : 'D:\\') + name;
-// Editors: the kit's own, and on a Mac the ones in Applications.
-const macApps = () => (S.d && S.d.apps) || [];
-const editorTitle = () => (tool(S.d.editor) || macApps().find((t) => t.name === S.d.editor) || { title: onMac() ? 'Editor' : 'VS Code' }).title;
+// Editors: the kit's own (on Windows), and the ones found on the PC or Mac.
+const apps = () => (S.d && S.d.apps) || [];
+const editorTitle = () => (tool(S.d.editor) || apps().find((t) => t.name === S.d.editor) || { title: onMac() ? 'Editor' : 'VS Code' }).title;
 
 async function refresh() {
   try {
@@ -523,15 +523,18 @@ function kitPage() {
   { editors: editorsTab, tools: toolsTab, stacks: stacksTab, you: youTab }[S.kit]()];
 }
 
-// macEditorsTab: a Mac's editors are the apps it has, found by themselves.
+// editorCtl opens projects in an editor from now on, or says it does.
+const editorCtl = (t) => h('div', { class: 'ctl' }, t.name === S.d.editor ? h('span', { class: 'chip accent' }, 'Opens projects')
+  : h('button', { class: 'btn sm', onclick: () => act(api('POST', '/api/settings', { editor: t.name }), `Projects open in ${t.title}`) }, 'Open projects in it'));
+
+// foundEditors are the ones the PC or the Mac has, found by themselves.
+const foundEditors = () => h('div', { class: 'list' }, apps().map((t) => h('div', { class: 'trow' }, h('span', { class: 'mark k-editor' }, MARK[t.name.replace(/^pc-/, '')] || t.title.slice(0, 2)),
+  h('div', { class: 'nm' }, h('b', {}, t.title), h('span', {}, t.name === S.d.editor ? 'projects open in it' : onMac() ? 'in Applications' : 'on this PC')), h('span'), editorCtl(t))));
+
 function macEditorsTab() {
-  const apps = macApps();
-  return [apps.length ? h('div', { class: 'list' }, apps.map((t) => h('div', { class: 'trow' }, h('span', { class: 'mark k-editor' }, MARK[t.name] || t.title.slice(0, 2)),
-    h('div', { class: 'nm' }, h('b', {}, t.title), h('span', {}, t.name === S.d.editor ? 'projects open in it' : 'in Applications')), h('span'),
-    h('div', { class: 'ctl' }, t.name === S.d.editor ? h('span', { class: 'chip accent' }, 'Opens projects')
-      : h('button', { class: 'btn sm', onclick: () => act(api('POST', '/api/settings', { editor: t.name }), `Projects open in ${t.title}`) }, 'Open projects in it')))))
+  return [apps().length ? foundEditors()
     : h('div', { class: 'notice soft' }, 'No editor found in Applications. Get the one you like, and OWN DevKit finds it by itself.'),
-  h('p', { class: 'small muted' }, 'The editors in your Applications folder: VS Code, VSCodium, Cursor, Windsurf, Zed, Sublime Text, Nova, BBEdit, Xcode, the JetBrains ones and more. A project opened from here has your kit\'s tools in the editor\'s own terminal.')];
+  h('p', { class: 'small muted' }, 'The editors in your Applications folder: VS Code, VSCodium, Cursor, Windsurf, Antigravity IDE, Zed, Sublime Text, Nova, BBEdit, Xcode, the JetBrains ones and more. A project opened from here has your kit\'s tools in the editor\'s own terminal.')];
 }
 
 function editorsTab() {
@@ -541,13 +544,13 @@ function editorsTab() {
   return [
     have.length ? h('div', { class: 'list' }, have.map((t) => h('div', { class: 'trow' }, h('span', { class: 'mark k-editor' }, MARK[t.name] || t.name.slice(0, 2)),
       h('div', { class: 'nm' }, h('b', {}, t.title), h('span', {}, `${t.active} · ${t.name === S.d.editor ? 'projects open in it' : 'kept portable'}`)),
-      h('span', { class: 'small muted' }, t.license),
-      h('div', { class: 'ctl' }, t.name === S.d.editor ? h('span', { class: 'chip accent' }, 'Opens projects')
-        : h('button', { class: 'btn sm', onclick: () => act(api('POST', '/api/settings', { editor: t.name }), `Projects open in ${t.title}`) }, 'Open projects in it')))))
-      : h('div', { class: 'notice soft' }, 'No editor in the kit yet. Add one: its extensions and settings stay in the kit, the same on every PC.'),
+      h('span', { class: 'small muted' }, t.license), editorCtl(t))))
+      : h('div', { class: 'notice soft' }, apps().length ? 'No editor in the kit yet: projects open in one this PC has. One you add here travels with the kit, its extensions and settings too.'
+        : 'No editor in the kit yet. Add one: its extensions and settings stay in the kit, the same on every PC.'),
+    apps().length ? [h('h2', { class: 'sec' }, 'On this PC'), foundEditors()] : null,
     h('h2', { class: 'sec' }, 'Add an editor'),
     h('div', { class: 'addgrid' }, rest.map(addCard)),
-    h('p', { class: 'small muted' }, 'Cursor, Zed or anything else: install it, then add its folder as your own build under Tools.')];
+    h('p', { class: 'small muted' }, 'Editors installed on this PC are found by themselves: VS Code, VSCodium, Cursor, Windsurf, Antigravity IDE, Zed, Sublime Text, Notepad++ and the JetBrains ones. They keep their own settings; a project opened from here has your kit\'s tools in the editor\'s own terminal.')];
 }
 
 function addCard(t) {
@@ -597,8 +600,9 @@ function toolDetails(t) {
     !v.active ? h('button', { class: 'link', style: { marginLeft: '6px' }, 'aria-label': `Remove ${t.title} ${v.version}`, onclick: () => { if (confirm(`Remove ${t.title} ${v.version}?`)) actOrTask(api('POST', '/api/remove', { tool: t.name, version: v.version }), `Removing ${t.title} ${v.version}`, 'Removed'); } }, 'remove') : null))));
   if (avail.length) {
     const add = h('select', { 'aria-label': `${t.title} version to add` }, avail.map((v) => h('option', { value: v.version }, v.version)));
-    out.push(h('div', { class: 'row' }, add, h('button', { class: 'btn sm', disabled: t.busy, onclick: () => install(t, add.value) }, 'Add this version'), h('button', { class: 'link', onclick: () => ownBuild(t) }, 'or your own build')));
-  } else out.push(h('button', { class: 'link', onclick: () => ownBuild(t) }, 'Add your own build'));
+    out.push(h('div', { class: 'row' }, add, h('button', { class: 'btn sm', disabled: t.busy, onclick: () => install(t, add.value) }, 'Add this version'),
+      t.takesOwn ? h('button', { class: 'link', onclick: () => ownBuild(t) }, 'or your own build') : null));
+  } else if (t.takesOwn) out.push(h('button', { class: 'link', onclick: () => ownBuild(t) }, 'Add your own build'));
   if (t.name === 'php') out.push(h('div', { class: 'row', style: { margin: '6px 0' } }, h('b', { class: 'small' }, 'Step debugging (Xdebug)'),
     inst.map((v) => toggle(!!(S.d.xdebug || {})[v.version], `PHP ${v.version}`, (on) => setXdebug(v.version, on))),
     h('span', { class: 'small muted' }, 'listens on port 9003, as VS Code\'s PHP Debug does')));
@@ -843,7 +847,7 @@ function commands() {
     if (t.name === 'php') for (const v of installedOf(t)) add('Debug', `${(S.d.xdebug || {})[v.version] ? 'Turn Xdebug off' : 'Turn Xdebug on'} for PHP ${v.version}`, 'step debugging', () => setXdebug(v.version, !(S.d.xdebug || {})[v.version]));
     if (t.kind === 'editor' && t.active && t.name !== S.d.editor) add('Kit', `Open projects in ${t.title}`, '', () => act(api('POST', '/api/settings', { editor: t.name }), `Projects open in ${t.title}`));
   }
-  for (const t of macApps()) if (t.name !== S.d.editor) add('Kit', `Open projects in ${t.title}`, '', () => act(api('POST', '/api/settings', { editor: t.name }), `Projects open in ${t.title}`));
+  for (const t of apps()) if (t.name !== S.d.editor) add('Kit', `Open projects in ${t.title}`, '', () => act(api('POST', '/api/settings', { editor: t.name }), `Projects open in ${t.title}`));
   for (const [v, t] of [['projects', 'Projects'], ['pulse', 'Pulse'], ['kit', 'My kit'], ['backups', 'Backups'], ['settings', 'Settings']]) add('Go', t, '', () => go(v));
   for (const [id, t] of looks()) add('Look', t, id ? '' : `as your ${pc()} is`, () => setLook(id));
   if (!(S.d.update || {}).dev) add('Go', 'Check for updates', '', () => act(api('POST', '/api/update/check', {}), 'Checked'));

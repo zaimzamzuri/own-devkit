@@ -101,7 +101,7 @@ const vsCodeLaunch = `{
 
 // likeVSCode are the editors VS Code's extensions go in, with their command
 // line's name in the kit on Windows.
-var likeVSCode = map[string]string{"vscode": "code.cmd", "vscodium": "codium.cmd", "cursor": "-", "windsurf": "-", "antigravity": "-"}
+var likeVSCode = map[string]string{"vscode": "code.cmd", "vscodium": "codium.cmd", "cursor": "-", "windsurf": "-", "antigravity": "-", "antigravity-ide": "-"}
 
 // SetUpVSCodeDebug gets a project ready to debug in VS Code: a
 // .vscode/launch.json that listens for Xdebug (when it has none), and VS
@@ -135,8 +135,8 @@ func (s *Stack) SetUpVSCodeDebug(ctx context.Context, projectDir string) (string
 		}
 		did = append(did, "wrote .vscode/launch.json")
 	}
-	if t, ok := s.Editor(); ok && likeVSCode[t.Name] != "" {
-		bin := t.Editor.CLI // a Mac app's
+	if t, ok := s.Editor(); ok && likeVSCode[strings.TrimPrefix(t.Name, onPC)] != "" {
+		bin := t.Editor.CLI // the PC's own, or a Mac app's
 		if bin == "" {
 			bin = filepath.Join(s.ToolDir(t.Name, s.Active(t.Name)), "bin", likeVSCode[t.Name])
 		}

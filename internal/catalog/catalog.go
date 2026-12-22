@@ -45,8 +45,8 @@ type Editor struct {
 	Data string `json:"data,omitempty"`
 	// Terminal: it runs in a terminal (Neovim).
 	Terminal bool `json:"terminal,omitempty"`
-	// CLI is the command line inside a Mac app, which opens a folder with
-	// the environment it's given.
+	// CLI is the command line of an editor outside the kit: a Mac app's
+	// opens a folder with the environment it's given.
 	CLI string `json:"cli,omitempty"`
 }
 

@@ -236,7 +236,7 @@ func run(args []string) error {
 			if runtime.GOOS == "darwin" {
 				return fmt.Errorf("no editor found in Applications: get one, such as VS Code, and own code opens folders in it")
 			}
-			return fmt.Errorf("no editor in the kit yet: own add vscode (or vscodium, sublime, neovim, phpstorm…)")
+			return fmt.Errorf("no editor found, on this PC or in the kit: own add vscode (or vscodium, sublime, neovim, phpstorm…)")
 		}
 		exe, err := st.EditorExe(t)
 		if err != nil {

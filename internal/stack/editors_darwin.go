@@ -21,6 +21,7 @@ var macApps = []struct{ name, title, app, cli string }{
 	{"vscodium", "VSCodium", "VSCodium.app", "Contents/Resources/app/bin/codium"},
 	{"cursor", "Cursor", "Cursor.app", "Contents/Resources/app/bin/cursor"},
 	{"windsurf", "Windsurf", "Windsurf.app", "Contents/Resources/app/bin/windsurf"},
+	{"antigravity-ide", "Antigravity IDE", "Antigravity IDE.app", "Contents/Resources/app/bin/antigravity-ide"},
 	{"antigravity", "Antigravity", "Antigravity.app", "Contents/Resources/app/bin/antigravity"},
 	{"zed", "Zed", "Zed.app", "Contents/MacOS/cli"},
 	{"sublime", "Sublime Text", "Sublime Text.app", "Contents/SharedSupport/bin/subl"},
@@ -68,6 +69,9 @@ func systemEditors() []catalog.Tool {
 				e := &catalog.Editor{Exe: app}
 				if a.cli != "" && fileExists(filepath.Join(app, filepath.FromSlash(a.cli))) {
 					e.CLI = filepath.Join(app, filepath.FromSlash(a.cli))
+				}
+				if a.name == "antigravity" && e.CLI == "" {
+					break // since its version 2, the editor is an app of its own, the IDE
 				}
 				out = append(out, catalog.Tool{Name: a.name, Title: a.title, Kind: "editor", Editor: e})
 				break

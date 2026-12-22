@@ -115,12 +115,22 @@ func jetbrainsPortable(props, name string) error {
 	return os.WriteFile(props, []byte(strings.TrimRight(text, "\r\n")+"\n"+add), 0o644)
 }
 
-// Editors are the editors to open projects in: on Windows the ones in the
-// kit, in the catalog's order; on the Mac, the apps found there.
+// onPC begins the names of the editors found on a Windows PC, outside the
+// kit.
+const onPC = "pc-"
+
+// Editors are the editors to open projects in: the ones in the kit, in the
+// catalog's order (on Windows), and those found on the PC or the Mac.
 func (s *Stack) Editors() []catalog.Tool {
-	out := systemEditors()
+	var out []catalog.Tool
 	for _, t := range catalog.All().Tools {
 		if t.Editor != nil && s.Active(t.Name) != "" {
+			out = append(out, t)
+		}
+	}
+	for _, t := range systemEditors() {
+		// (Windows may know the kit's own, and that's above)
+		if r, err := filepath.Rel(s.Root, t.Editor.Exe); err != nil || strings.HasPrefix(r, "..") {
 			out = append(out, t)
 		}
 	}
@@ -146,7 +156,7 @@ func (s *Stack) Editor() (catalog.Tool, bool) {
 // EditorExe is the program that opens a folder in an editor.
 func (s *Stack) EditorExe(t catalog.Tool) (string, error) {
 	if t.Editor != nil && filepath.IsAbs(t.Editor.Exe) {
-		return t.Editor.Exe, nil // an app on the Mac
+		return t.Editor.Exe, nil // the PC's own, or an app on the Mac
 	}
 	v := s.Active(t.Name)
 	if t.Editor == nil || v == "" {
