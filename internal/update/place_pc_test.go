@@ -73,9 +73,13 @@ func TestFetchAndSwap(t *testing.T) {
 		t.Fatalf("a changed download was taken: %v", err)
 	}
 	tamper = false
+	os.WriteFile(filepath.Join(work, "0123456789ab-OWN-DevKit-0.2.0-windows-x64.zip"), []byte("an earlier one"), 0o644)
 	dir, err := Fetch(context.Background(), rel, work, get, nil)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if left, _ := os.ReadDir(work); len(left) != 1 || filepath.Join(work, left[0].Name()) != dir {
+		t.Errorf("downloads has %v", left)
 	}
 	if err := Swap(dir, app); err != nil {
 		t.Fatal(err)

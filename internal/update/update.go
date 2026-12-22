@@ -161,7 +161,13 @@ func Fetch(ctx context.Context, rel Release, dir string, get Download, progress 
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
+	// earlier versions of OWN DevKit left each release's zip here
+	earlier, _ := filepath.Glob(filepath.Join(dir, "*-OWN-DevKit-*.zip"))
+	for _, f := range earlier {
+		os.Remove(f)
+	}
 	zipPath := filepath.Join(dir, want[:12]+"-"+name)
+	defer os.Remove(zipPath)
 	if err := get(ctx, base+name, zipPath, want, 0, progress); err != nil {
 		return "", err
 	}

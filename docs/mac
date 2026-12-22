@@ -1,0 +1,114 @@
+#!/bin/sh
+# OWN DevKit for Mac, in one line (in Terminal):
+#
+#   curl -fsSL https://zaimzamzuri.my/own-devkit/mac | sh
+#
+# A portable local web development environment: PHP, Node.js, Python, Go, Java
+# and databases, the versions you want, and each project at NAME.localhost. For
+# Macs with Apple silicon (M1 or newer) and macOS 14 or newer.
+#
+# This downloads the latest release's Mac app, checks it against the release's
+# SHA-256 list, puts OWN DevKit in Applications (no password needed) and opens
+# it. Run it again to update: an open one is closed for a moment, and what you
+# run in it keeps running.
+#
+# Your tools, databases and settings are in ~/.own-devkit, your projects in
+# ~/Sites (or a folder you choose). To remove OWN DevKit, see the README:
+# https://github.com/zaimzamzuri/own-devkit#install
+#
+#   --version=X.Y.Z  this release, instead of the latest
+#   --from=FOLDER    take the zip and SHA256SUMS from a folder, to test a build
+#                    before release (with --version)
+#   --to=FOLDER      put it in this folder instead of Applications
+#   --no-open        don't open it afterwards
+
+NAME='OWN DevKit'
+REPO=zaimzamzuri/own-devkit
+
+if [ -t 1 ]; then BLUE=$(printf '\033[36m'); GREEN=$(printf '\033[32m'); RED=$(printf '\033[31m'); PLAIN=$(printf '\033[0m'); else BLUE='' GREEN='' RED='' PLAIN=''; fi
+say() { echo "$BLUE==> $1$PLAIN"; }
+ok() { echo "$GREEN    + $1$PLAIN"; }
+stop() { echo "$RED$NAME: $1$PLAIN" >&2; exit 1; }
+
+# main runs only once the whole file is here: half a download does nothing.
+main() {
+  set -eu
+  from='' to='' open=1 version=''
+  for a in "$@"; do
+    case "$a" in
+      --version=*) version=${a#*=}; version=${version#v} ;;
+      --from=*) from=${a#*=} ;;
+      --to=*) to=${a#*=} ;;
+      --no-open) open=0 ;;
+      *) stop "there's no option $a." ;;
+    esac
+  done
+
+  [ "$(uname -s)" = Darwin ] || stop "this one is for Macs. On Windows, in PowerShell:  irm https://github.com/$REPO/releases/latest/download/install.ps1 | iex"
+  [ "$(id -u)" != 0 ] || stop "run it without sudo: it goes into your own account."
+  mac=$(sw_vers -productVersion)
+  [ "${mac%%.*}" -ge 14 ] || stop "it needs macOS 14 or newer, and this Mac has $mac."
+  [ "$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" = 1 ] || stop "it needs a Mac with Apple silicon (M1 or newer); this one has an Intel processor."
+
+  if [ -z "$version" ]; then
+    # the latest release's address says which one it is
+    at=$(curl -fsS --retry 3 -o /dev/null -w '%{redirect_url}' "https://github.com/$REPO/releases/latest") || stop "couldn't reach GitHub. Is this Mac online?"
+    version=${at##*/v}
+  fi
+  case "$version" in *[!0-9.]* | '') stop "GitHub didn't say which release is the latest. Try again in a minute." ;; esac
+
+  say "Installing $NAME $version"
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  zip="OWN-DevKit-$version-mac-arm64.zip"
+  if [ -n "$from" ]; then
+    cp "$from/$zip" "$from/SHA256SUMS" "$tmp/"
+  else
+    files="https://github.com/$REPO/releases/download/v$version"
+    curl -fsSL --retry 3 -o "$tmp/SHA256SUMS" "$files/SHA256SUMS" || stop "couldn't download the list of $NAME $version's files from GitHub."
+    grep -q " $zip\$" "$tmp/SHA256SUMS" || stop "$version is out, but its Mac app is still being made. Try again in half an hour."
+    curl -fsSL --retry 3 -o "$tmp/$zip" "$files/$zip" || stop "couldn't download $zip from GitHub."
+  fi
+  want=$(grep " $zip\$" "$tmp/SHA256SUMS" | cut -d ' ' -f 1)
+  got=$(shasum -a 256 "$tmp/$zip" | cut -d ' ' -f 1)
+  if [ ${#want} != 64 ] || [ "$want" != "$got" ]; then stop "the download doesn't match the release's SHA-256 list, so nothing was installed."; fi
+  ok "Downloaded, and checked against the release's SHA-256 list"
+
+  mkdir "$tmp/new"
+  ditto -x -k "$tmp/$zip" "$tmp/new"
+  codesign --verify --deep --strict "$tmp/new/$NAME.app" 2>/dev/null || stop "the app in the download is damaged, so nothing was installed."
+
+  # Applications, or the one in your own folder if this account can't change that.
+  dir=${to:-/Applications}
+  if [ -z "$to" ] && [ ! -w "$dir" ]; then dir=$HOME/Applications; fi
+  mkdir -p "$dir"
+  app="$dir/$NAME.app"
+
+  # An open one is asked to quit. Its services and projects run on.
+  running() { pgrep -U "$(id -u)" -f "^$app/Contents/MacOS/" || true; }
+  if [ -n "$(running)" ]; then
+    ok "It's open, so closing it for a moment"
+    # shellcheck disable=SC2046 # one number per process
+    kill $(running) 2>/dev/null || true
+    n=0
+    while [ -n "$(running)" ]; do
+      n=$((n + 1))
+      [ $n -lt 60 ] || stop "it's still open. Quit it from its icon in the menu bar, then run this again."
+      sleep 1
+    done
+  fi
+  new=1
+  if [ -e "$app" ]; then new=0; mv "$app" "$tmp/old"; fi
+  mv "$tmp/new/$NAME.app" "$app"
+  ok "In $dir"
+
+  if [ $open = 1 ]; then open "$app"; ok "Opened"; fi
+  echo
+  if [ $new = 1 ]; then
+    echo "  Next: pick what you need in its window, or drop a project folder in."
+  else
+    echo "  It's up to date. Your tools and projects are where you left them."
+  fi
+}
+
+main "$@"

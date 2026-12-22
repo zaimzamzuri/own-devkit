@@ -79,9 +79,14 @@ func TestFetchAndSwap(t *testing.T) {
 		t.Error("a program outside an app has a home")
 	}
 
-	dir, err := Fetch(context.Background(), rel, t.TempDir(), get, nil)
+	downloads := t.TempDir()
+	os.WriteFile(filepath.Join(downloads, "0123456789ab-OWN-DevKit-0.2.0-mac-arm64.zip"), []byte("an earlier one"), 0o644)
+	dir, err := Fetch(context.Background(), rel, downloads, get, nil)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if left, _ := os.ReadDir(downloads); len(left) != 1 || filepath.Join(downloads, left[0].Name()) != dir {
+		t.Errorf("downloads has %v", left)
 	}
 	if err := Swap(dir, app); err != nil {
 		t.Fatal(err)
