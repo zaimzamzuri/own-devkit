@@ -1,0 +1,145 @@
+name: MariaDB for Mac
+
+# mariadb.org has no build of MariaDB for Macs, so OWN DevKit brings its own:
+# MariaDB's own source, pinned, built here on GitHub's Apple-silicon Macs with
+# what a development kit needs. The result is one folder that needs nothing
+# else on the Mac and runs from anywhere. MariaDB is GPL-2.0: the release
+# carries the source it was built from too. tools/catalog-gen pins the
+# SHA-256 of each file for the Mac's catalogue.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [mac]
+    paths: ['.github/workflows/mariadb-mac.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mariadb-mac-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MACOSX_DEPLOYMENT_TARGET: '13.0'
+  OPENSSL: 3.5.10
+  OPENSSL_SHA256: 809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include: # the lines the Windows kit has, too
+          - version: 12.3.4
+            sha256: 75aae4d48df905734e24a85b955bbcdc43f4b122b450bc4ad2bc92f5d1ac578d
+          - version: 11.8.10
+            sha256: 77d62a86477d5b836da960f5228eb4e13458692ab775f2ad95d55fd4a4d3b117
+    name: MariaDB ${{ matrix.version }}
+    runs-on: macos-15
+    timeout-minutes: 180
+    env:
+      VERSION: ${{ matrix.version }}
+    steps:
+      - name: Sources, pinned
+        run: |
+          set -eux
+          curl -fsSL --retry 5 -o openssl.tar.gz "https://github.com/openssl/openssl/releases/download/openssl-$OPENSSL/openssl-$OPENSSL.tar.gz"
+          curl -fsSL --retry 5 -o mariadb.tar.gz "https://downloads.mariadb.org/rest-api/mariadb/$VERSION/mariadb-$VERSION.tar.gz"
+          printf '%s  %s\n' "$OPENSSL_SHA256" openssl.tar.gz '${{ matrix.sha256 }}' mariadb.tar.gz | shasum -a 256 -c -
+          mkdir openssl mariadb
+          tar -xzf openssl.tar.gz -C openssl --strip-components 1
+          tar -xzf mariadb.tar.gz -C mariadb --strip-components 1
+          brew install --quiet bison
+          cmake --version; sw_vers
+      - name: OpenSSL, to build in
+        run: |
+          set -eux
+          cd openssl
+          ./Configure darwin64-arm64-cc no-shared no-tests no-apps no-docs no-legacy --prefix="$RUNNER_TEMP/ssl" --openssldir=/private/etc/ssl
+          make -j"$(sysctl -n hw.ncpu)" > "$RUNNER_TEMP/openssl.log" 2>&1 || { tail -60 "$RUNNER_TEMP/openssl.log"; exit 1; }
+          make install_sw > /dev/null
+          ls -la "$RUNNER_TEMP/ssl/lib"
+      - name: Set up
+        run: |
+          set -eux
+          off=; for p in ROCKSDB MROONGA SPIDER CONNECT COLUMNSTORE S3 OQGRAPH SPHINX EXAMPLE DAEMON_EXAMPLE TEST_SQL_DISCOVERY \
+            AUTH_GSSAPI AUTH_PAM HASHICORP_KEY_MANAGEMENT AWS_KEY_MANAGEMENT \
+            PROVIDER_BZIP2 PROVIDER_LZ4 PROVIDER_LZMA PROVIDER_LZO PROVIDER_SNAPPY; do off="$off -DPLUGIN_$p=NO"; done
+          cmake -S mariadb -B build -G 'Unix Makefiles' \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_IGNORE_PREFIX_PATH='/opt/homebrew;/usr/local' \
+            -DBISON_EXECUTABLE="$(brew --prefix bison)/bin/bison" \
+            -DCMAKE_INSTALL_PREFIX=/opt/own-devkit/mariadb -DINSTALL_LAYOUT=STANDALONE \
+            -DWITH_SSL="$RUNNER_TEMP/ssl" -DOPENSSL_ROOT_DIR="$RUNNER_TEMP/ssl" -DOPENSSL_USE_STATIC_LIBS=TRUE \
+            -DWITH_ZLIB=bundled -DWITH_PCRE=bundled -DWITH_LIBFMT=bundled \
+            -DWITH_UNIT_TESTS=OFF -DCONC_WITH_UNIT_TESTS=OFF -DWITH_WSREP=OFF -DWITH_MARIABACKUP=OFF -DWITH_EMBEDDED_SERVER=OFF \
+            -DCOMPILATION_COMMENT='built for OWN DevKit' $off
+          grep -iE '^(WITH_|PLUGIN_|OPENSSL_|ZLIB|CURSES|LIBFMT)' build/CMakeCache.txt | sort | head -120
+      - name: Build
+        run: |
+          cmake --build build --parallel "$(sysctl -n hw.ncpu)" > build.log 2>&1 || { grep -nE 'error:|Error [0-9]' build.log | head -30; tail -60 build.log; exit 1; }
+          tail -3 build.log
+      - name: Put it in one folder
+        run: |
+          set -eux
+          n="mariadb-$VERSION-mac-arm64"
+          DESTDIR="$PWD/dest" cmake --install build --strip > install.log 2>&1 || { tail -40 install.log; exit 1; }
+          mv dest/opt/own-devkit/mariadb "$n"
+          ls "$n" "$n/bin" "$n/scripts" "$n/lib" "$n/lib/plugin"
+          # what only MariaDB's own tests and people who write programs in C use
+          rm -rf "$n"/mariadb-test "$n"/mysql-test "$n"/sql-bench "$n"/man "$n"/include "$n"/docs "$n"/support-files "$n"/data
+          find "$n" \( -name '*.a' -o -name '*test*' -o -name '*example*' \) -not -path '*/share/*' -exec rm -rf {} +
+          mkdir -p "$n/licenses"
+          cp mariadb/COPYING "$n/licenses/MariaDB-COPYING.txt"; cp mariadb/THIRDPARTY "$n/licenses/MariaDB-THIRDPARTY.txt"
+          cp openssl/LICENSE.txt "$n/licenses/OpenSSL-LICENSE.txt"
+          for d in pcre2 libfmt; do f=$(find build/extra -ipath "*$d*" \( -name 'LICEN*' \) -type f | head -1); [ -z "$f" ] || cp "$f" "$n/licenses/$d-LICENSE.txt"; done
+          {
+            echo "MariaDB $VERSION for Macs with Apple silicon, built for OWN DevKit (https://github.com/$GITHUB_REPOSITORY)."
+            echo
+            echo "Source: https://downloads.mariadb.org/rest-api/mariadb/$VERSION/mariadb-$VERSION.tar.gz"
+            echo "        SHA-256 ${{ matrix.sha256 }}"
+            echo "        OpenSSL $OPENSSL (https://github.com/openssl/openssl), built in"
+            echo "How:    https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/.github/workflows/mariadb-mac.yml"
+            echo
+            echo "The same source is on the release this file came from. Nothing in it was changed."
+          } > "$n/BUILT.txt"
+          find "$n" -type f -perm +111 | while read -r f; do file -b "$f" | grep -q Mach-O && codesign --force --sign - "$f"; done
+          du -sh "$n"; du -sh "$n"/* | sort -h | tail -8
+          tar -czf "$n.tar.gz" "$n"; shasum -a 256 "$n.tar.gz" | tee "$n.tar.gz.sha256"; ls -la "$n.tar.gz"
+      - name: It needs nothing else on the Mac
+        run: |
+          set -eu
+          n="mariadb-$VERSION-mac-arm64"; bad=0
+          find "$n" -type f | while read -r f; do file -b "$f" | grep -q Mach-O && echo "$f"; done > machos.txt; wc -l machos.txt
+          while read -r f; do
+            otool -L "$f" | tail -n +2 | awk '{print $1}' | grep -vE '^(/usr/lib/|/System/)' | grep -v "$(basename "$f")" && { echo "   ^ in $f"; bad=1; } || true
+            vtool -show-build "$f" | grep -E 'minos' | grep -v " $MACOSX_DEPLOYMENT_TARGET" && { echo "   ^ in $f"; bad=1; } || true
+            # a function only newer systems have: it would crash on macOS 13
+            nm -mu "$f" 2>/dev/null | grep 'weak external' | grep -vE '__Z|___cxa|_\$s' && { echo "   ^ in $f"; bad=1; } || true
+          done < machos.txt
+          exit $bad
+      - name: Try it, from another folder
+        run: |
+          set -eux
+          t=$(mktemp -d "/tmp/own mariadb XXXX"); tar -xzf "mariadb-$VERSION-mac-arm64.tar.gz" -C "$t"
+          b="$t/mariadb-$VERSION-mac-arm64"; d="$t/data"; s=/tmp/own-mariadb.sock
+          "$b/scripts/mariadb-install-db" --no-defaults --basedir="$b" --datadir="$d" --auth-root-authentication-method=normal --skip-test-db | tail -5
+          "$b/bin/mariadbd" --no-defaults --basedir="$b" --datadir="$d" --socket=$s --port=3399 --bind-address=127.0.0.1 > "$t/out.log" 2>&1 &
+          for _ in $(seq 1 60); do "$b/bin/mariadb-admin" --no-defaults -u root -h 127.0.0.1 -P 3399 ping && break; sleep 1; done
+          q() { "$b/bin/mariadb" --no-defaults -u root -h 127.0.0.1 -P 3399 --table "$@"; }
+          q -e "SELECT VERSION(), @@version_comment, @@version_ssl_library, @@character_set_server, @@collation_server, @@pid_file"
+          q -e "SHOW ENGINES"; q -e "SELECT plugin_name, plugin_library FROM information_schema.plugins WHERE plugin_library IS NOT NULL"
+          q -e "CREATE DATABASE shop; CREATE TABLE shop.t (id INT PRIMARY KEY AUTO_INCREMENT, name VARCHAR(50), j JSON, FULLTEXT(name)) ENGINE=InnoDB;
+                INSERT INTO shop.t (name, j) VALUES ('Größe', '{\"a\": 1}'), ('电脑', '{\"a\": 2}');
+                SELECT id, name, JSON_VALUE(j, '$.a'), name REGEXP '^Gr' FROM shop.t"
+          "$b/bin/mariadb-dump" --no-defaults -u root -h 127.0.0.1 -P 3399 --single-transaction --routines shop > dump.sql; grep -c 'INSERT INTO' dump.sql
+          q -e "CREATE DATABASE copy"; "$b/bin/mariadb" --no-defaults -u root -h 127.0.0.1 -P 3399 copy < dump.sql
+          q -e "SELECT COUNT(*) FROM copy.t"
+          "$b/bin/mariadb-upgrade" --no-defaults -u root -h 127.0.0.1 -P 3399 --force | tail -3
+          "$b/bin/mariadb-admin" --no-defaults -u root -h 127.0.0.1 -P 3399 shutdown; wait
+          grep -iE 'error|warning' "$t/out.log" | head -20 || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mariadb-${{ matrix.version }}
+          path: mariadb-*-mac-arm64.tar.gz*
