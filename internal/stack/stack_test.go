@@ -231,6 +231,14 @@ func TestCaddyfile(t *testing.T) {
 	if c := caddyfile("/d", 8080, 0, []webSite{{Name: "x", Host: "x.localhost", Serve: "static", Root: "/w/x"}}, nil, nil); !strings.Contains(c, "http://x.localhost:8080 {") || !strings.Contains(c, "default_bind 127.0.0.1") || strings.Contains(c, "php_fastcgi") || !strings.Contains(c, "auto_https off") {
 		t.Errorf("no PHP, port 8080:\n%s", c)
 	}
+	// an older Mac's drive takes a name with unseen letters in it for the
+	// same file: they go before the rules look
+	if strings.Contains(c, "uri path_regexp") {
+		t.Errorf("letters go though the drive minds them:\n%s", c)
+	}
+	if c := caddyfile("/d", 80, 0, []webSite{{Name: "x", Host: "x.localhost", Serve: "static", Unseen: true, Root: "/w/x"}}, nil, nil); !strings.Contains(c, "\turi path_regexp (?i)%E2%80%(8[C-F]|A[A-E])|%E2%81%A[A-F]|%EF%BB%BF \"\"\n\t@hidden {") {
+		t.Errorf("a project on an older Mac's drive:\n%s", c)
+	}
 	// PHP's source is never shown: not in a plain folder, nor in a project
 	// whose PHP is gone (its front page says what to do), nor in a file
 	// PHP doesn't run
@@ -404,7 +412,7 @@ func TestApache(t *testing.T) {
 	for _, want := range []string{`ServerRoot "/dk/tools/apache/2.4.71"`, `LoadModule rewrite_module "/dk/tools/apache/2.4.71/modules/mod_rewrite.so"`,
 		`LoadModule proxy_fcgi_module "/dk/tools/apache/2.4.71/modules/mod_proxy_fcgi.so"`, `TypesConfig "/dk/tools/apache/2.4.71/conf/mime.types"`,
 		"Listen 127.0.0.1:3104", "<VirtualHost 127.0.0.1:3104>", "ServerName blog.localhost", "AllowOverride All\n\t\tCGIPassAuth On", `SetEnvIf X-Forwarded-Proto "^https$" HTTPS=on`,
-		"<Proxy \"balancer://php-8.4.28/\">\n\tBalancerMember \"fcgi://127.0.0.1:9100\" flushpackets=auto", `SetHandler "proxy:balancer://php-8.4.28/"`,
+		"<Proxy \"balancer://php-8.4.28/\">\n\tBalancerMember \"fcgi://127.0.0.1:9100\" flushpackets=auto", `<FilesMatch "(?i:\.php)$">` + "\n\t\tSetHandler \"proxy:balancer://php-8.4.28/\"",
 		"ProxyFCGIBackendType GENERIC", `SCRIPT_FILENAME "$1"`, "Require all denied",
 		`<DirectoryMatch "(?i)^/dk/www/blog/(.*/)?\.(?!well-known(/|$))">` + "\n\t\tRequire all denied", `<FilesMatch "^\.(?!well-known$)|\.(?i:phtml|pht)$">` + "\n\t\tRequire all denied"} {
 		if !strings.Contains(conf, want) {

@@ -120,10 +120,11 @@ func apacheConf(a apacheBuild, data, logs string, sites []webSite, workers map[s
 		// PHP sees a login header (Authorization) too, as from Caddy
 		fmt.Fprintf(&b, "\t<Directory %s>\n\t\tOptions FollowSymLinks\n\t\tAllowOverride All\n\t\tCGIPassAuth On\n\t\tRequire all granted\n\t</Directory>\n", q(w.Root))
 		// hidden names and PHP's source, by whatever name they're asked for:
-		// Apache looks up the real one (.env may also be ENV~1 on Windows)
+		// Apache looks up the real one (.env may also be ENV~1 on Windows),
+		// though not on a Mac, where wp-config.php is WP-CONFIG.PHP too
 		fmt.Fprintf(&b, "\t<DirectoryMatch \"(?i)^%s/(.*/)?\\.(?!well-known(/|$))\">\n\t\tRequire all denied\n\t</DirectoryMatch>\n", regexp.QuoteMeta(filepath.ToSlash(w.Root)))
 		b.WriteString("\t<FilesMatch \"^\\.(?!well-known$)|\\.(?i:phtml|pht)$\">\n\t\tRequire all denied\n\t</FilesMatch>\n")
-		fmt.Fprintf(&b, "\t<FilesMatch \"\\.php$\">\n\t\tSetHandler \"proxy:balancer://php-%s/\"\n\t</FilesMatch>\n</VirtualHost>\n", w.PHP)
+		fmt.Fprintf(&b, "\t<FilesMatch \"(?i:\\.php)$\">\n\t\tSetHandler \"proxy:balancer://php-%s/\"\n\t</FilesMatch>\n</VirtualHost>\n", w.PHP)
 	}
 	return b.String()
 }

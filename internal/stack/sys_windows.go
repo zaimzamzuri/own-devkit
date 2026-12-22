@@ -36,6 +36,9 @@ func kitFolder() (root string, portable bool, err error) {
 // projectsFolder is where projects are unless the owner chose a folder.
 func (s *Stack) projectsFolder() string { return filepath.Join(s.Root, "www") }
 
+// skipsUnseen is for the Mac's older drives.
+func skipsUnseen(dir string) bool { return false }
+
 // relink points link at target: a directory junction, which any user can
 // make (a symbolic link would need admin rights or developer mode).
 func relink(link, target string) error {

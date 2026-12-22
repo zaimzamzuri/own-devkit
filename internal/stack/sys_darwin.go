@@ -64,6 +64,15 @@ func NetworkHint(said string) string {
 	return ". If that's a device on your own network, macOS may be keeping OWN DevKit from it: allow it in System Settings, Privacy & Security, Local Network"
 }
 
+// skipsUnseen says a folder is on a drive that leaves out letters nobody
+// sees when it compares names: ".env" with a zero-width joiner in it is
+// the same file there. That's HFS+, as on older Macs and many external
+// drives.
+func skipsUnseen(dir string) bool {
+	var st unix.Statfs_t
+	return unix.Statfs(dir, &st) == nil && unix.ByteSliceToString(st.Fstypename[:]) == "hfs"
+}
+
 // ---- programs outside the kit
 
 // usable says a program does something. A Mac without Apple's developer

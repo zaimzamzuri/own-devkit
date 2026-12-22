@@ -36,4 +36,6 @@ func basePath(path string) string { return path }
 // NetworkHint is for the Mac.
 func NetworkHint(said string) string { return "" }
 
+func skipsUnseen(dir string) bool { return false }
+
 func setUserPath(root string, dirs []string, on bool) error { return nil }

@@ -37,6 +37,9 @@ type webSite struct {
 	// Apache is the port Apache serves it on, behind Caddy, when Apache
 	// serves PHP projects (0 otherwise).
 	Apache int
+	// Unseen says its drive leaves out letters nobody sees when it compares
+	// names, as older Macs' drives do.
+	Unseen bool
 }
 
 // webPlan is every project's address, as things are now.
@@ -61,6 +64,7 @@ func (s *Stack) webPlan() []webSite {
 		case "proxy":
 			w.Proxy = s.ProjectPort(in.Name)
 		}
+		w.Unseen = skipsUnseen(w.Root)
 		if sh := shares[in.Name]; sh.Network || sh.Public {
 			w.Share, w.Open = sh.Port, sh.Network
 		}
@@ -324,7 +328,14 @@ func siteName(folder string) string {
 // the same: wp-config.php. and "wp-config.php ". Short names such as ENV~1
 // are refused by Caddy itself, and by Apache's own rules.
 func guard(w webSite, runs bool) string {
-	g := "\t@hidden {\n\t\tpath */.*\n\t\tnot path /.well-known /.well-known/*\n\t}\n\trespond @hidden 404\n" +
+	g := ""
+	if w.Unseen {
+		// what the drive leaves out, before the rules look: the zero-width
+		// joiner and its like (U+200C to 200F, 202A to 202E, 206A to 206F,
+		// FEFF), as an address has them
+		g = "\turi path_regexp (?i)%E2%80%(8[C-F]|A[A-E])|%E2%81%A[A-F]|%EF%BB%BF \"\"\n"
+	}
+	g += "\t@hidden {\n\t\tpath */.*\n\t\tnot path /.well-known /.well-known/*\n\t}\n\trespond @hidden 404\n" +
 		"\t@inside path_regexp ^/\\.well-known/(.*/)?\\.\n\trespond @inside 404\n"
 	if runs {
 		return g + "\t@phtml path_regexp \"(?i)\\.(phtml|pht)[. ]*(/|$)\"\n\trespond @phtml \"PHP runs the files here that end in .php, not .phtml.\" 404\n"
