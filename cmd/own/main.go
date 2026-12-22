@@ -96,7 +96,7 @@ func run(args []string) error {
 		if v == "" {
 			return fmt.Errorf("%s %s isn't installed (own add %s %s)", t.Title, arg(2), t.Name, arg(2))
 		}
-		if err := st.Use(t, v); err != nil {
+		if err := st.Switch(ctx, t, v); err != nil {
 			return err
 		}
 		fmt.Printf("Now using %s %s\n", t.Title, v)
@@ -131,23 +131,36 @@ func run(args []string) error {
 		if len(args) < 2 {
 			return errors.New("which services? (own status shows them)")
 		}
+		var services []catalog.Tool
 		for _, name := range args[1:] {
 			t, err := catalog.Get(strings.ToLower(name))
 			if err != nil {
 				return err
 			}
-			if args[0] != "start" {
-				if err := st.Stop(ctx, t); err != nil && args[0] == "stop" {
-					return err
-				}
+			services = append(services, t)
+		}
+		var failed error
+		for _, t := range services { // the others go on when one can't
+			var err error
+			switch args[0] {
+			case "start":
+				err = st.EnsureStarted(ctx, t)
+			case "stop":
+				err = st.Stop(ctx, t)
+			case "restart":
+				st.Stop(ctx, t)
+				err = st.Start(ctx, t)
 			}
-			if args[0] != "stop" {
-				if err := st.Start(ctx, t); err != nil {
-					return err
+			if err != nil {
+				if failed != nil {
+					fmt.Fprintln(os.Stderr, "own:", failed)
 				}
+				failed = err
+				continue
 			}
 			fmt.Printf("%s: %s\n", t.Title, map[bool]string{true: "running. " + st.State(t).Note, false: "stopped"}[st.State(t).Running])
 		}
+		return failed
 	case "port":
 		t, err := tool()
 		if err != nil {
@@ -391,7 +404,7 @@ func setUp(ctx context.Context, st *stack.Stack, wants []want, start []string) e
 			v = b.Version
 		}
 		if w.use && st.Active(w.tool.Name) != v {
-			if err := st.Use(w.tool, v); err != nil {
+			if err := st.Switch(ctx, w.tool, v); err != nil {
 				return err
 			}
 		}

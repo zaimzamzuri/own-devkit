@@ -69,6 +69,13 @@ jobs:
           # the first page, asked for at once
           ./own.exe start caddy && get / -f | grep "hello from 8.4"
           for f in /.env /.git/config /%2eenv; do test "$(get $f -o /dev/null -w '%{http_code}')" = 404; done
+          # another PHP while it runs, switched to by one program and by three at once, then removed while it serves
+          ./own.exe add php 8.3
+          ./own.exe use php 8.3 && get / -f | grep "hello from 8.3"
+          ./own.exe use php 8.4 & ./own.exe use php 8.3 & ./own.exe use php 8.4 & wait
+          get / -f | grep "hello from $(./current/php/php.exe -r 'echo PHP_VERSION;')"
+          ./own.exe use php 8.3 && ./own.exe remove php 8.3 && get / -f | grep "hello from 8.4"
+          test "$(ls tools/php | grep -c '^8[.]3')" = 0
           ./own.exe stop caddy
           # .htaccess through Apache, with the login header, and a page that sends its output bit by bit
           ./own.exe add apache

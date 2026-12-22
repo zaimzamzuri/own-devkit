@@ -243,18 +243,24 @@ func (s *Stack) lineOf(t catalog.Tool, version string) string {
 	return strings.Join(strings.SplitN(version, ".", 3)[:2], ".")
 }
 
+// oneService has one service at a time start or stop: in this program, and
+// in the kit's others (the window, own in a terminal).
+func (s *Stack) oneService() (done func()) {
+	s.svcMu.Lock()
+	unlock := s.lock("services", 2*time.Minute)
+	return func() { unlock(); s.svcMu.Unlock() }
+}
+
 // Start starts a service with the version in use.
 func (s *Stack) Start(ctx context.Context, t catalog.Tool) error {
-	s.svcMu.Lock()
-	defer s.svcMu.Unlock()
+	defer s.oneService()()
 	return s.start(ctx, t)
 }
 
 // EnsureStarted starts a service unless the kit's own copy runs already
 // (a project's run, while another project's run may be starting it).
 func (s *Stack) EnsureStarted(ctx context.Context, t catalog.Tool) error {
-	s.svcMu.Lock()
-	defer s.svcMu.Unlock()
+	defer s.oneService()()
 	if s.ours(t) {
 		return nil
 	}
@@ -378,8 +384,7 @@ func (s *Stack) setAllPHP(kv map[string]string) {
 
 // Stop stops a service.
 func (s *Stack) Stop(ctx context.Context, t catalog.Tool) error {
-	s.svcMu.Lock()
-	defer s.svcMu.Unlock()
+	defer s.oneService()()
 	return s.stop(ctx, t)
 }
 

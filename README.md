@@ -148,7 +148,7 @@ Exactly the versions you want, from their makers, side by side, switched without
 |---|---|
 | **Only what you pick** | Install PHP alone, Node alone, or a whole stack. No bundled web server you'll never use. |
 | **Official builds, checked** | Every tool comes from its makers' own downloads and must match a SHA-256 pinned in the tool list before anything is unpacked. (Two have no official build for Macs, PHP and MariaDB: there they're [built from their makers' source](#on-a-mac), in the open.) |
-| **Versions side by side** | Each version lives in its own folder. "In use" is a folder link; switching re-points it, so PATH never changes. |
+| **Versions side by side** | Each version lives in its own folder. "In use" is a folder link; switching re-points it, so PATH never changes, and running PHP projects go on with the new version. |
 | **Per-project versions** | `own.toml` in a project folder (`php = "8.3"`, `node = "22"`), and that project's terminal uses them, with `composer`, `npm`, `wp` and the rest beside them. |
 | **PATH, only if you want** | Each tool has its own switch, off by default. Off puts your PATH back exactly as it was. |
 | **Your own builds** | Add a PHP with extra extensions, or a nightly Node.js, from a folder or a zip. |

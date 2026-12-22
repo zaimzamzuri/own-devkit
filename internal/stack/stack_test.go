@@ -231,6 +231,14 @@ func TestCaddyfile(t *testing.T) {
 	if c := caddyfile("/d", 8080, 0, []webSite{{Name: "x", Host: "x.localhost", Serve: "static", Root: "/w/x"}}, nil, nil); !strings.Contains(c, "http://x.localhost:8080 {") || !strings.Contains(c, "default_bind 127.0.0.1") || strings.Contains(c, "php_fastcgi") || !strings.Contains(c, "auto_https off") {
 		t.Errorf("no PHP, port 8080:\n%s", c)
 	}
+	// PHP's source is never shown: not in a plain folder, nor in a project
+	// whose PHP is gone (its front page says what to do)
+	if n := strings.Count(c, "respond @php "); n != 1 {
+		t.Errorf("PHP's source is kept back %d times, not once (in landing):\n%s", n, c)
+	}
+	if c := caddyfile("/d", 80, 0, []webSite{{Name: "x", Host: "x.localhost", Serve: "static", NoPHP: true, Root: "/w/x"}}, nil, nil); !strings.Contains(c, "respond @php ") || !strings.Contains(c, "respond / ") {
+		t.Errorf("a PHP project with no PHP:\n%s", c)
+	}
 	if siteName("My_App 2!") != "my-app-2" {
 		t.Error(siteName("My_App 2!"))
 	}

@@ -68,7 +68,7 @@ func (s *Server) setUp(j *job, progress stack.Progress, wants []want, start []st
 			v = b.Version
 		}
 		if w.use && s.stack.Active(w.tool.Name) != v {
-			if err := s.stack.Use(w.tool, v); err != nil {
+			if err := s.stack.Switch(ctx, w.tool, v); err != nil {
 				return err
 			}
 		}

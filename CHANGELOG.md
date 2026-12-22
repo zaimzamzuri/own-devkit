@@ -20,11 +20,15 @@
 **Better on Windows too**
 
 - **Hidden files are never served.** `.env`, `.git` and other names that begin with a dot answer "not found" in every project, on this computer and through a shared or public address. Before, a project without a `public` folder could show them, so if you've shared such a project by a public link, change the passwords in its `.env`. (`.well-known` is still served.)
+- **PHP's source is never shown.** A `.php` file that no PHP runs (in a kit without PHP, or in a folder of plain files) used to be sent as text, passwords in it too. Now the page says it needs PHP.
+- **Switch PHP and your running projects go on with it**, from the window or with `own use php 8.3`. Before, they kept the old version until the web server started again.
+- **The window and `own` in a terminal share one set of settings.** Before, an open window didn't see what a terminal changed, and undid it the next time it saved something itself. Services start and stop one at a time across both, too.
+- **Removing a version takes all of it.** Removing a PHP that was serving projects stopped halfway on Windows ("Access is denied"); now the web server lets go of it first and goes on with the version in use.
 - **The first page after Run no longer shows an error.** The web server waits until PHP answers. A PHP that doesn't start is said so, and the other projects run.
 - **With Apache on,** PHP gets the `Authorization` header (REST APIs, WordPress application passwords), and a page that sends its output bit by bit arrives bit by bit.
 - **`wp`** works in the kit's terminals once WP-CLI is in the kit.
 - **A plain website in `public/`** (only an `index.html` there) is a project too.
-- **`own start`, `stop` and `restart`** take several names: `own start mariadb caddy`.
+- **`own start`, `stop` and `restart`** take several names: `own start mariadb caddy`. One that runs already is fine, and when one can't start, the others still do.
 - **An address with no project** (`typo.localhost`) says so and lists your projects, instead of an empty page.
 - **A portable kit's terminals know `own`**, and the `own` in its `bin` folder works on that kit, not on an installed one.
 - **An update leaves nothing behind.** Its download is deleted once it's in, and so are those of earlier updates.

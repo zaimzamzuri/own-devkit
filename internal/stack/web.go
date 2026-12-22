@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -29,6 +30,7 @@ type webSite struct {
 	Serve string // php, static, proxy
 	Root  string
 	PHP   string // PHP version, for php
+	NoPHP bool   // it's PHP, and there's none to run it
 	Proxy int    // its dev server's port, for proxy
 	Share int    // its share port, 0 when it isn't shared
 	Open  bool   // the share port answers on every network
@@ -52,7 +54,7 @@ func (s *Stack) webPlan() []webSite {
 			w.Serve, w.Root = "static", in.Dir // a plain folder: its files
 		case "php":
 			if w.PHP = s.versionFor("php", in.Dir); w.PHP == "" {
-				w.Serve = "static"
+				w.Serve, w.NoPHP = "static", true
 			} else if apache {
 				w.Apache = s.ProjectPort(in.Name)
 			}
@@ -164,14 +166,41 @@ func (s *Stack) RefreshWeb(ctx context.Context) error {
 			return err
 		}
 	}
-	s.svcMu.Lock()
-	defer s.svcMu.Unlock()
+	defer s.oneService()()
+	return s.restart(ctx, t)
+}
+
+// restart stops a service if it runs, and starts it (with oneService).
+func (s *Stack) restart(ctx context.Context, t catalog.Tool) error {
 	if s.ours(t) {
 		if err := s.stop(ctx, t); err != nil {
 			return err
 		}
 	}
 	return s.start(ctx, t)
+}
+
+// webFollows starts the web server again when it runs and serves pages with
+// a tool that changed: PHP, or one of the database browsers. Whether it
+// runs is asked in turn: another program may have it stopped just now, to
+// start it again.
+func (s *Stack) webFollows(ctx context.Context, tool string) error {
+	if !servesPages(tool) {
+		return nil
+	}
+	defer s.oneService()()
+	if caddy, err := catalog.Get("caddy"); err == nil && s.ours(caddy) {
+		return s.restart(ctx, caddy)
+	}
+	return nil
+}
+
+func servesPages(tool string) bool { return tool == "php" || slices.Contains(DBTools, tool) }
+
+// WebServes says whether the web server runs, and serves pages with a tool.
+func (s *Stack) WebServes(tool string) bool {
+	caddy, err := catalog.Get("caddy")
+	return servesPages(tool) && err == nil && s.ours(caddy)
 }
 
 func hostPort(name string, port int) string {
@@ -235,6 +264,15 @@ func caddyfile(data string, port, https int, sites []webSite, php map[string][]s
 			fmt.Fprintf(b, "\troot * %s\n\tencode gzip\n", q(w.Root))
 			if w.Serve == "php" && len(php[w.PHP]) > 0 {
 				fmt.Fprintf(b, "\tphp_fastcgi %s\n", strings.Join(php[w.PHP], " "))
+			} else {
+				// PHP that nothing runs is never shown as text (there may be
+				// passwords in it), nor by a name Windows takes for the
+				// same: wp-config.php. and "wp-config.php "
+				const say = `"This page needs PHP: press Run on the project in OWN DevKit, and it's added." 503`
+				b.WriteString("\t@php path_regexp \"(?i)\\.(php|phtml)[. ]*(/|$)\"\n\trespond @php " + say + "\n")
+				if w.NoPHP {
+					b.WriteString("\trespond / " + say + "\n")
+				}
 			}
 			b.WriteString("\tfile_server\n")
 		}

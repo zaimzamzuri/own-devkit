@@ -350,7 +350,12 @@ func (s *Server) use(r *http.Request) (any, error) {
 	if t.Service != nil && s.stack.State(t).Running {
 		return nil, fmt.Errorf("stop %s first, then switch", t.Title)
 	}
-	return nil, s.stack.Use(t, a.Version)
+	if s.stack.WebServes(t.Name) { // projects go on with it: that takes a moment
+		return s.startJob(t.Name, "Switching to "+t.Title+" "+a.Version, func(j *job, _ stack.Progress) error {
+			return s.stack.Switch(context.Background(), t, a.Version)
+		})
+	}
+	return nil, s.stack.Switch(r.Context(), t, a.Version)
 }
 
 func (s *Server) remove(r *http.Request) (any, error) {
@@ -360,6 +365,9 @@ func (s *Server) remove(r *http.Request) (any, error) {
 	}
 	if t.Service != nil && s.stack.State(t).Running && s.stack.Active(t.Name) == a.Version {
 		return nil, fmt.Errorf("stop %s first", t.Title)
+	}
+	if s.stack.WebServes(t.Name) {
+		return s.startJob(t.Name, "Removing "+t.Title+" "+a.Version, func(j *job, _ stack.Progress) error { return s.stack.Remove(t, a.Version) })
 	}
 	return nil, s.stack.Remove(t, a.Version)
 }

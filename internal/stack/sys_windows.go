@@ -53,6 +53,15 @@ func unlink(link string) {
 	os.Remove(link)
 }
 
+// lockFile takes a file's lock, if no other program has it.
+func lockFile(f *os.File) bool {
+	return windows.LockFileEx(windows.Handle(f.Fd()), windows.LOCKFILE_EXCLUSIVE_LOCK|windows.LOCKFILE_FAIL_IMMEDIATELY, 0, 1, 0, new(windows.Overlapped)) == nil
+}
+
+func unlockFile(f *os.File) {
+	windows.UnlockFileEx(windows.Handle(f.Fd()), 0, 1, 0, new(windows.Overlapped))
+}
+
 // setUserPath adds folders to this user's PATH (HKCU\Environment), or
 // takes them off, then tells Windows, so new terminals see the change.
 func setUserPath(_ string, dirs []string, on bool) error {

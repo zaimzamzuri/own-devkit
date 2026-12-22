@@ -105,6 +105,14 @@ function act(promise, done) {
   return promise.then((r) => { if (done) toast(done); refresh(); return r; }).catch((e) => { toast(e.message); refresh(); });
 }
 
+// actOrTask is for what may take a moment: the web server starts again when
+// projects are served with it.
+function actOrTask(promise, title, done) {
+  return promise.then((r) => (r && r.job ? task(Promise.resolve(r), title, done) : act(Promise.resolve(r), done)), (e) => act(Promise.reject(e)));
+}
+
+const use = (t, version) => actOrTask(api('POST', '/api/use', { tool: t.name, version }), `Switching to ${t.title} ${version}`, `Now using ${t.title} ${version}`);
+
 function toggle(checked, label, onchange, title) {
   const box = h('input', { type: 'checkbox', checked, 'aria-label': label || title || '' });
   box.addEventListener('change', () => onchange(box.checked));
@@ -563,7 +571,7 @@ function toolRow(t) {
   const inst = installedOf(t);
   const open = S.open === t.name;
   const sel = h('select', { 'aria-label': `${t.title} version in use`, disabled: t.busy || inst.length < 2 }, inst.map((v) => h('option', { value: v.version, selected: v.active }, v.version)));
-  sel.addEventListener('change', () => act(api('POST', '/api/use', { tool: t.name, version: sel.value }), `Now using ${t.title} ${sel.value}`));
+  sel.addEventListener('change', () => use(t, sel.value));
   const svc = t.service ? [h('span', { class: 'pill' }, h('span', { class: t.state.running ? 'dot ok' : t.state.taken ? 'dot warn' : 'dot' }), t.state.running ? `running :${t.state.port}` : t.state.taken ? `port ${t.state.port} taken` : 'stopped'),
     h('button', { class: t.state.running ? 'btn sm' : 'btn sm primary', disabled: t.busy, onclick: () => task(api('POST', '/api/service', { tool: t.name, action: t.state.running ? 'stop' : 'start' }), `${t.state.running ? 'Stopping' : 'Starting'} ${t.title}`) }, t.state.running ? 'Stop' : 'Start')] : [];
   const row = h('div', { class: 'trow' }, h('span', { class: `mark k-${t.kind}` }, MARK[t.name] || t.name.slice(0, 3)),
@@ -586,7 +594,7 @@ function toolDetails(t) {
     if (['mariadb', 'mysql', 'postgresql'].includes(t.name)) out.push(h('div', { class: 'row', style: { margin: '6px 0' } }, dbButtons(t.name, '')));
   }
   out.push(h('div', { class: 'chips', style: { margin: '6px 0' } }, inst.map((v) => h('span', { class: 'chip' }, v.version, v.sizeMb ? ` · ${v.sizeMb} MB` : '', v.active ? ' · in use' : '',
-    !v.active ? h('button', { class: 'link', style: { marginLeft: '6px' }, 'aria-label': `Remove ${t.title} ${v.version}`, onclick: () => { if (confirm(`Remove ${t.title} ${v.version}?`)) act(api('POST', '/api/remove', { tool: t.name, version: v.version }), 'Removed'); } }, 'remove') : null))));
+    !v.active ? h('button', { class: 'link', style: { marginLeft: '6px' }, 'aria-label': `Remove ${t.title} ${v.version}`, onclick: () => { if (confirm(`Remove ${t.title} ${v.version}?`)) actOrTask(api('POST', '/api/remove', { tool: t.name, version: v.version }), `Removing ${t.title} ${v.version}`, 'Removed'); } }, 'remove') : null))));
   if (avail.length) {
     const add = h('select', { 'aria-label': `${t.title} version to add` }, avail.map((v) => h('option', { value: v.version }, v.version)));
     out.push(h('div', { class: 'row' }, add, h('button', { class: 'btn sm', disabled: t.busy, onclick: () => install(t, add.value) }, 'Add this version'), h('button', { class: 'link', onclick: () => ownBuild(t) }, 'or your own build')));
@@ -830,7 +838,7 @@ function commands() {
   add('New', 'Clone from Git…', '', () => { go('projects'); setTimeout(() => document.querySelector('.clone input')?.focus(), 30); });
   for (const t of S.d.tools) {
     if (t.service && t.active) add(t.state.running ? 'Stop' : 'Start', `${t.state.running ? 'Stop' : 'Start'} ${t.title}`, t.state.running ? `:${t.state.port}` : '', () => task(api('POST', '/api/service', { tool: t.name, action: t.state.running ? 'stop' : 'start' }), t.title));
-    for (const v of installedOf(t)) if (!v.active) add('Switch', `Use ${t.title} ${v.version}`, '', () => act(api('POST', '/api/use', { tool: t.name, version: v.version }), `Now using ${t.title} ${v.version}`));
+    for (const v of installedOf(t)) if (!v.active) add('Switch', `Use ${t.title} ${v.version}`, '', () => use(t, v.version));
     if (!installedOf(t).length && t.name !== 'xdebug') add('Add', `Add ${t.title}`, t.kind, () => install(t, (t.versions.find((v) => v.line) || t.versions[0]).version));
     if (t.name === 'php') for (const v of installedOf(t)) add('Debug', `${(S.d.xdebug || {})[v.version] ? 'Turn Xdebug off' : 'Turn Xdebug on'} for PHP ${v.version}`, 'step debugging', () => setXdebug(v.version, !(S.d.xdebug || {})[v.version]));
     if (t.kind === 'editor' && t.active && t.name !== S.d.editor) add('Kit', `Open projects in ${t.title}`, '', () => act(api('POST', '/api/settings', { editor: t.name }), `Projects open in ${t.title}`));

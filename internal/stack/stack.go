@@ -48,6 +48,7 @@ type Stack struct {
 
 	mu       sync.Mutex
 	settings Settings
+	seen     settingsMark
 	// svcMu: one service starts or stops at a time. Two projects run at
 	// once would otherwise both start the web server: the second copy
 	// fails on the port, yet its PID file is the one kept, and the kit no
@@ -158,75 +159,25 @@ func OpenAt(root string, portable bool) (*Stack, error) {
 			return nil, fmt.Errorf("can't use %s: %w", root, err)
 		}
 	}
-	b, err := os.ReadFile(filepath.Join(root, "settings.json"))
-	if err == nil {
-		json.Unmarshal(b, &s.settings)
-	}
-	if s.settings.Active == nil {
-		s.settings.Active = map[string]string{}
-	}
-	if s.settings.Path == nil {
-		s.settings.Path = map[string]bool{}
-	}
-	if s.settings.Autostart == nil {
-		s.settings.Autostart = map[string]bool{}
-	}
-	if s.settings.Ports == nil {
-		s.settings.Ports = map[string]int{}
-	}
+	s.settings.fill()
+	s.readSettings(true)
 	s.NoLinks = !linksWork(filepath.Join(root, "run"))
 	if s.settings.Installed.IsZero() {
-		s.settings.Installed = time.Now().UTC()
-		s.save()
+		// one that isn't whole (edited by hand, say) is kept beside the new one
+		if b, err := os.ReadFile(s.settingsFile()); err == nil && !json.Valid(b) {
+			os.Rename(s.settingsFile(), s.settingsFile()+".broken")
+		}
+		s.Update(func(st *Settings) {
+			if st.Installed.IsZero() {
+				st.Installed = time.Now().UTC()
+			}
+		})
+	}
+	removed, _ := filepath.Glob(filepath.Join(root, "run", "removed-*"))
+	for _, d := range removed { // what couldn't be deleted yet when a version was removed
+		os.RemoveAll(d)
 	}
 	return s, nil
-}
-
-// Settings is a copy of the settings.
-func (s *Stack) Settings() Settings {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	c := s.settings
-	c.Active, c.Path, c.Autostart, c.Ports = copyMap(c.Active), copyMap(c.Path), copyMap(c.Autostart), copyMap(c.Ports)
-	c.ProjectPorts, c.Shares, c.Publish = copyMap(c.ProjectPorts), copyMap(c.Shares), copyMap(c.Publish)
-	c.Servers = append([]PublishServer(nil), c.Servers...)
-	pins := map[string]map[string]string{}
-	for k, v := range c.Pins {
-		pins[k] = copyMap(v)
-	}
-	c.Pins = pins
-	if c.Projects == "" {
-		c.Projects = s.projectsFolder()
-	}
-	if c.WebPort == 0 {
-		c.WebPort = 80
-	}
-	return c
-}
-
-// Update changes the settings and saves them.
-func (s *Stack) Update(f func(*Settings)) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	f(&s.settings)
-	return s.save()
-}
-
-func (s *Stack) save() error {
-	b, _ := json.MarshalIndent(s.settings, "", "  ")
-	tmp := filepath.Join(s.Root, "settings.json.new")
-	if err := os.WriteFile(tmp, b, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, filepath.Join(s.Root, "settings.json"))
-}
-
-func copyMap[V any](m map[string]V) map[string]V {
-	c := make(map[string]V, len(m))
-	for k, v := range m {
-		c[k] = v
-	}
-	return c
 }
 
 // ToolDir is where a version of a tool is unpacked.
@@ -347,9 +298,13 @@ func (s *Stack) installBuild(ctx context.Context, t catalog.Tool, b catalog.Buil
 }
 
 func (s *Stack) useIfNone(t catalog.Tool, version string) error {
-	if s.Active(t.Name) == "" {
-		return s.Use(t, version)
+	if s.Active(t.Name) != "" {
+		return nil
 	}
+	if err := s.Use(t, version); err != nil {
+		return err
+	}
+	s.webFollows(context.Background(), t.Name) // for projects that were waiting for it
 	return nil
 }
 
@@ -522,12 +477,25 @@ func fetchTry(parent context.Context, url, part, want string, size int64, progre
 	return moved, nil
 }
 
+// Switch makes a version the one in use, and projects that run go on with
+// it: the web server starts again when it's the one that serves them.
+func (s *Stack) Switch(ctx context.Context, t catalog.Tool, version string) error {
+	if err := s.Use(t, version); err != nil {
+		return err
+	}
+	if err := s.webFollows(ctx, t.Name); err != nil {
+		return fmt.Errorf("%s %s is in use now, but the web server didn't start again: %w", t.Title, version, err)
+	}
+	return nil
+}
+
 // Use makes a version the one in use: current\NAME points at it.
 func (s *Stack) Use(t catalog.Tool, version string) error {
 	dir := s.ToolDir(t.Name, version)
 	if !fileExists(filepath.Join(dir, ".own-build")) {
 		return fmt.Errorf("%s %s isn't installed", t.Title, version)
 	}
+	defer s.lock("use", 5*time.Second)() // the link and the settings, one switch at a time
 	if t.Service != nil && s.Active(t.Name) != version && s.ours(t) {
 		return fmt.Errorf("stop %s first, then switch", t.Title)
 	}
@@ -553,7 +521,7 @@ func (s *Stack) Use(t catalog.Tool, version string) error {
 
 // Remove deletes a version. If it was in use, the newest other version
 // takes its place; with none left, the tool comes off PATH.
-func (s *Stack) Remove(t catalog.Tool, version string) error {
+func (s *Stack) Remove(t catalog.Tool, version string) (err error) {
 	dir := s.ToolDir(t.Name, version)
 	if !fileExists(filepath.Join(dir, ".own-build")) {
 		return fmt.Errorf("%s %s isn't installed", t.Title, version)
@@ -561,7 +529,18 @@ func (s *Stack) Remove(t catalog.Tool, version string) error {
 	if t.Service != nil && s.Active(t.Name) == version && s.ours(t) {
 		return fmt.Errorf("stop %s first", t.Title)
 	}
-	if s.Active(t.Name) == version {
+	defer s.oneService()()
+	if s.WebServes(t.Name) { // it lets go of the version, and goes on without it
+		caddy, _ := catalog.Get("caddy")
+		s.stop(context.Background(), caddy)
+		defer func() {
+			if e := s.start(context.Background(), caddy); err == nil {
+				err = e
+			}
+		}()
+	}
+	wasUsed := s.Active(t.Name) == version
+	if wasUsed {
 		var next string
 		for _, v := range s.Installed(t.Name) {
 			if v != version {
@@ -588,7 +567,24 @@ func (s *Stack) Remove(t catalog.Tool, version string) error {
 	if filepath.Dir(dir) != filepath.Join(s.Root, "tools", t.Name) {
 		return errors.New("refusing to delete outside the tools folder")
 	}
-	return os.RemoveAll(dir)
+	// All of it, or nothing: Windows doesn't move a folder with a program
+	// in it that runs, where deleting would take the half it can.
+	gone := filepath.Join(s.Root, "run", "removed-"+t.Name+"-"+version)
+	os.RemoveAll(gone)
+	for i := 0; ; i++ { // a program that just ended is let go of a moment later
+		if err = os.Rename(dir, gone); err == nil || i == 12 {
+			break
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	if err != nil {
+		if wasUsed {
+			s.Use(t, version)
+		}
+		return fmt.Errorf("%s %s is still being used: stop the projects and close the terminals that use it, then remove it", t.Title, version)
+	}
+	os.RemoveAll(gone) // what can't go yet goes the next time OWN DevKit starts
+	return nil
 }
 
 // PathEntries are the folders a tool adds to PATH (through current\NAME).

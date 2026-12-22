@@ -19,6 +19,13 @@ func relink(link, target string) error {
 // unlink removes a link (not what it points at).
 func unlink(link string) { os.Remove(link) }
 
+// lockFile takes a file's lock, if no other program has it.
+func lockFile(f *os.File) bool {
+	return syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) == nil
+}
+
+func unlockFile(f *os.File) { syscall.Flock(int(f.Fd()), syscall.LOCK_UN) }
+
 // hide runs a program in a session of its own: no terminal, so it carries
 // on when the app or the terminal it was started from closes, and a group
 // of its own, so what it starts ends with it.
