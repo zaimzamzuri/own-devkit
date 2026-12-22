@@ -1,10 +1,11 @@
 // Package catalog is what OWN DevKit can install: each tool's versions,
-// each an official Windows build pinned to its SHA-256, made by
-// tools/catalog-gen from the projects' own release lists.
+// each pinned to its SHA-256, made by tools/catalog-gen from the projects'
+// own release lists. Windows and the Mac each have a list: official builds
+// for that system, and on the Mac, PHP and MariaDB as this repository
+// builds them from source, for there are no others.
 package catalog
 
 import (
-	_ "embed"
 	"encoding/json"
 	"fmt"
 	"sort"
@@ -44,6 +45,9 @@ type Editor struct {
 	Data string `json:"data,omitempty"`
 	// Terminal: it runs in a terminal (Neovim).
 	Terminal bool `json:"terminal,omitempty"`
+	// CLI is the command line inside a Mac app, which opens a folder with
+	// the environment it's given.
+	CLI string `json:"cli,omitempty"`
 }
 
 // Service is a tool that runs in the background: a database, a mail
@@ -63,13 +67,18 @@ type Build struct {
 	// to an archive folder).
 	Mirrors []string `json:"mirrors,omitempty"`
 	SHA256  string   `json:"sha256"`
-	Format  string   `json:"format"` // zip, or file (a single file, such as composer.phar)
-	// Strip drops leading folders from the zip's paths; Prefix keeps only
-	// files under it (NuGet packages keep Python under tools/).
+	// Format: zip, 7z, tar.xz, tar.gz, bz2 (one file, packed), or file (a
+	// single file, such as composer.phar).
+	Format string `json:"format"`
+	// Strip drops leading folders from the archive's paths; Prefix keeps
+	// only files under it (NuGet packages keep Python under tools/).
 	Strip  int    `json:"strip,omitempty"`
 	Prefix string `json:"prefix,omitempty"`
-	File   string `json:"file,omitempty"` // for format file: the name to save it as
-	Size   int64  `json:"size,omitempty"` // bytes, for progress
+	// Omit leaves out what's under these paths (once Strip or Prefix has
+	// been taken off): the desktop program that comes with a database.
+	Omit []string `json:"omit,omitempty"`
+	File string   `json:"file,omitempty"` // for formats file and bz2: the name to save it as
+	Size int64    `json:"size,omitempty"` // bytes, for progress
 	// PHP is the newest PHP line a PHP app runs on, when it's not the
 	// newest of all (phpMyAdmin 5.2: 8.3).
 	PHP string `json:"php,omitempty"`
@@ -78,13 +87,13 @@ type Build struct {
 // Catalog is every tool, in the order they're shown.
 type Catalog struct {
 	Generated string `json:"generated"`
-	Tools     []Tool `json:"tools"`
+	// Platform is the system the list is for: "" for Windows, "mac-arm64".
+	// A signed list for another one is refused.
+	Platform string `json:"platform,omitempty"`
+	Tools    []Tool `json:"tools"`
 	// CACert is Mozilla's list of trusted certificates, from curl.se, for PHP.
 	CACert *Build `json:"cacert,omitempty"`
 }
-
-//go:embed catalog.json
-var raw []byte
 
 // builtin is the catalog this OWN DevKit was released with; cur is the one
 // in use: builtin, or builtin with newer versions from a signed tool list
@@ -96,7 +105,7 @@ var (
 
 func init() {
 	if err := json.Unmarshal(raw, &builtin); err != nil {
-		panic("catalog.json: " + err.Error())
+		panic(File + ": " + err.Error())
 	}
 	c := builtin
 	cur.Store(&c)

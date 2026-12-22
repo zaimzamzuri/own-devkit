@@ -30,7 +30,7 @@ func TestPortTakenSaysWhat(t *testing.T) {
 		st.Ports["mariadb"] = port
 	})
 	err = s.Start(context.Background(), maria)
-	want := "something else on this PC already uses port " + strconv.Itoa(port) +
+	want := "something else on " + thisPC + " already uses port " + strconv.Itoa(port) +
 		" (another MySQL or MariaDB server, perhaps one that came with another program): stop it, or give MariaDB another port"
 	if err == nil || err.Error() != want {
 		t.Errorf("got  %v\nwant %s", err, want)

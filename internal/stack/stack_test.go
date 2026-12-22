@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -167,15 +168,16 @@ func TestPHPIni(t *testing.T) {
 	dir := t.TempDir()
 	os.MkdirAll(filepath.Join(dir, "ext"), 0o755)
 	for _, e := range []string{"curl", "mbstring", "pdo_mysql", "exif"} {
-		os.WriteFile(filepath.Join(dir, "ext", "php_"+e+".dll"), nil, 0o644)
+		os.WriteFile(filepath.Join(dir, "ext", extFile(e)), nil, 0o644)
 	}
 	os.WriteFile(filepath.Join(dir, "php.ini-development"), []byte("[PHP]\r\nmemory_limit = 128M\r\n; On windows:\r\n;extension_dir = \"ext\"\r\n;extension=curl\r\n;extension=mbstring\r\n;extension=pdo_mysql\r\n;extension=exif      ; Must be after mbstring\r\n;extension=ldap\r\n"), 0o644)
-	if err := PHPIni(dir); err != nil {
+	st, _ := OpenAt(t.TempDir(), true)
+	if err := st.PHPIni(dir); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(filepath.Join(dir, "php.ini"))
 	ini := string(b)
-	for _, want := range []string{"extension_dir = \"" + filepath.Join(dir, "ext") + "\"", "\r\nextension=curl\r\n", "extension=pdo_mysql", "\r\nextension=exif      ; Must be after mbstring\r\n", ";extension=ldap", "memory_limit = 512M", "upload_max_filesize = 64M"} {
+	for _, want := range []string{"extension_dir = \"" + filepath.Join(dir, "ext") + "\"", eol + "extension=curl" + eol, "extension=pdo_mysql", eol + "extension=exif      ; Must be after mbstring" + eol, ";extension=ldap", "memory_limit = 512M", "upload_max_filesize = 64M"} {
 		if !strings.Contains(ini, want) {
 			t.Errorf("php.ini lacks %q:\n%s", want, ini)
 		}
@@ -184,7 +186,7 @@ func TestPHPIni(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "php.ini"), []byte(strings.Replace(ini, "memory_limit = 512M", "memory_limit = 1G", 1)), 0o644)
 	moved := t.TempDir()
 	os.Rename(filepath.Join(dir, "php.ini"), filepath.Join(moved, "php.ini"))
-	PHPIni(moved)
+	st.PHPIni(moved)
 	b, _ = os.ReadFile(filepath.Join(moved, "php.ini"))
 	if !strings.Contains(string(b), filepath.Join(moved, "ext")) || !strings.Contains(string(b), "memory_limit = 1G") {
 		t.Errorf("after moving:\n%s", b)
@@ -199,10 +201,13 @@ func TestCaddyfile(t *testing.T) {
 		{Name: "landing", Host: "landing.localhost", Serve: "static", Root: "/dk/www/landing"},
 	}
 	php := phpWorkerPorts([]string{"8.2.36", "8.4.28"})
+	if old, new := php["8.2.36"], php["8.4.28"]; len(old) != phpWorkers || old[0] != "127.0.0.1:9100" || new[0] != "127.0.0.1:9110" || new[len(new)-1] != fmt.Sprintf("127.0.0.1:%d", 9109+phpWorkers) {
+		t.Errorf("PHP's addresses: %v", php)
+	}
 	c := caddyfile("/dk/data/caddy", 80, 0, sites, php, nil)
 	for _, want := range []string{"admin off", "default_bind 127.0.0.1", "http://localhost {",
-		"http://my-shop.localhost {", `root * "/dk/www/My Shop/public"`, "php_fastcgi 127.0.0.1:9110 127.0.0.1:9111 127.0.0.1:9112 127.0.0.1:9113",
-		"http://old.localhost {", "php_fastcgi 127.0.0.1:9100 127.0.0.1:9101",
+		"http://my-shop.localhost {", `root * "/dk/www/My Shop/public"`, "php_fastcgi " + strings.Join(php["8.4.28"], " "),
+		"http://old.localhost {", "php_fastcgi " + strings.Join(php["8.2.36"], " "),
 		"http://:8101 {\n\tbind 0.0.0.0", "reverse_proxy 127.0.0.1:3102 {\n\t\theader_up Host {upstream_hostport}",
 		"http://:8102 {\n\tbind 127.0.0.1", "format json"} {
 		if !strings.Contains(c, want) {
@@ -222,7 +227,7 @@ func TestCaddyfile(t *testing.T) {
 	for _, want := range []string{"auto_https disable_redirects\n\tlocal_certs\n\tskip_install_trust", "http://localhost, https://localhost:8443 {",
 		"http://my-shop.localhost, https://my-shop.localhost:8443 {", "http://adminer.localhost, https://adminer.localhost:8443 {",
 		"header Sec-Fetch-Site cross-site\n\t\tnot method GET HEAD", `respond @foreign "Refused: a request from another site." 403`,
-		"@deny path /setup* /libraries*\n\trespond @deny 404", `root * "/dk/tools/phpmyadmin/5.2.3"`, "php_fastcgi 127.0.0.1:9100 127.0.0.1:9101"} {
+		"@deny path /setup* /libraries*\n\trespond @deny 404", `root * "/dk/tools/phpmyadmin/5.2.3"`, "php_fastcgi " + strings.Join(php["8.2.36"], " ")} {
 		if !strings.Contains(c, want) {
 			t.Errorf("HTTPS Caddyfile lacks %q:\n%s", want, c)
 		}
@@ -367,13 +372,26 @@ func TestApache(t *testing.T) {
 		{Name: "landing", Host: "landing.localhost", Serve: "static", Root: "/dk/www/landing"},
 	}
 	php := phpWorkerPorts([]string{"8.4.28"})
-	conf := apacheConf("/dk/tools/apache/2.4.71", "/dk/data/apache", "/dk/logs", sites, php, func(m string) bool { return m != "remoteip" })
-	for _, want := range []string{`ServerRoot "/dk/tools/apache/2.4.71"`, "LoadModule rewrite_module modules/mod_rewrite.so", "LoadModule proxy_fcgi_module modules/mod_proxy_fcgi.so",
+	root := "/dk/tools/apache/2.4.71"
+	build := apacheBuild{Program: root + "/bin/httpd.exe", Root: root, Modules: root + "/modules", MimeTypes: root + "/conf/mime.types"}
+	conf := apacheConf(build, "/dk/data/apache", "/dk/logs", sites, php, func(m string) bool { return m != "remoteip" })
+	for _, want := range []string{`ServerRoot "/dk/tools/apache/2.4.71"`, `LoadModule rewrite_module "/dk/tools/apache/2.4.71/modules/mod_rewrite.so"`,
+		`LoadModule proxy_fcgi_module "/dk/tools/apache/2.4.71/modules/mod_proxy_fcgi.so"`, `TypesConfig "/dk/tools/apache/2.4.71/conf/mime.types"`,
 		"Listen 127.0.0.1:3104", "<VirtualHost 127.0.0.1:3104>", "ServerName blog.localhost", "AllowOverride All", `SetEnvIf X-Forwarded-Proto "^https$" HTTPS=on`,
 		"<Proxy \"balancer://php-8.4.28/\">\n\tBalancerMember \"fcgi://127.0.0.1:9100\"", `SetHandler "proxy:balancer://php-8.4.28/"`,
 		"ProxyFCGIBackendType GENERIC", `SCRIPT_FILENAME "$1"`, "Require all denied"} {
 		if !strings.Contains(conf, want) {
 			t.Errorf("httpd.conf lacks %q:\n%s", want, conf)
+		}
+	}
+	if strings.Contains(conf, "mpm_event") || strings.Contains(conf, "DefaultRuntimeDir") {
+		t.Errorf("Windows' httpd.conf has the Mac's lines:\n%s", conf)
+	}
+	mac := apacheConf(apacheBuild{Program: "/usr/sbin/httpd", Root: "/usr", Modules: "/usr/libexec/apache2", MimeTypes: "/private/etc/apache2/mime.types", Unix: true},
+		"/dk/data/apache", "/dk/logs", sites, php, func(m string) bool { return true })
+	for _, want := range []string{`LoadModule mpm_event_module "/usr/libexec/apache2/mod_mpm_event.so"`, "LoadModule unixd_module", `DefaultRuntimeDir "/dk/data/apache"`, "ServerLimit 2", `TypesConfig "/private/etc/apache2/mime.types"`} {
+		if !strings.Contains(mac, want) {
+			t.Errorf("the Mac's httpd.conf lacks %q:\n%s", want, mac)
 		}
 	}
 	if strings.Contains(conf, "landing") || strings.Contains(conf, "remoteip") || strings.Contains(conf, "Listen 0.0.0.0") || strings.Contains(conf, "Listen 80") {
@@ -384,7 +402,7 @@ func TestApache(t *testing.T) {
 		t.Errorf("Caddy doesn't hand blog to Apache:\n%s", c)
 	}
 	s, _ := OpenAt(t.TempDir(), true)
-	if s.ApacheServesPHP() || s.SetPHPServer(true) == nil {
+	if s.ApacheServesPHP() || ApacheInKit && s.SetPHPServer(true) == nil {
 		t.Error("Apache serves PHP without being in the kit")
 	}
 }

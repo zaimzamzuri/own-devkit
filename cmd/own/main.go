@@ -172,15 +172,7 @@ func run(args []string) error {
 		for _, n := range notes {
 			fmt.Println(n)
 		}
-		shell := os.Getenv("COMSPEC")
-		if runtime.GOOS != "windows" {
-			shell = os.Getenv("SHELL")
-		}
-		if p, err := exec.LookPath("pwsh"); err == nil && runtime.GOOS == "windows" {
-			shell = p
-		}
-		cmd := exec.Command(shell)
-		cmd.Dir, cmd.Env = dir, env
+		cmd := st.Shell(dir, env)
 		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 		fmt.Println("A shell with your stack first on PATH; exit to leave it.")
 		return cmd.Run()

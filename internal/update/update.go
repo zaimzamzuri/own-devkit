@@ -197,10 +197,10 @@ func FetchCatalog(ctx context.Context) (data, sig []byte, err error) {
 		}
 		return b, err
 	}
-	if data, err = get("catalog.json", 8<<20); err != nil {
+	if data, err = get(catalog.File, 8<<20); err != nil {
 		return nil, nil, err
 	}
-	if sig, err = get("catalog.json.sig", 1<<10); err != nil {
+	if sig, err = get(catalog.File+".sig", 1<<10); err != nil {
 		return nil, nil, err
 	}
 	return data, sig, nil

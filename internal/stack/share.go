@@ -198,7 +198,7 @@ func lanIPs() []string {
 		}
 		n := strings.ToLower(ifc.Name)
 		if strings.Contains(n, "vethernet") || strings.Contains(n, "wsl") || strings.Contains(n, "virtual") || strings.Contains(n, "vmware") ||
-			strings.Contains(n, "hyper-v") || strings.Contains(n, "tailscale") || strings.Contains(n, "docker") || strings.Contains(n, "vpn") {
+			strings.Contains(n, "hyper-v") || strings.Contains(n, "tailscale") || strings.Contains(n, "docker") || strings.Contains(n, "vpn") || !realNetwork(n) {
 			continue
 		}
 		addrs, _ := ifc.Addrs()
@@ -232,9 +232,9 @@ func tailscale() tsInfo {
 		return tsCache
 	}
 	tsCache = tsInfo{at: time.Now()}
-	exe := filepath.Join(os.Getenv("ProgramFiles"), "Tailscale", "tailscale.exe")
+	exe := tailscaleProgram()
 	if !fileExists(exe) {
-		p, err := exec.LookPath("tailscale")
+		p, err := lookPath("tailscale")
 		if err != nil {
 			return tsCache
 		}

@@ -20,10 +20,6 @@ import (
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
 )
 
-// phpWorkers is how many PHP processes serve web pages for Caddy: PHP's
-// FastCGI server answers one request at a time on Windows.
-const phpWorkers = 4
-
 // ServiceState is how a service is.
 type ServiceState struct {
 	Running bool `json:"running"` // our copy is running
@@ -99,12 +95,27 @@ func (s *Stack) ours(t catalog.Tool) bool {
 		}
 		pidFile = filepath.Join(s.DataDir("postgresql"), s.lineOf(t, v), "postmaster.pid")
 	}
-	b, err := os.ReadFile(pidFile)
+	return livePID(pidFile) != 0
+}
+
+// livePID is the process a PID file names, or 0 when it's gone. One that
+// started after the file was written isn't it: the number was given out
+// again (after a restart of the computer, say).
+func livePID(file string) int {
+	b, err := os.ReadFile(file)
 	if err != nil {
-		return false
+		return 0
 	}
 	pid, err := strconv.Atoi(strings.TrimSpace(strings.SplitN(string(b), "\n", 2)[0]))
-	return err == nil && pid > 0 && alive(pid)
+	if err != nil || pid <= 0 || !alive(pid) {
+		return 0
+	}
+	if at := startedAt(pid); !at.IsZero() {
+		if st, err := os.Stat(file); err != nil || at.After(st.ModTime().Add(2*time.Second)) {
+			return 0
+		}
+	}
+	return pid
 }
 
 func (s *Stack) portOf(t catalog.Tool) int {
@@ -192,7 +203,7 @@ func (s *Stack) spawn(name string, env []string, prog string, args ...string) er
 		return err
 	}
 	pid := cmd.Process.Pid
-	cmd.Process.Release()
+	detach(cmd)
 	return os.WriteFile(filepath.Join(s.Root, "run", name+".pid"), []byte(strconv.Itoa(pid)), 0o644)
 }
 
@@ -216,10 +227,8 @@ func (s *Stack) run(ctx context.Context, name, prog string, args ...string) erro
 func (s *Stack) stopPIDs(prefix string) {
 	files, _ := filepath.Glob(filepath.Join(s.Root, "run", prefix+"*.pid"))
 	for _, f := range files {
-		if b, err := os.ReadFile(f); err == nil {
-			if pid, err := strconv.Atoi(strings.TrimSpace(string(b))); err == nil && alive(pid) {
-				kill(pid)
-			}
+		if pid := livePID(f); pid != 0 {
+			kill(pid)
 		}
 		os.Remove(f)
 	}
@@ -266,12 +275,12 @@ func (s *Stack) start(ctx context.Context, t catalog.Tool) error {
 	}
 	if p := s.takenPort(t, port); p != 0 {
 		if p != port && t.Name == "caddy" {
-			return fmt.Errorf("something else on this PC already uses port %d, where projects would answer over HTTPS (another web server, such as IIS): stop it, or give HTTPS another port in Settings (8443, say)", p)
+			return fmt.Errorf("something else on %s already uses port %d, where projects would answer over HTTPS (another web server%s): stop it, or give HTTPS another port in Settings (8443, say)", thisPC, p, likeIIS)
 		}
 		if p != port { // Mailpit's inbox
-			return fmt.Errorf("something else on this PC already uses port %d, where %s's inbox would be (another %s, say): stop it, or give %s another port (the inbox moves with it)", p, t.Title, t.Title, t.Title)
+			return fmt.Errorf("something else on %s already uses port %d, where %s's inbox would be (another %s, say): stop it, or give %s another port (the inbox moves with it)", thisPC, p, t.Title, t.Title, t.Title)
 		}
-		return fmt.Errorf("something else on this PC already uses port %d (%s): stop it, or give %s another port", port, portHolder(t), t.Title)
+		return fmt.Errorf("something else on %s already uses port %d (%s): stop it, or give %s another port", thisPC, port, portHolder(t), t.Title)
 	}
 	dir := s.ToolDir(t.Name, v)
 	switch t.Name {
@@ -279,7 +288,8 @@ func (s *Stack) start(ctx context.Context, t catalog.Tool) error {
 		data := filepath.Join(s.DataDir("mariadb"), s.lineOf(t, v))
 		if !fileExists(filepath.Join(data, "mysql")) {
 			os.MkdirAll(filepath.Dir(data), 0o755)
-			if err := s.run(ctx, "mariadb", filepath.Join(dir, "bin", "mariadb-install-db"+exeSuffix), "--datadir="+data, "--port="+strconv.Itoa(port)); err != nil {
+			prog, args := setUpMariaDB(dir, data, port)
+			if err := s.run(ctx, "mariadb", prog, args...); err != nil {
 				return fmt.Errorf("couldn't set MariaDB's data folder up: %w", err)
 			}
 		}
@@ -287,10 +297,11 @@ func (s *Stack) start(ctx context.Context, t catalog.Tool) error {
 		if !fileExists(server) {
 			server = filepath.Join(dir, "bin", "mysqld"+exeSuffix)
 		}
-		if err := s.spawn("mariadb", nil, server, "--no-defaults", "--datadir="+data, "--port="+strconv.Itoa(port),
-			"--bind-address=127.0.0.1", "--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"); err != nil {
+		if err := s.spawn("mariadb", nil, server, append([]string{"--no-defaults", "--datadir=" + data, "--port=" + strconv.Itoa(port),
+			"--bind-address=127.0.0.1", "--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"}, s.socketArgs("mariadb", dir)...)...); err != nil {
 			return err
 		}
+		s.setAllPHP(s.phpSocket("mariadb"))
 	case "mysql":
 		data := filepath.Join(s.DataDir("mysql"), s.lineOf(t, v))
 		server := filepath.Join(dir, "bin", "mysqld"+exeSuffix)
@@ -301,10 +312,13 @@ func (s *Stack) start(ctx context.Context, t catalog.Tool) error {
 				return fmt.Errorf("couldn't set MySQL's data folder up: %w", err)
 			}
 		}
-		if err := s.spawn("mysql", nil, server, "--no-defaults", "--basedir="+dir, "--datadir="+data, "--port="+strconv.Itoa(port),
-			"--bind-address=127.0.0.1", "--mysqlx=OFF", "--log-error="+s.logFile("mysql-server"),
-			"--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"); err != nil {
+		if err := s.spawn("mysql", nil, server, append([]string{"--no-defaults", "--basedir=" + dir, "--datadir=" + data, "--port=" + strconv.Itoa(port),
+			"--bind-address=127.0.0.1", "--mysqlx=OFF", "--log-error=" + s.logFile("mysql-server"),
+			"--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"}, s.socketArgs("mysql", dir)...)...); err != nil {
 			return err
+		}
+		if maria, err := catalog.Get("mariadb"); err != nil || !s.ours(maria) {
+			s.setAllPHP(s.phpSocket("mysql"))
 		}
 	case "postgresql":
 		data := filepath.Join(s.DataDir("postgresql"), s.lineOf(t, v))
@@ -322,9 +336,7 @@ func (s *Stack) start(ctx context.Context, t catalog.Tool) error {
 	case "mailpit":
 		os.MkdirAll(s.DataDir("mailpit"), 0o755)
 		// Every PHP sends mail() here, on whatever port Mailpit has.
-		for _, v := range s.Installed("php") {
-			SetPHPIni(s.ToolDir("php", v), map[string]string{"SMTP": "127.0.0.1", "smtp_port": strconv.Itoa(port), "sendmail_from": "devkit@localhost"})
-		}
+		s.setAllPHP(s.phpMail(port))
 		if err := s.spawn("mailpit", nil, filepath.Join(dir, "mailpit"+exeSuffix), "--listen", "127.0.0.1:"+strconv.Itoa(inboxPort(port)),
 			"--smtp", "127.0.0.1:"+strconv.Itoa(port), "--database", filepath.Join(s.DataDir("mailpit"), "mailpit.db")); err != nil {
 			return err
@@ -341,7 +353,7 @@ func (s *Stack) start(ctx context.Context, t catalog.Tool) error {
 		}
 		root := s.ToolDir("dotnet", rt)
 		// Redis' protocol, kept in memory; Lua on, for Laravel's queues
-		if err := s.spawn("garnet", []string{"DOTNET_ROOT=" + root, "DOTNET_ROOT_X64=" + root, "DOTNET_MULTILEVEL_LOOKUP=0"}, filepath.Join(dir, "GarnetServer"+exeSuffix), "--bind", "127.0.0.1", "--port", strconv.Itoa(port),
+		if err := s.spawn("garnet", dotnetEnv(root), filepath.Join(dir, "GarnetServer"+exeSuffix), "--bind", "127.0.0.1", "--port", strconv.Itoa(port),
 			"--lua", "--index", "16m", "--memory", "512m", "--logger-level", "Warning"); err != nil {
 			return err
 		}
@@ -352,6 +364,16 @@ func (s *Stack) start(ctx context.Context, t catalog.Tool) error {
 		return fmt.Errorf("%s started but isn't answering on port %d: see its log in %s", t.Title, port, s.logFile(t.Name))
 	}
 	return nil
+}
+
+// setAllPHP changes settings in every PHP's php.ini.
+func (s *Stack) setAllPHP(kv map[string]string) {
+	if len(kv) == 0 {
+		return
+	}
+	for _, v := range s.Installed("php") {
+		SetPHPIni(s.ToolDir("php", v), kv)
+	}
 }
 
 // Stop stops a service.
@@ -369,7 +391,7 @@ func (s *Stack) stop(ctx context.Context, t catalog.Tool) error {
 		// Never anything else's: another program may hold the same port.
 		if t.Name == "caddy" {
 			s.stopPIDs("apache")
-			s.stopPIDs("php-cgi")
+			s.stopPIDs(phpProgram)
 		}
 		return nil
 	}
@@ -400,7 +422,7 @@ func (s *Stack) stop(ctx context.Context, t catalog.Tool) error {
 	case "caddy":
 		s.stopPIDs("caddy")
 		s.stopPIDs("apache")
-		s.stopPIDs("php-cgi")
+		s.stopPIDs(phpProgram)
 	default:
 		s.stopPIDs(t.Name)
 	}

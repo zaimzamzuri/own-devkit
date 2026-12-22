@@ -1,0 +1,56 @@
+//go:build !windows
+
+package stack
+
+// Programs and links on the Mac (and on Linux, where the tests run too).
+
+import (
+	"os"
+	"os/exec"
+	"syscall"
+	"time"
+)
+
+func relink(link, target string) error {
+	unlink(link)
+	return os.Symlink(target, link)
+}
+
+// unlink removes a link (not what it points at).
+func unlink(link string) { os.Remove(link) }
+
+// hide runs a program in a session of its own: no terminal, so it carries
+// on when the app or the terminal it was started from closes, and a group
+// of its own, so what it starts ends with it.
+func hide(cmd *exec.Cmd) { cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true} }
+
+// detach lets a started program run by itself. Its end has to be heard, or
+// it would stay in the process list, looking alive.
+func detach(cmd *exec.Cmd) { go cmd.Wait() }
+
+// alive says whether a process is still running.
+func alive(pid int) bool { return syscall.Kill(pid, 0) == nil }
+
+// killWait is how long a program asked to end may take before it's made to.
+var killWait = 10 * time.Second
+
+// kill ends a process and the processes it started: they're asked to
+// first, so a database finishes writing.
+func kill(pid int) error {
+	who := -pid
+	if syscall.Kill(who, 0) != nil {
+		who = pid // it has no group of its own
+	}
+	err := syscall.Kill(who, syscall.SIGTERM)
+	for end := time.Now().Add(killWait); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+		if syscall.Kill(who, 0) != nil {
+			return err
+		}
+	}
+	return syscall.Kill(who, syscall.SIGKILL)
+}
+
+// stopProcessesIn only matters on Windows (MSYS2).
+func stopProcessesIn(dir string) {}
+
+const exeSuffix = ""

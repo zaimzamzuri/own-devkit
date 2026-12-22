@@ -90,7 +90,7 @@ func (s *Stack) AddServerCopy(server, dest string, keepDays, every int) error {
 	}
 	dest = strings.TrimSpace(dest)
 	if dest == "" || !filepath.IsAbs(dest) {
-		return errors.New("choose a folder for the copy, such as D:\\Server backups")
+		return errors.New("choose a folder for the copy, such as " + ExamplePath("Server backups"))
 	}
 	if keepDays < 0 || keepDays > 3650 || every < 0 || every > 7*24*60 {
 		return errors.New("that schedule isn't right")
@@ -364,8 +364,9 @@ func writeCopyReadme(base, server string) {
 		"OWN DevKit opens them with it: Backups, Copies of your servers' backups, Open.\r\n\r\n" +
 		"To bring a site back on a new server: put its folder back at /var/backups/own/SITE-ID on a server with\r\n" +
 		"Project OWN, then use Bring sites back with the recovery kit. Or look inside with restic:\r\n" +
-		"  restic -r \"<this folder>\\SITE-ID\" snapshots   (it asks for the key from the kit)\r\n\r\n" +
+		"  restic -r \"<this folder>" + string(os.PathSeparator) + "SITE-ID\" snapshots   (it asks for the key from the kit)\r\n\r\n" +
 		".own-copy.json is what OWN DevKit remembers between copies: leave it.\r\n"
+	text = strings.ReplaceAll(text, "\r\n", eol)
 	p := filepath.Join(base, "README.txt")
 	if cur, err := os.ReadFile(p); err != nil || string(cur) != text {
 		os.WriteFile(p, []byte(text), 0o644)

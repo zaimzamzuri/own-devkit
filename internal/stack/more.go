@@ -11,6 +11,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
+	"slices"
 	"sort"
 	"strings"
 
@@ -74,14 +76,6 @@ func ParseStackFile(b []byte) (StackFile, error) {
 
 // ---- your own builds
 
-// exeOf is the file a tool's build must have, relative to its top, so a
-// folder of the wrong thing is spotted.
-var exeOf = map[string][]string{
-	"php": {"php.exe"}, "node": {"node.exe"}, "python": {"python.exe"}, "go": {"bin/go.exe"}, "java": {"bin/java.exe"},
-	"bun": {"bun.exe"}, "deno": {"deno.exe"}, "mariadb": {"bin/mariadbd.exe", "bin/mysqld.exe"}, "postgresql": {"bin/postgres.exe"},
-	"mailpit": {"mailpit.exe"}, "caddy": {"caddy.exe"}, "composer": {"composer.phar"},
-}
-
 // AddLocal adds your own build of a tool, from a folder or a zip, as a
 // version of its own: a PHP with extra extensions, a nightly Node.js.
 func (s *Stack) AddLocal(t catalog.Tool, version, src string) error {
@@ -137,7 +131,7 @@ func (s *Stack) AddLocal(t catalog.Tool, version, src string) error {
 		return err
 	}
 	if t.Name == "php" {
-		PHPIni(dest)
+		s.PHPIni(dest)
 	}
 	return s.useIfNone(t, version)
 }
@@ -167,6 +161,8 @@ func liftSingleFolder(dir string) error {
 	return os.Remove(inner)
 }
 
+// copyTree copies a folder. Programs stay programs, and on the Mac links
+// stay links; on Windows links are left out.
 func copyTree(src, dst string) error {
 	return filepath.Walk(src, func(p string, info os.FileInfo, err error) error {
 		if err != nil {
@@ -175,7 +171,14 @@ func copyTree(src, dst string) error {
 		rel, _ := filepath.Rel(src, p)
 		to := filepath.Join(dst, rel)
 		if info.Mode()&os.ModeSymlink != 0 {
-			return nil
+			if runtime.GOOS == "windows" {
+				return nil
+			}
+			target, err := os.Readlink(p)
+			if err != nil {
+				return err
+			}
+			return os.Symlink(target, to)
 		}
 		if info.IsDir() {
 			return os.MkdirAll(to, 0o755)
@@ -185,7 +188,7 @@ func copyTree(src, dst string) error {
 			return err
 		}
 		defer in.Close()
-		out, err := os.Create(to)
+		out, err := os.OpenFile(to, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0o644|info.Mode().Perm()&0o111)
 		if err != nil {
 			return err
 		}
@@ -203,6 +206,8 @@ func copyTree(src, dst string) error {
 type Extension struct {
 	Name string `json:"name"`
 	On   bool   `json:"on"`
+	// BuiltIn: it's part of this PHP, always on.
+	BuiltIn bool `json:"builtIn,omitempty"`
 }
 
 func extKey(name string) string {
@@ -212,19 +217,29 @@ func extKey(name string) string {
 	return "extension"
 }
 
-// Extensions lists the extensions a PHP version has (ext\php_*.dll).
+// iniExt is how php.ini may name an extension: curl, php_curl.dll, curl.so.
+func iniExt(name string) string { return `"?(php_)?` + regexp.QuoteMeta(name) + `(\.dll|\.so)?"?` }
+
+// Extensions lists the extensions a PHP version has: the files in its ext
+// folder, and the ones inside it.
 func (s *Stack) Extensions(version string) ([]Extension, error) {
 	dir := s.ToolDir("php", version)
 	ini, err := os.ReadFile(filepath.Join(dir, "php.ini"))
 	if err != nil {
 		return nil, errors.New("that PHP has no php.ini")
 	}
-	dlls, _ := filepath.Glob(filepath.Join(dir, "ext", "php_*.dll"))
+	files, _ := filepath.Glob(filepath.Join(dir, "ext", extFile("*")))
+	before, after, _ := strings.Cut(extFile("*"), "*")
 	var out []Extension
-	for _, d := range dlls {
-		name := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(d), "php_"), ".dll")
-		on := regexp.MustCompile(`(?m)^\s*` + extKey(name) + `\s*=\s*"?(php_)?` + regexp.QuoteMeta(name) + `(\.dll)?"?\s*(;.*)?$`).Match(ini)
+	for _, f := range files {
+		name := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(f), before), after)
+		on := regexp.MustCompile(`(?m)^\s*` + extKey(name) + `\s*=\s*` + iniExt(name) + `\s*(;.*)?$`).Match(ini)
 		out = append(out, Extension{Name: name, On: on})
+	}
+	for _, name := range builtInExtensions(dir) {
+		if !slices.ContainsFunc(out, func(e Extension) bool { return e.Name == name }) {
+			out = append(out, Extension{Name: name, On: true, BuiltIn: true})
+		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out, nil
@@ -233,7 +248,16 @@ func (s *Stack) Extensions(version string) ([]Extension, error) {
 // SetExtension turns an extension on or off in a PHP version's php.ini.
 func (s *Stack) SetExtension(version, name string, on bool) error {
 	dir := s.ToolDir("php", version)
-	if !regexp.MustCompile(`^[a-z0-9_]{1,40}$`).MatchString(name) || !fileExists(filepath.Join(dir, "ext", "php_"+name+".dll")) {
+	if !regexp.MustCompile(`^[a-z0-9_]{1,40}$`).MatchString(name) {
+		return errors.New("that's not an extension's name")
+	}
+	if !fileExists(filepath.Join(dir, "ext", extFile(name))) {
+		if slices.Contains(builtInExtensions(dir), name) {
+			if on {
+				return nil
+			}
+			return fmt.Errorf("%s is part of this PHP: it's always on", name)
+		}
 		return fmt.Errorf("this PHP has no %s extension", name)
 	}
 	path := filepath.Join(dir, "php.ini")
@@ -243,15 +267,15 @@ func (s *Stack) SetExtension(version, name string, on bool) error {
 	}
 	text := string(b)
 	key := extKey(name)
-	line := regexp.MustCompile(`(?m)^\s*;?\s*` + key + `\s*=\s*"?(php_)?` + regexp.QuoteMeta(name) + `(\.dll)?"?`)
-	if loc := line.FindStringIndex(text); loc != nil {
+	line := regexp.MustCompile(`(?m)^[ \t]*;?[ \t]*` + key + `\s*=\s*` + iniExt(name) + `(\s|$)`)
+	if loc := line.FindStringSubmatchIndex(text); loc != nil {
 		repl := key + "=" + name
 		if !on {
 			repl = ";" + repl
 		}
-		text = text[:loc[0]] + repl + text[loc[1]:]
+		text = text[:loc[0]] + repl + text[loc[len(loc)-2]:] // (what ends the name stays)
 	} else if on {
-		text = strings.TrimRight(text, "\r\n") + "\r\n" + key + "=" + name + "\r\n"
+		text = strings.TrimRight(text, "\r\n") + eol + key + "=" + name + eol
 	}
 	return os.WriteFile(path, []byte(text), 0o644)
 }

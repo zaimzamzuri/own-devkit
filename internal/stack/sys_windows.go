@@ -6,13 +6,36 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )
+
+// kitFolder is where the kit lives: next to the program when a file called
+// portable.txt is there, else in this Windows user's own local folder.
+func kitFolder() (root string, portable bool, err error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return "", false, err
+	}
+	dir := filepath.Dir(exe)
+	if _, err := os.Stat(filepath.Join(dir, "portable.txt")); err == nil {
+		return dir, true, nil
+	}
+	base := os.Getenv("LOCALAPPDATA")
+	if base == "" {
+		base, _ = os.UserConfigDir()
+	}
+	return filepath.Join(base, "OWN DevKit"), false, nil
+}
+
+// projectsFolder is where projects are unless the owner chose a folder.
+func (s *Stack) projectsFolder() string { return filepath.Join(s.Root, "www") }
 
 // relink points link at target: a directory junction, which any user can
 // make (a symbolic link would need admin rights or developer mode).
@@ -33,7 +56,7 @@ func unlink(link string) {
 
 // setUserPath adds folders to this user's PATH (HKCU\Environment), or
 // takes them off, then tells Windows, so new terminals see the change.
-func setUserPath(dirs []string, on bool) error {
+func setUserPath(_ string, dirs []string, on bool) error {
 	k, err := registry.OpenKey(registry.CURRENT_USER, "Environment", registry.QUERY_VALUE|registry.SET_VALUE)
 	if err != nil {
 		return err
@@ -92,6 +115,19 @@ func hide(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true,
 		CreationFlags: windows.CREATE_NO_WINDOW | windows.CREATE_NEW_PROCESS_GROUP}
 }
+
+// detach lets a started program run by itself.
+func lookPath(name string) (string, error) { return exec.LookPath(name) }
+
+// usable and basePath are for the Mac.
+func usable(program string) bool  { return true }
+func basePath(path string) string { return path }
+
+func detach(cmd *exec.Cmd) { cmd.Process.Release() }
+
+// startedAt would be when a process started; Windows' PID files are only
+// checked for a process that's alive.
+func startedAt(pid int) time.Time { return time.Time{} }
 
 // alive says whether a process is still running.
 func alive(pid int) bool {

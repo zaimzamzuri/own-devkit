@@ -46,7 +46,7 @@ func (s *Stack) git() (string, error) {
 			return p, nil
 		}
 	}
-	return exec.LookPath("git")
+	return lookPath("git")
 }
 
 // Git is a project's Git state, looked at most every 10 seconds.

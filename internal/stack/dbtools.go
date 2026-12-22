@@ -270,7 +270,7 @@ func (s *Stack) writePMAConfig(root string) error {
 		}
 	}
 	var b strings.Builder
-	b.WriteString("<?php\n// Written by OWN DevKit each time the web server starts: phpMyAdmin, signed in\n// to this kit's MariaDB, which has no password and answers this PC only.\n")
+	b.WriteString("<?php\n// Written by OWN DevKit each time the web server starts: phpMyAdmin, signed in\n// to this kit's MariaDB, which has no password and answers " + thisPC + " only.\n")
 	fmt.Fprintf(&b, "$cfg['blowfish_secret'] = hex2bin(%s);\n", phpString(string(secret)))
 	i := 0
 	for _, d := range s.kitDatabases() {

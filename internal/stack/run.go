@@ -253,7 +253,7 @@ func lookPathIn(env []string, name string) (string, error) {
 	for _, dir := range filepath.SplitList(path) {
 		for _, x := range exts {
 			p := filepath.Join(dir, name+x)
-			if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			if st, err := os.Stat(p); err == nil && !st.IsDir() && usable(p) {
 				return p, nil
 			}
 		}
@@ -500,12 +500,7 @@ func (s *Stack) ProjectStatus(in project.Info) ProjectState {
 }
 
 func (s *Stack) pidAlive(name string) bool {
-	b, err := os.ReadFile(filepath.Join(s.Root, "run", name+".pid"))
-	if err != nil {
-		return false
-	}
-	pid, err := strconv.Atoi(strings.TrimSpace(string(b)))
-	return err == nil && pid > 0 && alive(pid)
+	return livePID(filepath.Join(s.Root, "run", name+".pid")) != 0
 }
 
 // spawnCmd starts a prepared command in the background, its output in a
@@ -522,7 +517,7 @@ func (s *Stack) spawnCmd(name, logPath string, cmd *exec.Cmd, show string) error
 		return err
 	}
 	pid := cmd.Process.Pid
-	cmd.Process.Release()
+	detach(cmd)
 	return os.WriteFile(filepath.Join(s.Root, "run", name+".pid"), []byte(strconv.Itoa(pid)), 0o644)
 }
 

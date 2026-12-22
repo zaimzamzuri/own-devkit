@@ -101,7 +101,7 @@ func (s *Server) backupSettings(r *http.Request) (any, error) {
 		d := strings.TrimSpace(*a.Dest)
 		if d != "" {
 			if !filepath.IsAbs(d) {
-				return nil, errors.New("give a full path, such as D:\\Backups or \\\\nas\\backups")
+				return nil, errors.New("give a full path, such as " + stack.ExamplePath("Backups"))
 			}
 			// not inside the kit itself: a backup there is lost with the kit
 			if rel, err := filepath.Rel(s.stack.Root, d); err == nil && !strings.HasPrefix(rel, "..") {

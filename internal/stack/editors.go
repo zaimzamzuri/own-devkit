@@ -114,9 +114,10 @@ func jetbrainsPortable(props, name string) error {
 	return os.WriteFile(props, []byte(strings.TrimRight(text, "\r\n")+"\n"+add), 0o644)
 }
 
-// Editors are the editors installed, in the catalog's order.
+// Editors are the editors to open projects in: on Windows the ones in the
+// kit, in the catalog's order; on the Mac, the apps found there.
 func (s *Stack) Editors() []catalog.Tool {
-	var out []catalog.Tool
+	out := systemEditors()
 	for _, t := range catalog.All().Tools {
 		if t.Editor != nil && s.Active(t.Name) != "" {
 			out = append(out, t)
@@ -143,6 +144,9 @@ func (s *Stack) Editor() (catalog.Tool, bool) {
 
 // EditorExe is the program that opens a folder in an editor.
 func (s *Stack) EditorExe(t catalog.Tool) (string, error) {
+	if t.Editor != nil && filepath.IsAbs(t.Editor.Exe) {
+		return t.Editor.Exe, nil // an app on the Mac
+	}
 	v := s.Active(t.Name)
 	if t.Editor == nil || v == "" {
 		return "", errors.New(t.Title + " isn't installed")

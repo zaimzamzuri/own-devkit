@@ -390,10 +390,10 @@ func (s *Stack) CopyRestore(ctx context.Context, server, store, id string, paths
 			case strings.Contains(string(out)+err.Error(), "symlink"):
 				// links on a Linux server (a Git deploy's current release)
 				// need Windows' Developer Mode to be made here
-				notes = append(notes, "Links in it weren't made: Windows makes them only in Developer Mode (Settings, System, For developers).")
+				notes = append(notes, noLinksNote)
 			default:
 				// a name Windows doesn't allow (such as one with a colon in it)
-				notes = append(notes, "Some files couldn't be made on Windows: "+err.Error())
+				notes = append(notes, "Some files couldn't be made on "+thisPC+": "+err.Error())
 			}
 		}
 	}

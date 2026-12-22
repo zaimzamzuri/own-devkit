@@ -20,11 +20,13 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
+	"github.com/zaimzamzuri/own-devkit/internal/project"
 	"github.com/zaimzamzuri/own-devkit/internal/stack"
 )
 
@@ -230,13 +232,25 @@ func (s *Server) state(r *http.Request) (any, error) {
 		want, _ := stack.ProjectVersions(dir)
 		projects = append(projects, projectView{Name: p, Dir: dir, URL: s.stack.SiteURL(p), Versions: want})
 	}
-	editor := ""
+	editor, apps := "", []catalog.Tool{}
 	if t, ok := s.stack.Editor(); ok {
 		editor = t.Name
 	}
+	for _, t := range s.stack.Editors() {
+		if filepath.IsAbs(t.Editor.Exe) { // the Mac's own apps
+			apps = append(apps, t)
+		}
+	}
+	var starts []string // the templates whose tools this system's kit has
+	for id, t := range templates {
+		if !slices.ContainsFunc(t.needs, func(n project.Need) bool { _, err := catalog.Get(n.Tool); return err != nil }) {
+			starts = append(starts, id)
+		}
+	}
 	return map[string]any{"version": s.version, "root": s.stack.Root, "portable": s.stack.Portable, "catalog": catalog.All().Generated,
 		"editor": editor, "update": s.updateView(), "noLinks": s.stack.NoLinks, "mica": Mica, "desktop": s.desktopView(), "https": s.httpsView(), "phpServer": set.PHPServer, "xdebug": s.xdebugView(),
-		"projectsDir": set.Projects, "webPort": set.WebPort, "tools": tools, "projects": projects, "windows": runtime.GOOS == "windows"}, nil
+		"projectsDir": set.Projects, "webPort": set.WebPort, "tools": tools, "projects": projects, "windows": runtime.GOOS == "windows",
+		"mac": runtime.GOOS == "darwin", "apps": apps, "templates": starts, "apacheInKit": stack.ApacheInKit}, nil
 }
 
 func (s *Server) getJob(r *http.Request) (any, error) {
@@ -484,7 +498,7 @@ func (s *Server) terminal(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return nil, openTerminal(dir, env)
+	return nil, openTerminal(s.stack, dir, env)
 }
 
 func (s *Server) newProject(r *http.Request) (any, error) {
@@ -538,15 +552,12 @@ func (s *Server) settings(r *http.Request) (any, error) {
 	if a.WebPort != 0 && (a.WebPort < 80 || a.WebPort > 65535) {
 		return nil, errors.New("pick a port from 80 to 65535")
 	}
-	if a.Editor != "" {
-		t, err := catalog.Get(a.Editor)
-		if err != nil || t.Editor == nil || s.stack.Active(t.Name) == "" {
-			return nil, errors.New("pick an installed editor")
-		}
+	if a.Editor != "" && !slices.ContainsFunc(s.stack.Editors(), func(t catalog.Tool) bool { return t.Name == a.Editor }) {
+		return nil, errors.New("pick an installed editor")
 	}
 	if a.Projects != "" {
 		if !filepath.IsAbs(a.Projects) {
-			return nil, errors.New("the projects folder must be a full path, such as D:\\Code")
+			return nil, errors.New("the projects folder must be a full path, such as " + stack.ExamplePath("Code"))
 		}
 		if err := os.MkdirAll(a.Projects, 0o755); err != nil {
 			return nil, err
@@ -573,6 +584,9 @@ func (s *Server) settings(r *http.Request) (any, error) {
 func (s *Server) openEditor(dir string) error {
 	t, ok := s.stack.Editor()
 	if !ok {
+		if runtime.GOOS == "darwin" {
+			return errors.New("no editor found in Applications: get one, such as VS Code, and OWN DevKit opens projects in it")
+		}
 		return launch("code", dir) // an editor installed the usual way, if any
 	}
 	exe, err := s.stack.EditorExe(t)
@@ -583,7 +597,7 @@ func (s *Server) openEditor(dir string) error {
 	if err != nil {
 		return err
 	}
-	return startEditor(exe, dir, env, t.Editor.Terminal)
+	return startEditor(s.stack, exe, t.Editor.CLI, dir, env, t.Editor.Terminal)
 }
 
 func launch(prog string, args ...string) error {

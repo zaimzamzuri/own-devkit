@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/zaimzamzuri/own-devkit/internal/catalog"
 )
 
 func TestNewer(t *testing.T) {
@@ -165,13 +167,13 @@ func TestFetchCatalog(t *testing.T) {
 	big := false
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/" + Repo + "/releases/download/" + CatalogTag + "/catalog.json":
+		case "/" + Repo + "/releases/download/" + CatalogTag + "/" + catalog.File:
 			if big {
 				w.Write(make([]byte, 9<<20))
 				return
 			}
 			w.Write([]byte(`{"generated":"2026-12-01T03:00:00Z"}`))
-		case "/" + Repo + "/releases/download/" + CatalogTag + "/catalog.json.sig":
+		case "/" + Repo + "/releases/download/" + CatalogTag + "/" + catalog.File + ".sig":
 			w.Write(make([]byte, 64))
 		default:
 			http.NotFound(w, r)

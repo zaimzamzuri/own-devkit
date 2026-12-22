@@ -8,6 +8,8 @@ import (
 	"syscall"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/zaimzamzuri/own-devkit/internal/stack"
 )
 
 // openPath shows a folder in Explorer, or a page in the default browser.
@@ -20,7 +22,7 @@ func openPath(target string) error {
 
 // startEditor opens dir in an editor, in a console of its own if it's a
 // terminal editor such as Neovim.
-func startEditor(exe, dir string, env []string, terminal bool) error {
+func startEditor(_ *stack.Stack, exe, _, dir string, env []string, terminal bool) error {
 	cmd := exec.Command(exe, ".")
 	cmd.Dir, cmd.Env = dir, env
 	if terminal {
@@ -34,7 +36,7 @@ func startEditor(exe, dir string, env []string, terminal bool) error {
 
 // openTerminal opens a console in dir with env (the stack on PATH). It's
 // its own window, so it doesn't share Windows Terminal's environment.
-func openTerminal(dir string, env []string) error {
+func openTerminal(_ *stack.Stack, dir string, env []string) error {
 	shell, args := "cmd.exe", []string{"/k", "echo OWN DevKit: your tools are on PATH in this window (type own list to see them). && echo."}
 	for _, ps := range []string{"pwsh.exe", "powershell.exe"} {
 		if p, err := exec.LookPath(ps); err == nil {

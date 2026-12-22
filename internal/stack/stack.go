@@ -13,10 +13,10 @@
 // Portable: next to the program, when a file called portable.txt is there
 // (copy the folder to a USB stick and it comes along). Installed: in
 // %LOCALAPPDATA%\OWN DevKit, for this Windows user only, with no admin rights.
+// On a Mac: in ~/.own-devkit, with current/NAME a symbolic link.
 package stack
 
 import (
-	"archive/zip"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -103,21 +103,12 @@ type Settings struct {
 	TrayTold bool `json:"trayTold,omitempty"`
 }
 
-// Open finds the root (portable if portable.txt is next to the program)
-// and reads its settings.
+// Open finds the root (on Windows, portable if portable.txt is next to the
+// program) and reads its settings.
 func Open() (*Stack, error) {
-	exe, err := os.Executable()
+	root, portable, err := kitFolder()
 	if err != nil {
 		return nil, err
-	}
-	dir := filepath.Dir(exe)
-	root, portable := dir, true
-	if _, err := os.Stat(filepath.Join(dir, "portable.txt")); err != nil {
-		base := os.Getenv("LOCALAPPDATA")
-		if base == "" {
-			base, _ = os.UserConfigDir()
-		}
-		root, portable = filepath.Join(base, "OWN DevKit"), false
 	}
 	s, err := OpenAt(root, portable)
 	if err != nil {
@@ -174,7 +165,7 @@ func (s *Stack) Settings() Settings {
 	}
 	c.Pins = pins
 	if c.Projects == "" {
-		c.Projects = filepath.Join(s.Root, "www")
+		c.Projects = s.projectsFolder()
 	}
 	if c.WebPort == 0 {
 		c.WebPort = 80
@@ -298,16 +289,10 @@ func (s *Stack) installBuild(ctx context.Context, t catalog.Tool, b catalog.Buil
 		return err
 	}
 	switch b.Format {
-	case "zip":
-		err = unzip(archive, tmp, b.Strip, b.Prefix)
 	case "7z":
 		err = s.un7z(ctx, archive, tmp, b.Strip, progress)
-	case "tar.xz":
-		err = untarXZ(archive, tmp, b.Strip)
-	case "file":
-		err = copyFile(archive, filepath.Join(tmp, b.File))
 	default:
-		err = fmt.Errorf("unknown format %q", b.Format)
+		err = unpackBuild(archive, tmp, b)
 	}
 	if err != nil {
 		return fmt.Errorf("couldn't unpack %s %s: %w", t.Title, b.Version, err)
@@ -529,8 +514,8 @@ func (s *Stack) Use(t catalog.Tool, version string) error {
 	}
 	// Without junctions, PATH names the version itself: move it along.
 	if s.NoLinks && s.Settings().Path[t.Name] {
-		setUserPath(before, false)
-		return setUserPath(s.PathEntries(t), true)
+		setUserPath(s.Root, before, false)
+		return setUserPath(s.Root, s.PathEntries(t), true)
 	}
 	return nil
 }
@@ -587,12 +572,12 @@ func (s *Stack) PathEntries(t catalog.Tool) []string {
 	return s.BinDirs(t, s.Current(t.Name))
 }
 
-// SetPath puts a tool on this Windows user's PATH, or takes it off.
+// SetPath puts a tool on this user's PATH, or takes it off.
 func (s *Stack) SetPath(t catalog.Tool, on bool) error {
 	if on && s.Active(t.Name) == "" {
 		return fmt.Errorf("install %s first", t.Title)
 	}
-	if err := setUserPath(s.PathEntries(t), on); err != nil {
+	if err := setUserPath(s.Root, s.PathEntries(t), on); err != nil {
 		return err
 	}
 	return s.Update(func(st *Settings) { st.Path[t.Name] = on })
@@ -634,7 +619,7 @@ func (s *Stack) Env(dir string) ([]string, []string, error) {
 	env := os.Environ()
 	for i, e := range env {
 		if k, v, ok := strings.Cut(e, "="); ok && strings.EqualFold(k, "PATH") {
-			env[i] = k + "=" + strings.Join(append(paths, v), string(os.PathListSeparator))
+			env[i] = k + "=" + strings.Join(append(paths, basePath(v)), string(os.PathListSeparator))
 		}
 	}
 	return withEnv(env, s.kitEnv()), notes, nil
@@ -692,61 +677,6 @@ func parseOwnTOML(text string) (map[string]string, error) {
 }
 
 // ---- files
-
-// unzip unpacks a zip, dropping strip leading folders, keeping only names
-// under prefix (if set), and refusing any name that would land outside dir.
-func unzip(archive, dir string, strip int, prefix string) error {
-	z, err := zip.OpenReader(archive)
-	if err != nil {
-		return err
-	}
-	defer z.Close()
-	clean := filepath.Clean(dir) + string(os.PathSeparator)
-	for _, f := range z.File {
-		name := strings.ReplaceAll(f.Name, "\\", "/")
-		if prefix != "" {
-			if !strings.HasPrefix(name, prefix) {
-				continue
-			}
-			name = strings.TrimPrefix(name, prefix)
-		}
-		parts := strings.Split(strings.Trim(name, "/"), "/")
-		if len(parts) <= strip || name == "" {
-			continue
-		}
-		rel := filepath.Join(parts[strip:]...)
-		dest := filepath.Join(dir, rel)
-		if !strings.HasPrefix(dest, clean) {
-			return errors.New("a file in it would land outside its folder")
-		}
-		if f.FileInfo().IsDir() {
-			if err := os.MkdirAll(dest, 0o755); err != nil {
-				return err
-			}
-			continue
-		}
-		if f.Mode()&os.ModeSymlink != 0 {
-			continue
-		}
-		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
-			return err
-		}
-		rc, err := f.Open()
-		if err != nil {
-			return err
-		}
-		out, err := os.OpenFile(dest, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o755)
-		if err == nil {
-			_, err = io.Copy(out, rc)
-			out.Close()
-		}
-		rc.Close()
-		if err != nil {
-			return err
-		}
-	}
-	return nil
-}
 
 // un7z unpacks a .7z download (Ruby comes as one) with 7-Zip's own small
 // extractor, fetched the first time one's needed, then drops leading

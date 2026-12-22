@@ -102,17 +102,14 @@ func (s *Stack) startWeb(dir string, port int) error {
 		if !fileExists(filepath.Join(dir, "extras", "ssl", "cacert.pem")) {
 			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 			if s.phpCAList(ctx, dir) == nil {
-				PHPIni(dir)
+				s.PHPIni(dir)
 			}
 			cancel()
 		}
 		// PHP's warnings and errors go to one log, for Pulse.
 		SetPHPIni(dir, map[string]string{"log_errors": "On", "error_log": `"` + filepath.ToSlash(s.logFile("php-errors")) + `"`})
 		for j, addr := range workers[v] {
-			// PHP_FCGI_MAX_REQUESTS=0: on Windows a worker would otherwise
-			// quit after 500 requests, with nothing to start it again.
-			if err := s.spawn(fmt.Sprintf("php-cgi-%s-%d", v, j), []string{"PHP_FCGI_MAX_REQUESTS=0", "PHPRC=" + dir},
-				filepath.Join(dir, "php-cgi"+exeSuffix), "-b", addr); err != nil {
+			if err := s.servePHP(v, dir, j, addr); err != nil {
 				return fmt.Errorf("PHP %s's workers didn't start: %w", v, err)
 			}
 		}
@@ -187,6 +184,12 @@ func caddyfile(data string, port, https int, sites []webSite, php map[string][]s
 		return a
 	}
 	q := func(p string) string { return `"` + filepath.ToSlash(p) + `"` }
+	// ports a Mac only gives on every address: other computers are turned
+	// away, so only this one gets an answer, as with 127.0.0.1
+	bind, here := "\tdefault_bind 127.0.0.1\n", ""
+	if everywhere(port) || everywhere(https) {
+		bind, here = "", "\t@away not remote_ip 127.0.0.0/8 ::1\n\tabort @away\n"
+	}
 	logTo := fmt.Sprintf("\tlog {\n\t\toutput file %s {\n\t\t\troll_size 10MiB\n\t\t\troll_keep 2\n\t\t}\n\t\tformat json\n\t}\n", q(filepath.Join(data, "access.log")))
 	handle := func(b *strings.Builder, w webSite) {
 		switch {
@@ -214,10 +217,10 @@ func caddyfile(data string, port, https int, sites []webSite, php map[string][]s
 	if https > 0 {
 		tls = "\tauto_https disable_redirects\n\tlocal_certs\n\tskip_install_trust\n"
 	}
-	fmt.Fprintf(&b, "# Written by OWN DevKit each time the web server starts.\n{\n\tadmin off\n%s\tpersist_config off\n\tdefault_bind 127.0.0.1\n\tstorage file_system %s\n}\n\n", tls, q(filepath.Join(data, "storage")))
-	fmt.Fprintf(&b, "%s {\n\troot * %s\n\tfile_server\n}\n", addr("localhost"), q(filepath.Join(data, "index")))
+	fmt.Fprintf(&b, "# Written by OWN DevKit each time the web server starts.\n{\n\tadmin off\n%s\tpersist_config off\n%s\tgrace_period 1s\n\tstorage file_system %s\n}\n\n", tls, bind, q(filepath.Join(data, "storage")))
+	fmt.Fprintf(&b, "%s {\n%s\troot * %s\n\tfile_server\n}\n", addr("localhost"), here, q(filepath.Join(data, "index")))
 	for _, w := range tools {
-		fmt.Fprintf(&b, "\n# %s, on this PC only\n%s {\n", w.Name, addr(w.Host))
+		fmt.Fprintf(&b, "\n# %s, on this PC only\n%s {\n%s", w.Name, addr(w.Host), here)
 		// another site's page can't make it change anything
 		b.WriteString("\t@foreign {\n\t\theader Sec-Fetch-Site cross-site\n\t\tnot method GET HEAD\n\t}\n\trespond @foreign \"Refused: a request from another site.\" 403\n")
 		if len(w.Deny) > 0 {
@@ -226,7 +229,7 @@ func caddyfile(data string, port, https int, sites []webSite, php map[string][]s
 		fmt.Fprintf(&b, "\troot * %s\n\tencode gzip\n\tphp_fastcgi %s\n\tfile_server\n}\n", q(w.Root), strings.Join(php[w.PHP], " "))
 	}
 	for _, w := range sites {
-		fmt.Fprintf(&b, "\n%s {\n%s", addr(w.Host), logTo)
+		fmt.Fprintf(&b, "\n%s {\n%s%s", addr(w.Host), here, logTo)
 		handle(&b, w)
 		b.WriteString("}\n")
 		if w.Share > 0 {

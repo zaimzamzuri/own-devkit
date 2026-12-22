@@ -9,17 +9,12 @@ package stack
 // a GCC) would shadow Windows' and the kit's.
 
 import (
-	"archive/tar"
 	"context"
-	"errors"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
-
-	"github.com/ulikunitz/xz"
 )
 
 // msys2Packages are the packages RubyInstaller's `ridk install 3` adds
@@ -77,59 +72,4 @@ func (s *Stack) msys2Env() []string {
 		return []string{"MSYS2_PATH=" + s.ToolDir("msys2", v)}
 	}
 	return nil
-}
-
-// untarXZ unpacks a .tar.xz, dropping strip leading folders and refusing
-// any name that would land outside dir. Only folders and plain files are
-// made (MSYS2's has nothing else).
-func untarXZ(archive, dir string, strip int) error {
-	f, err := os.Open(archive)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	x, err := xz.NewReader(f)
-	if err != nil {
-		return err
-	}
-	tr := tar.NewReader(x)
-	clean := filepath.Clean(dir) + string(os.PathSeparator)
-	for {
-		h, err := tr.Next()
-		if err == io.EOF {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		parts := strings.Split(strings.Trim(strings.ReplaceAll(h.Name, "\\", "/"), "/"), "/")
-		if len(parts) <= strip {
-			continue
-		}
-		dest := filepath.Join(dir, filepath.Join(parts[strip:]...))
-		if !strings.HasPrefix(dest, clean) {
-			return errors.New("a file in it would land outside its folder")
-		}
-		switch h.Typeflag {
-		case tar.TypeDir:
-			if err := os.MkdirAll(dest, 0o755); err != nil {
-				return err
-			}
-		case tar.TypeReg:
-			if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
-				return err
-			}
-			out, err := os.OpenFile(dest, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o755)
-			if err != nil {
-				return err
-			}
-			_, err = io.Copy(out, tr)
-			if cerr := out.Close(); err == nil {
-				err = cerr
-			}
-			if err != nil {
-				return err
-			}
-		}
-	}
 }

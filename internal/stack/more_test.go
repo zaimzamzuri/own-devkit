@@ -48,23 +48,28 @@ func TestStackFile(t *testing.T) {
 func TestAddLocal(t *testing.T) {
 	s, _ := OpenAt(t.TempDir(), true)
 	node, _ := catalog.Get("node")
+	exe := exeOf["node"][0] // node.exe, or bin/node
 	src := t.TempDir()
-	os.WriteFile(filepath.Join(src, "node.exe"), []byte("mine"), 0o644)
+	os.MkdirAll(filepath.Dir(filepath.Join(src, exe)), 0o755)
+	os.WriteFile(filepath.Join(src, exe), []byte("mine"), 0o755)
 	if err := s.AddLocal(node, "25.0.0-nightly", src); err != nil {
 		t.Fatal(err)
 	}
 	if s.Active("node") != "25.0.0-nightly" || !s.Own("node", "25.0.0-nightly") {
 		t.Error("your own build is in use, and marked yours")
 	}
+	if st, err := os.Stat(filepath.Join(s.ToolDir("node", "25.0.0-nightly"), exe)); err != nil || exeSuffix == "" && st.Mode()&0o100 == 0 {
+		t.Errorf("a program that can't be started: %v %v", st, err)
+	}
 	// a zip with one folder at its top is lifted out of it
 	zipPath := filepath.Join(t.TempDir(), "node.zip")
-	os.WriteFile(zipPath, zipOf(t, map[string]string{"node-v26/node.exe": "z", "node-v26/npm.cmd": ""}), 0o644)
-	if err := s.AddLocal(node, "26.0.0-mine", zipPath); err != nil || !fileExists(filepath.Join(s.ToolDir("node", "26.0.0-mine"), "node.exe")) {
+	os.WriteFile(zipPath, zipOf(t, map[string]string{"node-v26/" + exe: "z", "node-v26/npm.cmd": ""}), 0o644)
+	if err := s.AddLocal(node, "26.0.0-mine", zipPath); err != nil || !fileExists(filepath.Join(s.ToolDir("node", "26.0.0-mine"), exe)) {
 		t.Errorf("zip: %v", err)
 	}
 	// the wrong program is refused, and nothing is left behind
 	php, _ := catalog.Get("php")
-	if err := s.AddLocal(php, "8.4.0-mine", src); err == nil || !strings.Contains(err.Error(), "php.exe") {
+	if err := s.AddLocal(php, "8.4.0-mine", src); err == nil || !strings.Contains(err.Error(), exeOf["php"][0]) {
 		t.Errorf("wrong program: %v", err)
 	}
 	if fileExists(s.ToolDir("php", "8.4.0-mine")) {
@@ -80,9 +85,9 @@ func TestExtensions(t *testing.T) {
 	dir := s.ToolDir("php", "8.4.20")
 	os.MkdirAll(filepath.Join(dir, "ext"), 0o755)
 	for _, e := range []string{"curl", "ldap", "opcache", "xdebug"} {
-		os.WriteFile(filepath.Join(dir, "ext", "php_"+e+".dll"), nil, 0o644)
+		os.WriteFile(filepath.Join(dir, "ext", extFile(e)), nil, 0o644)
 	}
-	os.WriteFile(filepath.Join(dir, "php.ini"), []byte("[PHP]\r\nextension=curl\r\n;extension=ldap\r\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "php.ini"), []byte("[PHP]\r\n;extension=curly\r\nextension=curl\r\n;extension=ldap\r\n"), 0o644)
 	exts, err := s.Extensions("8.4.20")
 	if err != nil || len(exts) != 4 || !exts[0].On || exts[1].On {
 		t.Fatalf("extensions = %+v %v", exts, err)
@@ -94,8 +99,8 @@ func TestExtensions(t *testing.T) {
 	s.SetExtension("8.4.20", "xdebug", true)
 	b, _ := os.ReadFile(filepath.Join(dir, "php.ini"))
 	ini := string(b)
-	if !strings.Contains(ini, "\r\nextension=ldap\r\n") || !strings.Contains(ini, ";extension=curl") || !strings.Contains(ini, "zend_extension=xdebug") {
-		t.Errorf("php.ini:\n%s", ini)
+	if ini != "[PHP]\r\n;extension=curly\r\n;extension=curl\r\nextension=ldap"+eol+"zend_extension=xdebug"+eol {
+		t.Errorf("php.ini:\n%q", ini)
 	}
 	if s.SetExtension("8.4.20", "nope", true) == nil || s.SetExtension("8.4.20", "../x", true) == nil {
 		t.Error("an extension this PHP doesn't have")
