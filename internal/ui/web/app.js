@@ -183,8 +183,9 @@ function render() {
   drawSheet();
 }
 
-// shortPath keeps a long folder readable: its drive and last two parts.
-function shortPath(p) { const sep = p.includes('\\') ? '\\' : '/'; const parts = p.split(sep); return parts.length > 4 ? parts[0] + sep + '…' + sep + parts.slice(-2).join(sep) : p; }
+// shortPath keeps a long folder readable: its drive and last two parts; on a
+// Mac, ~ for your home folder, as its terminal says it.
+function shortPath(p) { const home = S.d && S.d.home; if (home && p.startsWith(home + '/')) p = '~' + p.slice(home.length); const sep = p.includes('\\') ? '\\' : '/'; const parts = p.split(sep); return parts.length > 4 ? parts[0] + sep + '…' + sep + parts.slice(-2).join(sep) : p; }
 
 // kitDrive: E:\ kit, and on a Mac, the drive's or the folder's name.
 function kitDrive(root) {

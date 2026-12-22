@@ -161,7 +161,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     }
 
     private func makeWindow(_ page: URL) {
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1180, height: 800), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        let size = NSRect(x: 0, y: 0, width: 1180, height: 800), style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable]
+        let w: NSWindow = env["OWN_DEVKIT_TEST"] == "1" ? AnySizeWindow(contentRect: size, styleMask: style, backing: .buffered, defer: false)
+            : NSWindow(contentRect: size, styleMask: style, backing: .buffered, defer: false)
         w.title = appName
         w.titleVisibility = .hidden // the page has the name and the mark
         w.titlebarAppearsTransparent = true
@@ -436,6 +438,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
                 did((self.tray?.menu?.items ?? []).map { $0.isSeparatorItem ? "--" : "\($0.title)\($0.isEnabled ? "" : " (off)")\($0.state == .on ? " (on)" : "")\($0.isHidden ? " (hidden)" : "")" }.joined(separator: "\n"))
             }
         case "state": did("window \(window != nil) tray \(tray != nil) dock \(NSApp.activationPolicy() == .regular) look \(look) dark \(isDark(window?.effectiveAppearance ?? NSApp.effectiveAppearance)) sheets \(window?.sheets.count ?? 0) note \(told?.isShown ?? false)")
+        case "size": // the window's, in points, also larger than the screen
+            let n = (w.count > 1 ? w[1] : "").split(separator: " ").compactMap { Double($0) }
+            guard let window, n.count == 2 else { did("no window, or no size"); return }
+            window.setFrame(NSRect(x: 0, y: 0, width: n[0], height: n[1]), display: true)
+            did("\(Int(window.frame.width)) x \(Int(window.frame.height))")
         case "answer": // the question on the window: ok or cancel
             guard let window, let s = window.sheets.first else { did("no question"); return }
             window.endSheet(s, returnCode: w.last == "ok" ? .alertFirstButtonReturn : .alertSecondButtonReturn)
@@ -470,6 +477,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         default: did("what?")
         }
     }
+}
+
+// The window in automated tests: any size, whatever the screen's.
+final class AnySizeWindow: NSWindow {
+    override func constrainFrameRect(_ frame: NSRect, to screen: NSScreen?) -> NSRect { frame }
 }
 
 // ------------------------------------------------------------------ the icon
