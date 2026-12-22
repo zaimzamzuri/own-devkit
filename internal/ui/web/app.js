@@ -176,7 +176,7 @@ function render() {
         navBtn('backups', 'Backups', 'history', null, B.state && B.state.busy ? h('span', { class: 'dot ok' }) : null),
         navBtn('settings', 'Settings', 'gear'),
         h('div', { class: 'kitbox' }, h('span', {}, d.portable ? 'This kit runs from' : 'Installed for you in'), h('b', { title: d.root }, shortPath(d.root)),
-          h('span', {}, d.portable ? 'Plug it in anywhere: tools, editor, projects and you come along.' : onMac() ? 'Your own folder, no administrator needed.' : 'Your own AppData, no admin rights.'))),
+          h('span', {}, d.portable ? (onMac() ? 'Plug it into any Mac: your tools and projects come along.' : 'Plug it in anywhere: tools, editor, projects and you come along.') : onMac() ? 'Your own folder, no administrator needed.' : 'Your own AppData, no admin rights.'))),
       h('main', {}, h('div', { class: 'page' }, banner(d), page), S.view !== 'pulse' ? dock() : null)));
   const p = document.querySelector('.page');
   if (p) p.scrollTop = scroll;
