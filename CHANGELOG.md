@@ -24,7 +24,7 @@
 - **Switch PHP and your running projects go on with it**, from the window or with `own use php 8.3`. Before, they kept the old version until the web server started again.
 - **The window and `own` in a terminal share one set of settings.** Before, an open window didn't see what a terminal changed, and undid it the next time it saved something itself. Services start and stop one at a time across both, too.
 - **Removing a version takes all of it.** Removing a PHP that was serving projects stopped halfway on Windows ("Access is denied"); now the web server lets go of it first and goes on with the version in use.
-- **Letters outside English arrive right with a WordPress site's database.** Sent to a Project OWN server, `Größe` could turn into `GrÃ¶ÃŸe` there. If a site you published shows such letters, send its database again.
+- **Letters outside English, curly quotes and emoji arrive right with a WordPress site's database.** Sent to a Project OWN server, `Größe` turned into `GrÃ¶ÃŸe` there. If a site you published shows such letters, send its database again (it replaces the one on the server).
 - **Publishing to a repository at an `ssh://` address** (`ssh://git@server:2222/shop.git`) works. Its user name was left out, so the server refused it.
 - **When Git can't push or clone, you see its real reason,** not only its last line.
 - **The first page after Run no longer shows an error.** The web server waits until PHP answers. A PHP that doesn't start is said so, and the other projects run.
