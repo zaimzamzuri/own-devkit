@@ -1,0 +1,107 @@
+name: PHP for Mac
+
+# php.net has no build of PHP for Macs, so OWN DevKit brings its own: PHP's
+# own source and its libraries' sources, built here on GitHub's Apple-silicon
+# Macs with StaticPHP (github.com/crazywhalecc/static-php-cli, MIT). Each
+# version is three files that need nothing else on the Mac: php, php-fpm and
+# Xdebug. tools/catalog-gen pins their SHA-256 for the Mac's catalogue.
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Put what was built on the "php-mac" release
+        type: boolean
+        default: false
+  push:
+    branches: [mac]
+    paths: ['.github/workflows/php-mac.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: php-mac-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SPC: 3.0.1
+  SPC_SHA256: a69cdcfa0386dcc95e1899a9dcc35af5cb50ee520fc522f36886214efbdf4a47
+  # What PHP apps expect, and the ones the Windows builds have.
+  EXTENSIONS: apcu,bcmath,bz2,calendar,ctype,curl,dba,dom,exif,fileinfo,filter,ftp,gd,gettext,gmp,iconv,igbinary,intl,mbregex,mbstring,mysqli,mysqlnd,opcache,openssl,pcntl,pdo,pdo_mysql,pdo_pgsql,pdo_sqlite,pgsql,phar,posix,readline,redis,session,shmop,simplexml,soap,sockets,sodium,sqlite3,sysvmsg,sysvsem,sysvshm,tidy,tokenizer,xml,xmlreader,xmlwriter,xsl,zip,zlib
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.6', '8.5', '8.4', '8.3', '8.2']
+    name: PHP ${{ matrix.php }}
+    runs-on: macos-15
+    timeout-minutes: 150
+    steps:
+      - name: StaticPHP, pinned
+        run: |
+          curl -fsSLO "https://github.com/crazywhalecc/static-php-cli/releases/download/$SPC/spc-macos-aarch64.tar.gz"
+          echo "$SPC_SHA256  spc-macos-aarch64.tar.gz" | shasum -a 256 -c -
+          tar -xzf spc-macos-aarch64.tar.gz && chmod +x spc && ./spc --version
+      - name: Build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          shared=xdebug; [ '${{ matrix.php }}' != 8.6 ] || shared=
+          cat > craft.yml <<EOF
+          php-version: ${{ matrix.php }}
+          extensions: "$EXTENSIONS"
+          sapi: [cli, fpm]
+          build-options:
+            with-suggests: true
+            build-shared: "$shared"
+          download-options:
+            parallel: 8
+            retry: 5
+            prefer-binary: true
+          EOF
+          cat craft.yml
+          ./spc craft
+      - name: What came out
+        if: always()
+        run: |
+          find buildroot -maxdepth 2 | head -60
+          ls -la buildroot/bin buildroot/modules 2>/dev/null || true
+      - name: Try it
+        run: |
+          set -eux
+          b=$PWD/buildroot
+          v=$("$b/bin/php" -r 'echo PHP_VERSION;'); echo "VERSION=$v" >> "$GITHUB_ENV"
+          "$b/bin/php" -v; "$b/bin/php" -m
+          otool -L "$b/bin/php" "$b/bin/php-fpm"
+          vtool -show-build "$b/bin/php" | grep -E 'minos|sdk'
+          "$b/bin/php" -r '
+            foreach (["curl","gd","intl","mbstring","mysqli","openssl","pdo_mysql","pdo_pgsql","pdo_sqlite","sodium","zip","redis","Zend OPcache"] as $e) if (!extension_loaded($e)) { echo "missing $e\n"; exit(1); }
+            echo (new NumberFormatter("de_DE", NumberFormatter::CURRENCY))->formatCurrency(1234.5, "EUR"), "\n";
+            print_r(array_filter(gd_info()));
+            $i = imagecreatetruecolor(20, 20); ob_start(); imagewebp($i); echo strlen(ob_get_clean()), " bytes of WebP\n";
+            echo strlen(sodium_crypto_secretbox_keygen()), "\n";
+            $d = new PDO("sqlite::memory:"); echo $d->query("select sqlite_version()")->fetchColumn(), "\n";'
+          if [ -f "$b/modules/xdebug.so" ]; then "$b/bin/php" -d "zend_extension=$b/modules/xdebug.so" -v | grep -i xdebug; fi
+          printf '[www]\nlisten = 127.0.0.1:9123\npm = static\npm.max_children = 2\n' > fpm.conf
+          "$b/bin/php-fpm" -t -y "$PWD/fpm.conf"
+      - name: Pack
+        run: |
+          set -eux
+          n="php-$VERSION-mac-arm64"; mkdir -p "$n/ext"
+          cp buildroot/bin/php buildroot/bin/php-fpm "$n/"
+          [ ! -f buildroot/modules/xdebug.so ] || cp buildroot/modules/xdebug.so "$n/ext/"
+          cp "$(find source -maxdepth 2 -name php.ini-development | head -1)" "$n/"
+          mkdir -p "$n/licenses"; [ ! -d buildroot/license ] || cp -R buildroot/license/. "$n/licenses/"
+          codesign --force --sign - "$n/php" "$n/php-fpm" $(ls "$n"/ext/*.so 2>/dev/null)
+          "$n/php" -v
+          tar -czf "$n.tar.gz" "$n"; shasum -a 256 "$n.tar.gz" | tee "$n.tar.gz.sha256"; ls -la "$n" "$n.tar.gz"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: php-${{ matrix.php }}
+          path: php-*-mac-arm64.tar.gz*
+      - name: Logs of a build that failed
+        if: failure()
+        run: tail -n 120 log/*.log 2>/dev/null || true
