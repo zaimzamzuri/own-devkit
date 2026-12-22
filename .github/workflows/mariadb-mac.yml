@@ -86,9 +86,15 @@ jobs:
           n="mariadb-$VERSION-mac-arm64"
           DESTDIR="$PWD/dest" cmake --install build --strip > install.log 2>&1 || { tail -40 install.log; exit 1; }
           mv dest/opt/own-devkit/mariadb "$n"
-          ls "$n" "$n/bin" "$n/scripts" "$n/lib" "$n/lib/plugin"
+          ls "$n" "$n/scripts" "$n/lib" "$n/lib/plugin"; ls -laS "$n/bin"
           # what only MariaDB's own tests and people who write programs in C use
           rm -rf "$n"/mariadb-test "$n"/mysql-test "$n"/sql-bench "$n"/man "$n"/include "$n"/docs "$n"/support-files "$n"/data
+          rm -f "$n"/share/pam_user_map.so "$n"/share/user_map.conf
+          # the programs people use, under both names; not the ones for
+          # clusters, copies of servers and broken table files
+          keep=' mariadbd mysqld mariadb mysql mariadb-admin mysqladmin mariadb-dump mysqldump mariadb-import mysqlimport mariadb-check mysqlcheck mariadb-upgrade mysql_upgrade mariadb-show mysqlshow mariadb-binlog mysqlbinlog mariadb-tzinfo-to-sql mysql_tzinfo_to_sql mariadb-secure-installation mysql_secure_installation my_print_defaults resolveip perror aria_chk '
+          for f in "$n"/bin/*; do case "$keep" in *" $(basename "$f") "*) ;; *) rm "$f" ;; esac; done
+          ls -la "$n/bin"
           find "$n" \( -name '*.a' -o -name '*test*' -o -name '*example*' \) -not -path '*/share/*' -exec rm -rf {} +
           mkdir -p "$n/licenses"
           cp mariadb/COPYING "$n/licenses/MariaDB-COPYING.txt"; cp mariadb/THIRDPARTY "$n/licenses/MariaDB-THIRDPARTY.txt"
@@ -104,19 +110,20 @@ jobs:
             echo
             echo "The same source is on the release this file came from. Nothing in it was changed."
           } > "$n/BUILT.txt"
-          find "$n" -type f -perm +111 | while read -r f; do file -b "$f" | grep -q Mach-O && codesign --force --sign - "$f"; done
+          find "$n" -type f | while read -r f; do if file -b "$f" | grep -q Mach-O; then codesign --force --sign - "$f"; fi; done
           du -sh "$n"; du -sh "$n"/* | sort -h | tail -8
           tar -czf "$n.tar.gz" "$n"; shasum -a 256 "$n.tar.gz" | tee "$n.tar.gz.sha256"; ls -la "$n.tar.gz"
       - name: It needs nothing else on the Mac
         run: |
           set -eu
           n="mariadb-$VERSION-mac-arm64"; bad=0
-          find "$n" -type f | while read -r f; do file -b "$f" | grep -q Mach-O && echo "$f"; done > machos.txt; wc -l machos.txt
+          find "$n" -type f | while read -r f; do if file -b "$f" | grep -q Mach-O; then echo "$f"; fi; done > machos.txt; wc -l machos.txt
+          say() { if [ -n "$2" ]; then echo "$1: $2"; bad=1; fi; }
           while read -r f; do
-            otool -L "$f" | tail -n +2 | awk '{print $1}' | grep -vE '^(/usr/lib/|/System/)' | grep -v "$(basename "$f")" && { echo "   ^ in $f"; bad=1; } || true
-            vtool -show-build "$f" | grep -E 'minos' | grep -v " $MACOSX_DEPLOYMENT_TARGET" && { echo "   ^ in $f"; bad=1; } || true
+            say "$f loads" "$(otool -L "$f" | tail -n +2 | awk '{print $1}' | grep -vE '^(/usr/lib/|/System/)' | grep -v "$(basename "$f")" | tr '\n' ' ')"
+            say "$f is made for" "$(vtool -show-build "$f" | grep minos | grep -v " $MACOSX_DEPLOYMENT_TARGET" | tr '\n' ' ')"
             # a function only newer systems have: it would crash on macOS 13
-            nm -mu "$f" 2>/dev/null | grep 'weak external' | grep -vE '__Z|___cxa|_\$s' && { echo "   ^ in $f"; bad=1; } || true
+            say "$f may miss" "$(nm -mu "$f" 2>/dev/null | grep 'weak external' | grep -vE '__Z|___cxa|_\$s' | tr '\n' ' ')"
           done < machos.txt
           exit $bad
       - name: Try it, from another folder
@@ -140,6 +147,8 @@ jobs:
           "$b/bin/mariadb-admin" --no-defaults -u root -h 127.0.0.1 -P 3399 shutdown; wait
           grep -iE 'error|warning' "$t/out.log" | head -20 || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() # one that failed a check too, to look at
         with:
           name: mariadb-${{ matrix.version }}
           path: mariadb-*-mac-arm64.tar.gz*
+          if-no-files-found: ignore

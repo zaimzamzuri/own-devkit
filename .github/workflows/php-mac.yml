@@ -61,6 +61,10 @@ jobs:
             parallel: 8
             retry: 5
             prefer-binary: true
+          extra-env:
+            # extensions loaded from files (Xdebug) use PHP's own functions:
+            # the linker keeps them all, also those PHP itself doesn't call
+            SPC_CMD_VAR_PHP_MAKE_EXTRA_LDFLAGS: "-Wl,-export_dynamic"
           EOF
           cat craft.yml
           ./spc craft
@@ -69,6 +73,13 @@ jobs:
         run: |
           find buildroot -maxdepth 2 | head -60
           ls -la buildroot/bin buildroot/modules 2>/dev/null || true
+          for p in php php-fpm; do echo "$p shows $(nm -gU buildroot/bin/$p | wc -l) names to its extensions"; done
+          if [ -f buildroot/modules/xdebug.so ]; then
+            # what Xdebug wants from PHP, and PHP doesn't have
+            nm -u buildroot/modules/xdebug.so | sort -u > want.txt
+            nm -gU buildroot/bin/php | awk '{print $NF}' | sort -u > have.txt
+            echo "Xdebug wants, and PHP lacks (the Mac's own library has the rest):"; comm -23 want.txt have.txt | tr '\n' ' '; echo
+          fi
       - name: Try it
         run: |
           set -eux
@@ -84,7 +95,10 @@ jobs:
             $i = imagecreatetruecolor(20, 20); ob_start(); imagewebp($i); echo strlen(ob_get_clean()), " bytes of WebP\n";
             echo strlen(sodium_crypto_secretbox_keygen()), "\n";
             $d = new PDO("sqlite::memory:"); echo $d->query("select sqlite_version()")->fetchColumn(), "\n";'
-          if [ -f "$b/modules/xdebug.so" ]; then "$b/bin/php" -d "zend_extension=$b/modules/xdebug.so" -v | grep -i xdebug; fi
+          if [ -f "$b/modules/xdebug.so" ]; then
+            "$b/bin/php" -d "zend_extension=$b/modules/xdebug.so" -v | grep -i 'with xdebug'
+            "$b/bin/php-fpm" -d "zend_extension=$b/modules/xdebug.so" -v | grep -i 'with xdebug'
+          fi
           printf '[www]\nlisten = 127.0.0.1:9123\npm = static\npm.max_children = 2\n' > fpm.conf
           "$b/bin/php-fpm" -t -y "$PWD/fpm.conf"
       - name: Pack
@@ -105,3 +119,9 @@ jobs:
       - name: Logs of a build that failed
         if: failure()
         run: tail -n 120 log/*.log 2>/dev/null || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: logs-${{ matrix.php }}
+          path: log/
+          retention-days: 5
