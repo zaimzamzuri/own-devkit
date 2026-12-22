@@ -4,16 +4,26 @@ name: MariaDB for Mac
 # MariaDB's own source, pinned, built here on GitHub's Apple-silicon Macs with
 # what a development kit needs. The result is one folder that needs nothing
 # else on the Mac and runs from anywhere. MariaDB is GPL-2.0: the release
-# carries the source it was built from too. tools/catalog-gen pins the
-# SHA-256 of each file for the Mac's catalogue.
+# carries the source it was built from too.
+#
+# Once a day it looks at mariadb.org and builds only the versions that aren't
+# on the "mariadb-mac" release yet; what passes the tests goes there. The
+# day's tool list (catalog.yml, later that night) then pins its SHA-256, and
+# every OWN DevKit on a Mac has it. A build that got no Mac is tried again
+# (again.yml), at the latest the next day.
 
 on:
+  schedule:
+    - cron: '43 21 * * *'
   workflow_dispatch:
     inputs:
-      publish:
-        description: Put what was built on the "mariadb-mac" release
+      all:
+        description: Build every version again, also those that are there (a new OpenSSL, say)
         type: boolean
         default: false
+      run:
+        description: Or build nothing, and publish what this earlier run built (its number)
+        default: ''
   push:
     branches: [mac]
     paths: ['.github/workflows/mariadb-mac.yml']
@@ -27,24 +37,47 @@ concurrency:
 
 env:
   MACOSX_DEPLOYMENT_TARGET: '13.0'
-  OPENSSL: 3.5.10
-  OPENSSL_SHA256: 809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
 
 jobs:
+  look:
+    name: What's new
+    if: ${{ !inputs.run }}
+    runs-on: ubuntu-latest
+    outputs:
+      builds: ${{ steps.new.outputs.builds }}
+      openssl: ${{ steps.new.outputs.openssl }}
+      openssl_sha256: ${{ steps.new.outputs.openssl_sha256 }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: new
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ALL: ${{ (inputs.all || github.event_name == 'push') && '1' || '' }}
+        run: |
+          # the lines the Windows kit has, too
+          b=$(bash mac/whatsnew.sh mariadb)
+          # OpenSSL's long-term line, to build in, and the SHA-256 GitHub has for its source
+          gh api 'repos/openssl/openssl/releases?per_page=60' --jq '[.[] | select(.prerelease | not) | select(.tag_name | test("^openssl-3\\.5\\.[0-9]+$"))][0]
+            | "openssl=" + (.tag_name | ltrimstr("openssl-")), "openssl_sha256=" + (.assets[] | select(.name | test("^openssl-3\\.5\\.[0-9]+\\.tar\\.gz$")) | .digest | ltrimstr("sha256:"))' > ssl
+          grep -E '^openssl=3\.5\.[0-9]+$' ssl; grep -E '^openssl_sha256=[0-9a-f]{64}$' ssl
+          cat ssl >> "$GITHUB_OUTPUT"
+          echo "builds=$b" | tee -a "$GITHUB_OUTPUT"
+
   build:
+    needs: look
+    if: needs.look.outputs.builds != '[]'
     strategy:
       fail-fast: false
       matrix:
-        include: # the lines the Windows kit has, too
-          - version: 12.3.4
-            sha256: 75aae4d48df905734e24a85b955bbcdc43f4b122b450bc4ad2bc92f5d1ac578d
-          - version: 11.8.10
-            sha256: 77d62a86477d5b836da960f5228eb4e13458692ab775f2ad95d55fd4a4d3b117
+        include: ${{ fromJSON(needs.look.outputs.builds) }}
     name: MariaDB ${{ matrix.version }}
     runs-on: macos-15
     timeout-minutes: 180
     env:
       VERSION: ${{ matrix.version }}
+      OPENSSL: ${{ needs.look.outputs.openssl }}
+      OPENSSL_SHA256: ${{ needs.look.outputs.openssl_sha256 }}
     steps:
       - name: Sources, pinned
         run: |
@@ -110,7 +143,8 @@ jobs:
             echo
             echo "Source: https://downloads.mariadb.org/rest-api/mariadb/$VERSION/mariadb-$VERSION.tar.gz"
             echo "        SHA-256 ${{ matrix.sha256 }}"
-            echo "        OpenSSL $OPENSSL (https://github.com/openssl/openssl), built in"
+            echo "        and, built in, https://github.com/openssl/openssl/releases/download/openssl-$OPENSSL/openssl-$OPENSSL.tar.gz"
+            echo "        SHA-256 $OPENSSL_SHA256"
             echo "How:    https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/.github/workflows/mariadb-mac.yml"
             echo
             echo "The same source is on the release this file came from. Nothing in it was changed."
@@ -154,44 +188,66 @@ jobs:
           "$b/bin/mariadb-upgrade" --no-defaults -u root -h 127.0.0.1 -P 3399 --force | tail -3
           "$b/bin/mariadb-admin" --no-defaults -u root -h 127.0.0.1 -P 3399 shutdown; wait
           grep -iE 'error|warning' "$t/out.log" | head -20 || true
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() # one that failed a check too, to look at
+      - uses: actions/upload-artifact@v7
         with:
           name: mariadb-${{ matrix.version }}
           path: mariadb-*-mac-arm64.tar.gz*
-          if-no-files-found: ignore
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: failed-${{ matrix.version }}
+          path: |
+            mariadb-*-mac-arm64.tar.gz
+            *.log
+          retention-days: 5
 
   # On a release of its own, never the latest one: OWN DevKit's update check
-  # reads that. Older files stay, for kits whose tool list still names them.
+  # reads that. What passed goes out, also when another version didn't. Files
+  # there are never replaced or deleted: tool lists name them, by SHA-256.
   publish:
-    if: github.event_name == 'workflow_dispatch' && inputs.publish
-    needs: build
+    needs: [look, build]
+    if: ${{ !cancelled() && (inputs.run || (github.event_name != 'push' && needs.build.result != 'skipped')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
+      id-token: write
+      attestations: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@v5
       - uses: actions/download-artifact@v7
         with:
           pattern: mariadb-*
           merge-multiple: true
           path: out
-      - name: Check, and add the sources
+          run-id: ${{ inputs.run || github.run_id }}
+          github-token: ${{ github.token }}
+      - id: check
+        name: Check, and add the sources
         run: |
-          set -eux
-          cd out; ls -la
-          for f in *.sha256; do sha256sum -c "$f"; done
-          for v in $(ls mariadb-*-mac-arm64.tar.gz | sed -E 's/^mariadb-([0-9.]+)-b.*/\1/' | sort -u); do
-            curl -fsSL --retry 5 -o "mariadb-$v.tar.gz" "https://downloads.mariadb.org/rest-api/mariadb/$v/mariadb-$v.tar.gz"
+          if ! ls out/mariadb-*-mac-arm64.tar.gz; then echo "::warning::No version was built this time."; exit 0; fi
+          cd out
+          for f in mariadb-*-mac-arm64.tar.gz; do
+            sha256sum -c "$f.sha256"
+            # its BUILT.txt names each source, then that source's SHA-256
+            tar -xzOf "$f" --wildcards '*/BUILT.txt' | tee ../built.txt
+            grep -oE 'https://[^ ]+\.tar\.gz|SHA-256 [0-9a-f]{64}' ../built.txt | sed 's/^SHA-256 //' | paste - - > ../from.txt
+            [ "$(wc -l < ../from.txt)" = 2 ]
+            while read -r url sum; do
+              n=$(basename "$url"); [ -f "$n" ] || curl -fsSL --retry 5 -o "$n" "$url"
+              echo "$sum  $n" | sha256sum -c -
+            done < ../from.txt
           done
-          curl -fsSL --retry 5 -o "openssl-$OPENSSL.tar.gz" "https://github.com/openssl/openssl/releases/download/openssl-$OPENSSL/openssl-$OPENSSL.tar.gz"
-          echo "$OPENSSL_SHA256  openssl-$OPENSSL.tar.gz" | sha256sum -c -
-      - name: Publish
+          echo "files=yes" >> "$GITHUB_OUTPUT"
+      # anyone can check that a file comes from here:  gh attestation verify FILE -R zaimzamzuri/own-devkit
+      - if: steps.check.outputs.files
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: out/mariadb-*-mac-arm64.tar.gz
+      - if: steps.check.outputs.files
         run: |
-          gh release view mariadb-mac > /dev/null 2>&1 || gh release create mariadb-mac --prerelease --latest=false --target "$GITHUB_SHA" --title "MariaDB for Macs" \
-            --notes "MariaDB for Macs with Apple silicon, built from its own source by .github/workflows/mariadb-mac.yml for OWN DevKit, because mariadb.org has no build for Macs. The sources it's built from are here too (MariaDB is GPL-2.0). Not something to download by hand: OWN DevKit fetches it, and checks it against the SHA-256 in its signed tool list."
-          gh release upload mariadb-mac out/* --clobber
-          latest=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
-          case "$latest" in v*) echo "The latest release is still $latest." ;; *) echo "::error::The latest release is now $latest."; exit 1 ;; esac
+          bash mac/publish.sh mariadb-mac "MariaDB for Macs" "MariaDB for Macs with Apple silicon, built from its own source by .github/workflows/mariadb-mac.yml for OWN DevKit, because mariadb.org has no build for Macs. The sources it's built from are here too (MariaDB is GPL-2.0). Not something to download by hand: OWN DevKit fetches it, and checks it against the SHA-256 in its signed tool list."

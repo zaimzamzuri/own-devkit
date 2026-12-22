@@ -2,8 +2,9 @@ name: Release
 # A tag makes a release: OWN DevKit for Windows and for Macs, built side by
 # side and published together. GitHub has few Macs, so if theirs fails or
 # never gets one, the release goes out without it (OWN DevKit on a Mac says
-# it follows), and this run fails to say so. Then run it by hand with the
-# tag: it adds the Mac app to that release.
+# it follows), and this run fails to say so. again.yml then tries it again,
+# and the Mac app is added to the release. By hand, with a tag, it does that
+# too.
 on:
   push:
     tags: ['v*']
@@ -127,24 +128,5 @@ jobs:
           pattern: release-*
           merge-multiple: true
           path: out
-      - name: Publish the release
-        if: github.event_name == 'push'
-        run: |
-          V="${TAG#v}"
-          (cd out && sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS . && cat SHA256SUMS)
-          awk -v v="## v$V " 'index($0, v) == 1 {on=1; next} /^## v/ {on=0} on' CHANGELOG.md > notes.md
-          test -s notes.md || echo "OWN DevKit $V" > notes.md
-          gh release create "$TAG" out/* --title "OWN DevKit $V" --notes-file notes.md
-      - name: Add the Mac app to it
-        if: github.event_name == 'workflow_dispatch'
-        run: |
-          zip="OWN-DevKit-${TAG#v}-mac-arm64.zip"
-          test -f "out/$zip"
-          gh release download "$TAG" -p SHA256SUMS -D .
-          { grep -v " $zip\$" SHA256SUMS || true; (cd out && sha256sum "$zip"); } > new && mv new SHA256SUMS && cat SHA256SUMS
-          # the app first: the list then says it's there
-          gh release upload "$TAG" "out/$zip" --clobber
-          gh release upload "$TAG" SHA256SUMS --clobber
-      - name: Is the Mac app in it?
-        run: |
-          ls out/OWN-DevKit-*-mac-arm64.zip || { echo "::error::$TAG came out without its Mac app. Run this workflow by hand with the tag $TAG to add it."; exit 1; }
+      - name: Publish the release, or add the Mac app to it
+        run: bash mac/release.sh "$TAG"
