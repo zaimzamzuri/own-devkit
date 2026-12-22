@@ -33,7 +33,13 @@ func withKey(t *testing.T) func(Catalog) ([]byte, []byte) {
 
 const sum = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
-// newerList is the built-in catalog a day later, with a newer PHP.
+// later is a moment after the built-in list was made.
+func later(d time.Duration) time.Time {
+	at, _ := time.Parse(time.RFC3339, builtin.Generated)
+	return at.Add(d)
+}
+
+// newerList is the built-in catalog as made at when, with a newer PHP.
 func newerList(when time.Time) Catalog {
 	c := builtin
 	c.Generated = when.UTC().Format(time.RFC3339)
@@ -59,7 +65,7 @@ func phpHas(v string) bool {
 
 func TestSignedListAccepted(t *testing.T) {
 	sign := withKey(t)
-	data, sig := sign(newerList(time.Now().Add(-time.Hour)))
+	data, sig := sign(newerList(later(2 * time.Hour)))
 	if err := Accept(data, sig); err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +79,7 @@ func TestSignedListAccepted(t *testing.T) {
 
 func TestTamperedListRefused(t *testing.T) {
 	sign := withKey(t)
-	data, sig := sign(newerList(time.Now().Add(-time.Hour)))
+	data, sig := sign(newerList(later(2 * time.Hour)))
 	bad := []byte(strings.Replace(string(data), sum, strings.Repeat("f", 64), 1))
 	if err := Accept(bad, sig); err == nil {
 		t.Fatal("a changed list was accepted")
@@ -94,8 +100,8 @@ func TestTamperedListRefused(t *testing.T) {
 
 func TestRollbackRefused(t *testing.T) {
 	sign := withKey(t)
-	newer, newerSig := sign(newerList(time.Now().Add(-time.Hour)))
-	older, olderSig := sign(newerList(time.Now().Add(-48 * time.Hour)))
+	newer, newerSig := sign(newerList(later(2 * time.Hour)))
+	older, olderSig := sign(newerList(later(time.Hour)))
 	if err := Accept(newer, newerSig); err != nil {
 		t.Fatal(err)
 	}

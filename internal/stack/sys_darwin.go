@@ -69,6 +69,9 @@ func usable(program string) bool {
 
 // lookPath finds a program of the Mac's or the person's own.
 func lookPath(name string) (string, error) {
+	if strings.Contains(name, "/") { // a program by its own path
+		return exec.LookPath(name)
+	}
 	for _, dir := range filepath.SplitList(basePath(os.Getenv("PATH"))) {
 		p := filepath.Join(dir, name)
 		if st, err := os.Stat(p); err == nil && !st.IsDir() && st.Mode()&0o111 != 0 && usable(p) {
@@ -77,6 +80,25 @@ func lookPath(name string) (string, error) {
 	}
 	return "", exec.ErrNotFound
 }
+
+// noGit is a folder with a "git" that only says there's none, for a Mac
+// without one ("" when there is one). Composer, create-next-app and others
+// look for Git as they go; the Mac's stand-in would answer each of them
+// with Apple's "install the developer tools" window.
+func (s *Stack) noGit() string {
+	if _, err := s.git(); err == nil {
+		return ""
+	}
+	dir := filepath.Join(s.Root, "data", "nogit")
+	file := filepath.Join(dir, "git")
+	os.MkdirAll(dir, 0o755)
+	writeIfNew(file, "#!/bin/sh\necho \"There's no Git on this Mac yet. Add it to your kit: own add git\" >&2\nexit 127\n")
+	os.Chmod(file, 0o755)
+	return dir
+}
+
+// LookPath finds a program on PATH that does something.
+func LookPath(name string) (string, error) { return lookPath(name) }
 
 // basePath is the PATH a program started from the Mac's desktop gets, with
 // the folders people's own command line tools are in, which it lacks.

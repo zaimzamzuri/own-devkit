@@ -73,7 +73,11 @@ func TestConnectServerPinsItsCertificate(t *testing.T) {
 
 func git(t *testing.T, dir string, args ...string) {
 	t.Helper()
-	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	program, err := lookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(program, append([]string{"-C", dir}, args...)...)
 	cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("git %v: %v %s", args, err, out)
@@ -81,7 +85,7 @@ func git(t *testing.T, dir string, args ...string) {
 }
 
 func TestPublish(t *testing.T) {
-	if _, err := exec.LookPath("git"); err != nil {
+	if _, err := lookPath("git"); err != nil {
 		t.Skip("no git here")
 	}
 	srv, deploys := fakePanel(t, "main")
@@ -133,7 +137,7 @@ func TestPublish(t *testing.T) {
 }
 
 func TestPublishOtherBranch(t *testing.T) {
-	if _, err := exec.LookPath("git"); err != nil {
+	if _, err := lookPath("git"); err != nil {
 		t.Skip("no git here")
 	}
 	srv, deploys := fakePanel(t, "production")

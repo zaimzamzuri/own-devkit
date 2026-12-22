@@ -116,13 +116,17 @@ func hide(cmd *exec.Cmd) {
 		CreationFlags: windows.CREATE_NO_WINDOW | windows.CREATE_NEW_PROCESS_GROUP}
 }
 
-// detach lets a started program run by itself.
 func lookPath(name string) (string, error) { return exec.LookPath(name) }
 
-// usable and basePath are for the Mac.
+// LookPath finds a program on PATH.
+func LookPath(name string) (string, error) { return exec.LookPath(name) }
+
+// usable, noGit and basePath are for the Mac.
+func (s *Stack) noGit() string    { return "" }
 func usable(program string) bool  { return true }
 func basePath(path string) string { return path }
 
+// detach lets a started program run by itself.
 func detach(cmd *exec.Cmd) { cmd.Process.Release() }
 
 // startedAt would be when a process started; Windows' PID files are only

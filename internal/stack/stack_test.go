@@ -205,7 +205,16 @@ func TestCaddyfile(t *testing.T) {
 		t.Errorf("PHP's addresses: %v", php)
 	}
 	c := caddyfile("/dk/data/caddy", 80, 0, sites, php, nil)
-	for _, want := range []string{"admin off", "default_bind 127.0.0.1", "http://localhost {",
+	// only this computer is answered: by address, or on a Mac's port 80 by
+	// turning the others away
+	here, not := "default_bind 127.0.0.1", "abort @away"
+	if everywhere(80) {
+		here, not = "http://my-shop.localhost {\n\t@away not remote_ip 127.0.0.0/8 ::1\n\tabort @away", "default_bind"
+	}
+	if strings.Contains(c, not) {
+		t.Errorf("Caddyfile has %q:\n%s", not, c)
+	}
+	for _, want := range []string{"admin off", here, "http://localhost {",
 		"http://my-shop.localhost {", `root * "/dk/www/My Shop/public"`, "php_fastcgi " + strings.Join(php["8.4.28"], " "),
 		"http://old.localhost {", "php_fastcgi " + strings.Join(php["8.2.36"], " "),
 		"http://:8101 {\n\tbind 0.0.0.0", "reverse_proxy 127.0.0.1:3102 {\n\t\theader_up Host {upstream_hostport}",
@@ -214,7 +223,7 @@ func TestCaddyfile(t *testing.T) {
 			t.Errorf("Caddyfile lacks %q:\n%s", want, c)
 		}
 	}
-	if c := caddyfile("/d", 8080, 0, []webSite{{Name: "x", Host: "x.localhost", Serve: "static", Root: "/w/x"}}, nil, nil); !strings.Contains(c, "http://x.localhost:8080 {") || strings.Contains(c, "php_fastcgi") || !strings.Contains(c, "auto_https off") {
+	if c := caddyfile("/d", 8080, 0, []webSite{{Name: "x", Host: "x.localhost", Serve: "static", Root: "/w/x"}}, nil, nil); !strings.Contains(c, "http://x.localhost:8080 {") || !strings.Contains(c, "default_bind 127.0.0.1") || strings.Contains(c, "php_fastcgi") || !strings.Contains(c, "auto_https off") {
 		t.Errorf("no PHP, port 8080:\n%s", c)
 	}
 	if siteName("My_App 2!") != "my-app-2" {

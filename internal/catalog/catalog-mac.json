@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-22T19:45:32Z",
+  "generated": "2026-12-22T20:05:54Z",
   "platform": "mac-arm64",
   "tools": [
     {
@@ -16,7 +16,7 @@
         {
           "version": "8.6.0",
           "line": "8.6",
-          "url": "https://github.com/zaimzamzuri/own-devkit/releases/download/php-mac/php-8.6.0-b1-mac-arm64.tar.gz",
+          "url": "https://github.com/zaimzamzuri/own-devkit/releases/download/php-mac/php-8.6.0-b0-mac-arm64.tar.gz",
           "sha256": "eb0b0336acbb177cfb21f58cda3735755b58fc8f0fc83f533aa6f149a8f26e66",
           "format": "tar.gz",
           "strip": 1,
@@ -25,7 +25,7 @@
         {
           "version": "8.5.13",
           "line": "8.5",
-          "url": "https://github.com/zaimzamzuri/own-devkit/releases/download/php-mac/php-8.5.13-b1-mac-arm64.tar.gz",
+          "url": "https://github.com/zaimzamzuri/own-devkit/releases/download/php-mac/php-8.5.13-b0-mac-arm64.tar.gz",
           "sha256": "183c01e62f770b5f84b74a7684260865824416caf01f646efaee113ab51d8a6b",
           "format": "tar.gz",
           "strip": 1,
@@ -34,7 +34,7 @@
         {
           "version": "8.4.29",
           "line": "8.4",
-          "url": "https://github.com/zaimzamzuri/own-devkit/releases/download/php-mac/php-8.4.29-b1-mac-arm64.tar.gz",
+          "url": "https://github.com/zaimzamzuri/own-devkit/releases/download/php-mac/php-8.4.29-b0-mac-arm64.tar.gz",
           "sha256": "ac3797f8224a494ecb46508e0b006224ee5a8b6230046c7014306736865fd05a",
           "format": "tar.gz",
           "strip": 1,
@@ -43,7 +43,7 @@
         {
           "version": "8.3.38",
           "line": "8.3",
-          "url": "https://github.com/zaimzamzuri/own-devkit/releases/download/php-mac/php-8.3.38-b1-mac-arm64.tar.gz",
+          "url": "https://github.com/zaimzamzuri/own-devkit/releases/download/php-mac/php-8.3.38-b0-mac-arm64.tar.gz",
           "sha256": "2d161f8c2b8b82cfbdc14f2da28ffd20202e06a357876fcda6071878bcf7b828",
           "format": "tar.gz",
           "strip": 1,
@@ -52,7 +52,7 @@
         {
           "version": "8.2.36",
           "line": "8.2",
-          "url": "https://github.com/zaimzamzuri/own-devkit/releases/download/php-mac/php-8.2.36-b1-mac-arm64.tar.gz",
+          "url": "https://github.com/zaimzamzuri/own-devkit/releases/download/php-mac/php-8.2.36-b0-mac-arm64.tar.gz",
           "sha256": "fe19a1e74eca73c5545edf170033011f0cc55ad6ae3d6e34520ea382833aea40",
           "format": "tar.gz",
           "strip": 1,
@@ -293,20 +293,20 @@
         {
           "version": "12.3.4",
           "line": "12.3",
-          "url": "https://github.com/zaimzamzuri/own-devkit/releases/download/mariadb-mac/mariadb-12.3.4-b1-mac-arm64.tar.gz",
-          "sha256": "d977e6c985c06a7930c5824bddbe1d3bf8beff230404786d3b775b98ead9ac6d",
+          "url": "https://github.com/zaimzamzuri/own-devkit/releases/download/mariadb-mac/mariadb-12.3.4-b3-mac-arm64.tar.gz",
+          "sha256": "d8a808377af0d543a6e23f02078e423b59ba4594fdde6d3e8541c2e7066a9113",
           "format": "tar.gz",
           "strip": 1,
-          "size": 15
+          "size": 59239849
         },
         {
           "version": "11.8.10",
           "line": "11.8",
-          "url": "https://github.com/zaimzamzuri/own-devkit/releases/download/mariadb-mac/mariadb-11.8.10-b1-mac-arm64.tar.gz",
-          "sha256": "e8d2a243d6a0357db8e74ad83b083d2b9d01fe265530a0a1d8a767c1500f70a7",
+          "url": "https://github.com/zaimzamzuri/own-devkit/releases/download/mariadb-mac/mariadb-11.8.10-b3-mac-arm64.tar.gz",
+          "sha256": "d5a9ad2e4118ad667512b134da68cd2fa39255ca12215e893d047add8d42fa73",
           "format": "tar.gz",
           "strip": 1,
-          "size": 16
+          "size": 58486717
         }
       ]
     },

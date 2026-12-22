@@ -193,9 +193,11 @@ func run(args []string) error {
 				os.Setenv("PATH", v)
 			}
 		}
-		if p, err := exec.LookPath(prog); err == nil {
-			prog = p
+		p, err := stack.LookPath(prog)
+		if err != nil {
+			return fmt.Errorf("%s isn't in your kit, or anywhere else on PATH (own list shows what you can add)", prog)
 		}
+		prog = p
 		cmd := exec.Command(prog, args[2:]...)
 		cmd.Env = env
 		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr

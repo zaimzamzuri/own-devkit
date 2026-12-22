@@ -25,7 +25,11 @@ func systemEditors() []catalog.Tool { return nil }
 
 func lookPath(name string) (string, error) { return exec.LookPath(name) }
 
+func LookPath(name string) (string, error) { return exec.LookPath(name) }
+
 func usable(program string) bool { return true }
+
+func (s *Stack) noGit() string { return "" }
 
 func basePath(path string) string { return path }
 

@@ -616,6 +616,9 @@ func (s *Stack) Env(dir string) ([]string, []string, error) {
 			paths = append(paths, s.BinDirs(t, s.ToolDir(t.Name, v))...)
 		}
 	}
+	if dir := s.noGit(); dir != "" {
+		paths = append(paths, dir)
+	}
 	env := os.Environ()
 	for i, e := range env {
 		if k, v, ok := strings.Cut(e, "="); ok && strings.EqualFold(k, "PATH") {
