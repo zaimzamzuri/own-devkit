@@ -28,6 +28,7 @@ type updateState struct {
 	latest  *update.Release
 	checked time.Time
 	err     string
+	soon    string // a release that's out, while its zip for this system isn't yet
 	// the signed tool list (newer tool versions between releases)
 	toolsChecked time.Time
 	toolsErr     string
@@ -75,6 +76,9 @@ func (s *Server) updateView() map[string]any {
 	}
 	if s.upd.err != "" {
 		v["error"] = s.upd.err
+	}
+	if s.upd.soon != "" {
+		v["soon"] = s.upd.soon
 	}
 	if s.upd.latest != nil && update.Newer(s.version, s.upd.latest.Tag) {
 		v["available"] = s.upd.latest
@@ -125,7 +129,15 @@ func (s *Server) checkNow(ctx context.Context) {
 	rel, err := update.Latest(ctx)
 	s.upd.mu.Lock()
 	defer s.upd.mu.Unlock()
-	s.upd.checked = time.Now()
+	s.upd.checked, s.upd.soon = time.Now(), ""
+	var soon update.NotYet
+	if errors.As(err, &soon) {
+		s.upd.err, s.upd.latest = "", nil
+		if update.Newer(s.version, string(soon)) {
+			s.upd.soon = soon.Error()
+		}
+		return
+	}
 	if err != nil {
 		s.upd.err = err.Error()
 		return

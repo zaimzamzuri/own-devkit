@@ -17,7 +17,10 @@ import (
 	"time"
 )
 
-const platform = "windows-x64"
+const (
+	platform = "windows-x64"
+	system   = "Windows"
+)
 
 // unpack takes the files at the top of the zip (the release has no
 // folders) and refuses anything else.

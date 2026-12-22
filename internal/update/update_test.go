@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -83,5 +84,40 @@ func TestFetchCatalog(t *testing.T) {
 	Web = srv.URL + "/nothing"
 	if _, _, err := FetchCatalog(context.Background()); err != ErrNoCatalog {
 		t.Errorf("none published: %v", err)
+	}
+}
+
+// A release can be out before its zip for this system is: it isn't offered
+// until it can be installed.
+func TestNotYet(t *testing.T) {
+	assets, sums := "", ""
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/repos/" + Repo + "/releases/latest":
+			fmt.Fprintf(w, `{"tag_name":"v0.3.0","html_url":"https://example.com/v0.3.0","assets":[%s]}`, assets)
+		case "/" + Repo + "/releases/download/v0.3.0/SHA256SUMS":
+			fmt.Fprint(w, sums)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	oldAPI, oldWeb := API, Web
+	API, Web = srv.URL, srv.URL
+	defer func() { API, Web = oldAPI, oldWeb }()
+
+	other := "OWN-DevKit-0.3.0-another-system.zip"
+	assets = `{"name":"SHA256SUMS"},{"name":"` + other + `"}`
+	var soon NotYet
+	if _, err := Latest(context.Background()); !errors.As(err, &soon) || soon != "0.3.0" || !strings.Contains(err.Error(), system) {
+		t.Errorf("a release without this system's zip: %v", err)
+	}
+	assets += `,{"name":"` + ZipName("0.3.0") + `"}`
+	if rel, err := Latest(context.Background()); err != nil || rel.Version != "0.3.0" {
+		t.Errorf("a release with it: %v %v", rel, err)
+	}
+	sums = strings.Repeat("0", 64) + "  " + other + "\n"
+	if _, err := Fetch(context.Background(), Release{Tag: "v0.3.0", Version: "0.3.0"}, t.TempDir(), get, nil); !errors.As(err, &soon) {
+		t.Errorf("its SHA-256 list has no zip for this system: %v", err)
 	}
 }

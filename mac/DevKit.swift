@@ -322,7 +322,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         p.behavior = .transient
         p.show(relativeTo: b.bounds, of: b, preferredEdge: .minY)
         told = p
-        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { p.close() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
+            p.animates = false // an animation waits while the screen is locked
+            p.close()
+        }
     }
 
     // ---- what the page needs of a browser
@@ -350,7 +353,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     // An open question never stands in the way of Quit, or of an update.
     private func ask(_ text: String, _ buttons: [String], _ done: @escaping (Bool) -> Void) {
         let a = NSAlert()
-        a.messageText = text
+        // the question in bold, what else there is to know under it
+        if let end = text.range(of: "[.?!]\\s+", options: .regularExpression) {
+            a.messageText = text[..<end.upperBound].trimmingCharacters(in: .whitespacesAndNewlines)
+            a.informativeText = String(text[end.upperBound...])
+        } else {
+            a.messageText = text
+        }
         buttons.forEach { a.addButton(withTitle: $0) }
         a.window.preventsApplicationTerminationWhenModal = false
         guard let window else { done(false); return }

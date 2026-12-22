@@ -80,9 +80,9 @@ func generatedAt(s string) (time.Time, bool) {
 
 var hex64 = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
-// usable says whether this OWN DevKit can install a build from a signed
+// Usable says whether this OWN DevKit can install a build from a signed
 // list: a format it unpacks, an https download, a SHA-256 to check it by.
-func usable(b Build) bool {
+func Usable(b Build) bool {
 	if !Formats[b.Format] || b.Version == "" || !hex64.MatchString(b.SHA256) || !strings.HasPrefix(b.URL, "https://") {
 		return false
 	}
@@ -105,7 +105,7 @@ func Merge(base, signed Catalog) Catalog {
 	for _, t := range signed.Tools {
 		var vs []Build
 		for _, b := range t.Versions {
-			if usable(b) {
+			if Usable(b) {
 				vs = append(vs, b)
 			}
 		}
@@ -120,7 +120,7 @@ func Merge(base, signed Catalog) Catalog {
 		}
 		out.Tools[i] = t
 	}
-	if c := signed.CACert; c != nil && c.Format == "file" && usable(*c) {
+	if c := signed.CACert; c != nil && c.Format == "file" && Usable(*c) {
 		cc := *c
 		out.CACert = &cc
 	}

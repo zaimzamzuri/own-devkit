@@ -111,6 +111,18 @@ func init() {
 	cur.Store(&c)
 }
 
+// For makes this package go by another built-in list than this system's:
+// tools/catalog-gen makes and checks every system's.
+func For(list []byte) error {
+	var c Catalog
+	if err := json.Unmarshal(list, &c); err != nil {
+		return err
+	}
+	builtin = c
+	cur.Store(&c)
+	return nil
+}
+
 // All is the whole catalog.
 func All() Catalog { return *cur.Load() }
 

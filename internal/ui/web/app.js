@@ -771,7 +771,7 @@ function settingsPage() {
     lookPanel(),
     h('section', { class: 'panel' }, h('h2', {}, 'Updates'),
       u.dev ? h('p', { class: 'small muted' }, 'A development build, which doesn\'t update itself.') : [
-        h('p', {}, u.available ? `OWN DevKit ${u.available.version} is out.` : u.error ? `Couldn't check: ${u.error}` : when ? `Up to date (checked ${when}).` : 'Not checked yet.'),
+        h('p', {}, u.available ? `OWN DevKit ${u.available.version} is out.` : u.soon ? `${u.soon}.` : u.error ? `Couldn't check: ${u.error}` : when ? `Up to date (checked ${when}).` : 'Not checked yet.'),
         h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: () => act(api('POST', '/api/update/check', {})) }, 'Check now'),
           u.available && !u.via ? h('button', { class: 'btn sm primary', onclick: updateNow }, 'Update and restart') : null,
           toggle(u.auto, 'Check once a day', (on) => act(api('POST', '/api/settings', { updateCheck: on })))),

@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -98,6 +99,47 @@ func TestTamperedListRefused(t *testing.T) {
 	}
 	if phpHas("8.4.99") {
 		t.Fatal("a refused list changed what's in use")
+	}
+}
+
+// Windows' list and the Mac's are signed with the same key: each system
+// takes only its own.
+func TestOtherSystemsListRefused(t *testing.T) {
+	sign := withKey(t)
+	other := newerList(later(2 * time.Hour))
+	other.Platform += "-other"
+	if err := Accept(sign(other)); err == nil || !strings.Contains(err.Error(), "another system") {
+		t.Fatalf("a list for another system: %v", err)
+	}
+	if phpHas("8.4.99") {
+		t.Fatal("a refused list changed what's in use")
+	}
+}
+
+// Every list here names its system, and says so in its own file.
+func TestListsNameTheirSystem(t *testing.T) {
+	for file, want := range map[string]string{"catalog.json": "", "catalog-mac.json": "mac-arm64"} {
+		b, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var c Catalog
+		if err := json.Unmarshal(b, &c); err != nil {
+			t.Fatal(err)
+		}
+		if c.Platform != want {
+			t.Errorf("%s is for %q", file, c.Platform)
+		}
+		for _, tl := range c.Tools {
+			if len(tl.Versions) == 0 {
+				t.Errorf("%s: %s has no versions", file, tl.Name)
+			}
+			for _, v := range tl.Versions {
+				if !Usable(v) {
+					t.Errorf("%s: %s %s can't be installed from this list", file, tl.Name, v.Version)
+				}
+			}
+		}
 	}
 }
 

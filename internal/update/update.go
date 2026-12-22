@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -43,6 +44,14 @@ type Release struct {
 	Date    string `json:"date,omitempty"`
 }
 
+// NotYet is a release that's out while its zip for this system is still
+// being made.
+type NotYet string
+
+func (v NotYet) Error() string {
+	return "OWN DevKit " + string(v) + " is out, but the one for " + system + " is still being made: it follows soon"
+}
+
 // Latest asks GitHub for the latest release. GitHub's API answers only 60
 // questions an hour from one address; when it's had enough, the release
 // page's redirect still says which release is the latest.
@@ -61,17 +70,24 @@ func Latest(ctx context.Context) (Release, error) {
 	if resp.StatusCode != http.StatusOK {
 		return Release{}, fmt.Errorf("GitHub answered %s", resp.Status)
 	}
+	type asset struct {
+		Name string `json:"name"`
+	}
 	var r struct {
-		Tag  string `json:"tag_name"`
-		URL  string `json:"html_url"`
-		Body string `json:"body"`
-		Date string `json:"published_at"`
+		Tag    string  `json:"tag_name"`
+		URL    string  `json:"html_url"`
+		Body   string  `json:"body"`
+		Date   string  `json:"published_at"`
+		Assets []asset `json:"assets"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&r); err != nil {
 		return Release{}, err
 	}
 	if !tagRe.MatchString(r.Tag) {
 		return Release{}, fmt.Errorf("the latest release has an unexpected name %q", r.Tag)
+	}
+	if v := r.Tag[1:]; len(r.Assets) > 0 && !slices.Contains(r.Assets, asset{ZipName(v)}) {
+		return Release{}, NotYet(v)
 	}
 	if len(r.Body) > 4000 {
 		r.Body = r.Body[:4000] + "…"
@@ -140,7 +156,7 @@ func Fetch(ctx context.Context, rel Release, dir string, get Download, progress 
 		}
 	}
 	if want == "" {
-		return "", fmt.Errorf("the release's SHA-256 list has no %s", name)
+		return "", NotYet(rel.Version)
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err

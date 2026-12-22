@@ -16,6 +16,7 @@ import (
 
 const (
 	platform = "mac-arm64"
+	system   = "Macs"
 	appName  = "OWN DevKit.app"
 )
 

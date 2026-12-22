@@ -1,8 +1,9 @@
 // catalog-gen writes internal/catalog/catalog.json: the newest Windows
 // builds of each tool, from the projects' own release lists, each pinned to
-// a SHA-256; and with -mac, internal/catalog/catalog-mac.json (see mac.go). Most projects publish one; for those that don't (Python's
-// NuGet package, PostgreSQL's zip, Caddy's SHA-512 list), the file is
-// downloaded once here and what it was is pinned.
+// a SHA-256; and with -mac, internal/catalog/catalog-mac.json (see mac.go).
+// Most projects publish one; for those that don't (Python's NuGet package,
+// PostgreSQL's zip, Caddy's SHA-512 list), the file is downloaded once here
+// and what it was is pinned.
 //
 //	go run ./tools/catalog-gen            (GITHUB_TOKEN helps with rate limits)
 //	go run ./tools/catalog-gen -mac
@@ -364,7 +365,9 @@ func mariadb() []catalog.Build {
 		for v, r := range rel.Releases {
 			for _, f := range r.Files {
 				if strings.HasSuffix(f.Name, "-winx64.zip") && !strings.Contains(f.Name, "debug") {
-					out = append(out, catalog.Build{Version: v, Line: m.ID, Format: "zip", Strip: 1, URL: f.URL, SHA256: f.Checksum.SHA256})
+					// MariaDB's list writes http://, which OWN DevKit doesn't take from a signed list
+					url := strings.Replace(f.URL, "http://", "https://", 1)
+					out = append(out, catalog.Build{Version: v, Line: m.ID, Format: "zip", Strip: 1, URL: url, SHA256: f.Checksum.SHA256})
 				}
 			}
 		}
@@ -929,7 +932,10 @@ func addExtras(tools []catalog.Tool, names map[string]bool) []catalog.Tool {
 // outPath is where the list is written.
 var outPath = flag.String("out", winList, "where to write the list")
 
-const winList = "internal/catalog/catalog.json"
+const (
+	winList = "internal/catalog/catalog.json"
+	macList = "internal/catalog/catalog-mac.json"
+)
 
 func main() {
 	defer func() {
@@ -955,7 +961,7 @@ func main() {
 	usePrev(*prevLists)
 	if *mac {
 		if *outPath == winList {
-			*outPath = "internal/catalog/catalog-mac.json"
+			*outPath = macList
 		}
 		write(macCatalog())
 		return
@@ -1097,8 +1103,8 @@ func write(out catalog.Catalog) {
 			die("%s: no versions found", out.Tools[i].Name)
 		}
 		for _, b := range out.Tools[i].Versions {
-			if len(b.SHA256) != 64 {
-				die("%s %s: no SHA-256", out.Tools[i].Name, b.Version)
+			if !catalog.Usable(b) {
+				die("%s %s: OWN DevKit wouldn't take this from a signed list (format %q, SHA-256 %q, %s %v)", out.Tools[i].Name, b.Version, b.Format, b.SHA256, b.URL, b.Mirrors)
 			}
 		}
 	}
@@ -1201,6 +1207,15 @@ func verify(file string) {
 	must(err)
 	sig, err := os.ReadFile(file + ".sig")
 	must(err)
+	var about struct{ Platform string }
+	must(json.Unmarshal(data, &about))
+	list := winList
+	if about.Platform != "" {
+		list = macList
+	}
+	builtin, err := os.ReadFile(list)
+	must(err)
+	must(catalog.For(builtin))
 	if err := catalog.Accept(data, sig); err != nil {
 		die("%s: %v", file, err)
 	}
