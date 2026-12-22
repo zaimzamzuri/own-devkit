@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OWN DevKit: free portable local web development environment for Windows</title>
-<meta name="description" content="OWN DevKit is a free, portable local web development environment for Windows, and you own it. Official builds of PHP, Node.js, Python, Ruby, Go, Java, MariaDB, MySQL and PostgreSQL, several versions side by side; drop a project in and it runs at NAME.localhost; carry the whole kit on a USB stick, editor included. No admin rights, no telemetry.">
+<title>OWN DevKit: free portable local web development environment for Windows and Mac</title>
+<meta name="description" content="OWN DevKit is a free, portable local web development environment for Windows and Mac, and you own it. PHP, Node.js, Python, Go, Java, MariaDB, MySQL and PostgreSQL, several versions side by side; drop a project in and it runs at NAME.localhost; carry the whole kit on a USB stick. No admin rights, no telemetry.">
 <link rel="canonical" href="https://zaimzamzuri.my/own-devkit/">
 <meta name="theme-color" content="#e9ecf0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e1012" media="(prefers-color-scheme: dark)">
@@ -14,14 +14,14 @@
 <meta property="og:url" content="https://zaimzamzuri.my/own-devkit/">
 <meta property="og:site_name" content="OWN DevKit">
 <meta property="og:title" content="OWN DevKit: portable, free, and you own it">
-<meta property="og:description" content="A free, portable local web development environment for Windows: PHP, Node.js, Python, Go and databases side by side, projects at NAME.localhost, the whole kit on a USB stick. No admin rights.">
+<meta property="og:description" content="A free, portable local web development environment for Windows and Mac: PHP, Node.js, Python, Go and databases side by side, projects at NAME.localhost, the whole kit on a USB stick. No admin rights.">
 <meta property="og:image" content="https://zaimzamzuri.my/own-devkit/img/social.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="OWN DevKit: portable, free, and you own it. A local web development environment for Windows.">
+<meta property="og:image:alt" content="OWN DevKit: portable, free, and you own it. A local web development environment for Windows and Mac.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="OWN DevKit: portable, free, and you own it">
-<meta name="twitter:description" content="A free, portable local web development environment for Windows: PHP, Node.js, Python, Go and databases side by side, projects at NAME.localhost, the whole kit on a USB stick. No admin rights.">
+<meta name="twitter:description" content="A free, portable local web development environment for Windows and Mac: PHP, Node.js, Python, Go and databases side by side, projects at NAME.localhost, the whole kit on a USB stick. No admin rights.">
 <meta name="twitter:image" content="https://zaimzamzuri.my/own-devkit/img/social.png">
 <link rel="preload" href="fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/plex-sans-700.woff2" as="font" type="font/woff2" crossorigin>
@@ -29,6 +29,10 @@
 (function () {
   var t = null; try { t = localStorage.getItem('devkit-theme'); } catch (e) {}
   if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+  // the visitor's system, for the words that differ: theirs, or the one they picked here
+  var o = null; try { o = localStorage.getItem('devkit-os'); } catch (e) {}
+  if (o !== 'win' && o !== 'mac') o = /mac/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '') && !(navigator.maxTouchPoints > 1) ? 'mac' : 'win';
+  document.documentElement.setAttribute('data-os', o);
   document.documentElement.className += ' js';
 })();
 </script>
@@ -37,19 +41,19 @@
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "OWN DevKit",
-  "description": "A free, portable local web development environment for Windows, and you own it: official builds of PHP, Node.js, Python, Go, Java, Ruby, MariaDB, MySQL, PostgreSQL and more, several versions side by side, projects at NAME.localhost, with portable editors, kept in one folder or on a USB stick.",
+  "description": "A free, portable local web development environment for Windows and Mac, and you own it: PHP, Node.js, Python, Go, Java, MariaDB, MySQL, PostgreSQL and more, several versions side by side, projects at NAME.localhost, kept in one folder or on a USB stick.",
   "url": "https://zaimzamzuri.my/own-devkit/",
   "downloadUrl": "https://github.com/zaimzamzuri/own-devkit/releases/latest",
   "softwareVersion": "0.21.0",
   "applicationCategory": "DeveloperApplication",
-  "operatingSystem": "Windows 10, Windows 11",
+  "operatingSystem": "Windows 10, Windows 11, macOS 14 or newer (Apple silicon)",
   "isAccessibleForFree": true,
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
   "license": "https://www.gnu.org/licenses/agpl-3.0.html",
   "codeRepository": "https://github.com/zaimzamzuri/own-devkit",
   "image": "https://zaimzamzuri.my/own-devkit/img/social.png",
   "screenshot": "https://zaimzamzuri.my/own-devkit/img/app-projects-dark.webp",
-  "featureList": ["Several versions of PHP, Node.js, Python, Go, Java and Ruby side by side", "Projects detected from their own files and served at NAME.localhost", "Portable on a USB stick, editor included", "MariaDB, MySQL, PostgreSQL, Garnet, Mailpit, Adminer and phpMyAdmin", "HTTPS for local projects", "Step debugging with Xdebug", "Backups on a schedule, to a drive, S3-compatible storage or SFTP", "Publish to a Project OWN (Open Web Node) server", "No admin rights, no telemetry"],
+  "featureList": ["Several versions of PHP, Node.js, Python, Go and Java side by side", "Projects detected from their own files and served at NAME.localhost", "Portable on a USB stick", "MariaDB, MySQL, PostgreSQL, Garnet, Mailpit, Adminer and phpMyAdmin", "HTTPS for local projects", "Step debugging with Xdebug", "Backups on a schedule, to a drive, S3-compatible storage or SFTP", "Publish to a Project OWN (Open Web Node) server", "No admin rights, no telemetry"],
   "author": { "@type": "Person", "name": "zaimzamzuri", "url": "https://github.com/zaimzamzuri" }
 }
 </script>
@@ -63,7 +67,7 @@
       "name": "How is it different from other local dev environments?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "It's free and open source (AGPL-3.0), with no licence key, no account and no paid tier, and the whole kit is yours: one folder you can copy anywhere. It installs only what you pick, each tool straight from its makers' official Windows build, and keeps several versions of each side by side, switched by a folder link rather than by editing PATH. Projects can pin their own versions in own.toml. There's no bundled web server you have to run: use each framework's own dev server, or turn Caddy on for NAME.localhost sites."
+        "text": "It's free and open source (AGPL-3.0), with no licence key, no account and no paid tier, and the whole kit is yours: one folder you can copy anywhere. It installs only what you pick, each tool straight from its makers, and keeps several versions of each side by side, switched by a folder link rather than by editing PATH. Projects can pin their own versions in own.toml. There's no bundled web server you have to run: use each framework's own dev server, or turn Caddy on for NAME.localhost sites."
       }
     },
     {
@@ -79,7 +83,15 @@
       "name": "Does it need admin rights, WSL or Docker?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "None of them. It's two Windows programs (OWN DevKit.exe and own.exe) in your user's AppData, or in any folder when portable. The window needs WebView2, which Windows 11 has and Windows 10 gets with Microsoft Edge; without it, the window opens in your browser."
+        "text": "None of them. On Windows it's two programs (OWN DevKit.exe and own.exe) in your user's AppData, or in any folder when portable; the window needs WebView2, which Windows 11 has and Windows 10 gets with Microsoft Edge, and without it opens in your browser. On a Mac it's one app, and it needs none of Apple's developer tools."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does it work on a Mac?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes, on a Mac with Apple silicon (M1 or newer) and macOS 14 or newer: one line in Terminal installs it. It's the same OWN DevKit, as a Mac app with an icon in the menu bar. PHP and MariaDB have no official builds for Macs, so this project builds both from their makers' source on GitHub's own Macs; the other tools are official builds for Apple silicon. Your editors are the ones you have, and .htaccess works through the Apache that comes with macOS. Ruby isn't in the Mac's kit yet: a Ruby project runs with the Ruby you've installed."
       }
     },
     {
@@ -87,7 +99,7 @@
       "name": "How do I make it portable?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Use the portable zip, which has an empty portable.txt next to the program. Everything then lives in that folder: copy it to a USB stick and carry your stack around. exFAT sticks work too."
+        "text": "On Windows, use the portable zip, which has a portable.txt next to the program. Everything then lives in that folder: copy it to a USB stick and carry your stack around. exFAT sticks work too. On a Mac, give the installer a folder on a drive (the line is above); the drive must be in the Mac's own format, APFS. A kit from Windows runs on Windows PCs, and one from a Mac on Macs."
       }
     },
     {
@@ -111,7 +123,7 @@
       "name": "Can my projects use HTTPS locally?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes: turn HTTPS on in Settings, and every project also answers at https://NAME.localhost, with a certificate from a certificate authority of the kit's own. Trust that authority once on your PC (Windows asks you to confirm), and the browser shows the padlock; Node.js projects started from OWN DevKit trust it too."
+        "text": "Yes: turn HTTPS on in Settings, and every project also answers at https://NAME.localhost, with a certificate from a certificate authority of the kit's own. Trust that authority once (Windows asks you to confirm, a Mac asks for your password), and the browser shows the padlock; Node.js projects started from OWN DevKit trust it too."
       }
     },
     {
@@ -135,7 +147,7 @@
       "name": "Does it keep running when I close the window?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes, in the tray (Settings can turn that off): backups keep their schedule and your projects and services keep running, while the window's browser engine is let go, so OWN DevKit takes about 20 MB there. Settings can also start it with Windows, in the tray."
+        "text": "Yes, in the tray, or a Mac's menu bar (Settings can turn that off): backups keep their schedule and your projects and services keep running, while the window's browser engine is let go, so OWN DevKit takes about 20 MB there (about 40 MB on a Mac). Settings can also open it when you sign in."
       }
     },
     {
@@ -151,7 +163,7 @@
       "name": "Is OWN DevKit the same as Project OWN Desktop?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "No. Project OWN Desktop runs the whole Project OWN server inside WSL, to try the panel itself on your PC. OWN DevKit is a separate, native Windows program for developing: no WSL, no virtual machine, no admin rights."
+        "text": "No. Project OWN Desktop runs the whole Project OWN server on your own computer, inside WSL on Windows or in a small Linux system on a Mac, to try the panel itself or to host sites from there. OWN DevKit is a separate program for developing, whose tools run on Windows or macOS itself: no WSL, no virtual machine, no admin rights."
       }
     },
     {
@@ -159,15 +171,15 @@
       "name": "How do I uninstall it?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Stop its services, turn its tools off PATH, and delete its folder (%LOCALAPPDATA%\\OWN DevKit, or the portable folder). Nothing else is left behind."
+        "text": "In Settings, stop trusting its HTTPS certificate and turn off opening at sign-in, if you had turned them on. Turn its tools off PATH, and choose Stop everything, then Quit, in the menu of its icon. Then delete its folder (%LOCALAPPDATA%\\OWN DevKit, or ~/.own-devkit on a Mac, or the portable folder) and the program (%LOCALAPPDATA%\\Programs\\OWN DevKit, or OWN DevKit in Applications). On Windows, projects are in its www folder unless you chose another: move them out first. On a Mac they stay in ~/Sites."
       }
     },
     {
       "@type": "Question",
-      "name": "Mac or Linux?",
+      "name": "And on Linux?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Windows only, for now. On a Linux server, Project OWN installs and runs the same kinds of runtimes for your sites and apps."
+        "text": "Not for a Linux desktop, for now: it's for Windows and Macs. On a Linux server, Project OWN (Open Web Node) installs and runs the same kinds of runtimes for your sites and apps."
       }
     }
   ]
@@ -285,12 +297,20 @@ kbd.k { display: inline-block; font: 600 .78em/1 var(--mono); padding: .3em .5em
 .w11-t span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .w11-t .try { font: 600 .66rem var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--lime-ink); background: var(--lime-soft); padding: 2px 7px; border-radius: 5px; flex: none; }
 .w11-c { display: flex; align-self: stretch; flex: none; }
+.w11-t .w11-c { flex: none; }
 .w11-c i { width: 44px; display: grid; place-items: center; }
 .w11-c i::before { content: ""; display: block; }
 .w11-c i:nth-child(1)::before { width: 10px; height: 1px; background: var(--ink-2); }
 .w11-c i:nth-child(2)::before { width: 9px; height: 9px; border: 1px solid var(--ink-2); border-radius: 2px; }
 .w11-c i:nth-child(3)::before { width: 11px; height: 11px; background: linear-gradient(45deg, transparent calc(50% - .6px), var(--ink-2) calc(50% - .6px), var(--ink-2) calc(50% + .6px), transparent calc(50% + .6px)), linear-gradient(-45deg, transparent calc(50% - .6px), var(--ink-2) calc(50% - .6px), var(--ink-2) calc(50% + .6px), transparent calc(50% + .6px)); }
 @media (max-width: 520px) { .w11-c i { width: 30px; } .w11-c i:nth-child(2) { display: none; } }
+/* on a Mac, OWN DevKit's windows here look like a Mac's (the terminals stay PowerShell: their output is real, from there) */
+html[data-os="mac"] .w11-t { padding: 0 12px; }
+html[data-os="mac"] .w11-t .w11-c { order: -1; align-self: center; gap: 7px; margin-right: 2px; }
+html[data-os="mac"] .w11-t .w11-c i { display: block; width: 11px; height: 11px; border-radius: 50%; background: #ff5f57; }
+html[data-os="mac"] .w11-t .w11-c i::before { display: none; }
+html[data-os="mac"] .w11-t .w11-c i:nth-child(2) { background: #febc2e; }
+html[data-os="mac"] .w11-t .w11-c i:nth-child(3) { background: #28c840; }
 .w11-b { padding: 22px; }
 @media (max-width: 600px) { .w11-b { padding: 16px; } }
 
@@ -326,6 +346,14 @@ mark { background: linear-gradient(transparent 58%, var(--lime) 58%, var(--lime)
 .ps code { flex: 1; min-width: 0; background: none; border: 0; padding: 0; color: #eef2f7; font-size: .84rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ps-p { font: 600 .84rem var(--mono); color: #f2e74a; }
 .ps.sm { box-shadow: none; padding: 6px 6px 6px 12px; }
+.ps.mac { background: #1b1e22; border-color: #3a4048; }
+.ps.mac .ps-p { color: #c4ef2f; }
+/* words for one system: the head's script says which; without it, Windows' words and both install lines show */
+html[data-os="mac"] .on-win, html[data-os="win"] .on-mac, html:not([data-os]) .on-mac:not(.both) { display: none !important; }
+.os-pick { margin: 0 0 10px; }
+.sh .os-pick { margin: 16px 0 0; }
+html:not([data-os]) .os-pick { display: none; }
+html:not([data-os]) .ps.both { margin-top: 10px; }
 .ps-note { font-size: .86rem; color: var(--muted); margin: 10px 0 24px; }
 .hero-cta { display: flex; flex-wrap: wrap; gap: 10px; }
 .hero-cap { font-size: .86rem; color: var(--muted); margin: 12px 4px 0; }
@@ -707,7 +735,13 @@ img.theme-dark { display: none; }
 .ar-line { position: absolute; left: -22px; right: -22px; top: 50%; height: 2px; background: repeating-linear-gradient(90deg, var(--rule-2) 0 6px, transparent 6px 12px); z-index: -1; }
 @media (max-width: 860px) { .arch { grid-template-columns: minmax(0, 1fr); } .ar-line { display: none; } }
 .tools-t { border: 1px solid var(--rule); border-radius: 12px; overflow: auto; background: var(--panel); }
+.tools-2 { display: flex; flex-direction: column; gap: 22px; }
+html[data-os="win"] #on-a-mac { order: 1; }
+.tools-t caption { text-align: left; font-weight: 600; padding: 12px 14px; border-bottom: 1px solid var(--rule); }
 .tools-t table { width: 100%; border-collapse: collapse; font-size: .88rem; min-width: 560px; }
+#on-a-mac table { min-width: 0; }
+#on-a-mac tbody th { white-space: normal; width: 34%; }
+#on-a-mac tbody td:nth-child(2) { width: auto; }
 .tools-t th, .tools-t td { text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--rule); vertical-align: top; }
 .tools-t thead th { font: 600 .72rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--panel-2); }
 .tools-t tbody th { font-weight: 600; white-space: nowrap; width: 22%; }
@@ -810,37 +844,46 @@ footer a { color: var(--ink); }
 <section class="hero" id="top" aria-labelledby="hero-h">
   <div class="wrap hero-g">
     <div class="hero-l">
-      <p class="hero-tags"><a class="chip new" href="https://github.com/zaimzamzuri/own-devkit/releases/tag/v0.21.0">v0.21.0, out now</a><span class="chip">Windows 10 · 11, x64</span><span class="chip">AGPL-3.0</span><span class="chip">No admin rights</span></p>
+      <p class="hero-tags"><a class="chip new" href="https://github.com/zaimzamzuri/own-devkit/releases/tag/v0.21.0">v0.21.0, out now</a><span class="chip">Windows 10 · 11, x64</span><span class="chip">macOS 14+, Apple silicon</span><span class="chip">AGPL-3.0</span><span class="chip">No admin rights</span></p>
       <h1 id="hero-h"><span>Portable.</span> <span>Free.</span> <span>And <mark>you own it.</mark></span></h1>
-      <p class="lead"><b>OWN DevKit</b> is a portable local web development environment for Windows. The PHP, Node.js, Python, Go and database versions you want, side by side, from their makers' official builds. Drop a project in and it runs at <code>NAME.localhost</code>. Carry the whole kit on a USB stick, editor included.</p>
-      <div class="ps" role="group" aria-label="Install with PowerShell">
+      <p class="lead"><b>OWN DevKit</b> is a portable local web development environment for Windows and Mac. The PHP, Node.js, Python, Go and database versions you want, side by side, straight from their makers. Drop a project in and it runs at <code>NAME.localhost</code>. Carry the whole kit on a USB stick.</p>
+      <div class="os-pick"><div class="seg" role="group" aria-label="Your computer"><button type="button" data-os-set="win" aria-pressed="true">Windows</button><button type="button" data-os-set="mac" aria-pressed="false">Mac</button></div></div>
+      <div class="ps on-win" role="group" aria-label="Install with PowerShell">
         <span class="ps-p" aria-hidden="true">PS&gt;</span><code id="psCmd">irm https://github.com/zaimzamzuri/own-devkit/releases/latest/download/install.ps1 | iex</code>
         <button class="btn lime sm copy" type="button" data-copy="irm https://github.com/zaimzamzuri/own-devkit/releases/latest/download/install.ps1 | iex">Copy</button>
       </div>
-      <p class="ps-note">Checked against the release's SHA-256 list, installed in your own AppData, no admin rights. Or <a href="#install">Scoop, or a portable zip</a>.</p>
-      <div class="hero-cta"><a class="btn" href="https://github.com/zaimzamzuri/own-devkit/releases/latest"><svg class="i"><use href="#i-down"/></svg>Download v0.21.0</a><a class="btn ghost" href="#features">All 115 features</a><a class="btn ghost" href="#projects">Try it in the page ↓</a></div>
+      <div class="ps mac on-mac both" role="group" aria-label="Install in Terminal">
+        <span class="ps-p" aria-hidden="true">%</span><code>curl -fsSL https://zaimzamzuri.my/own-devkit/mac | sh</code>
+        <button class="btn lime sm copy" type="button" data-copy="curl -fsSL https://zaimzamzuri.my/own-devkit/mac | sh">Copy</button>
+      </div>
+      <p class="ps-note on-win">Paste it into PowerShell. Checked against the release's SHA-256 list, installed in your own AppData, no admin rights. Or <a href="#install">Scoop, or a portable zip</a>.</p>
+      <p class="ps-note on-mac">Paste it into Terminal. Checked against the release's SHA-256 list and put in Applications, no password asked. For a Mac with Apple silicon. Or <a href="#install">on a drive of its own</a>.</p>
+      <div class="hero-cta"><a class="btn" href="https://github.com/zaimzamzuri/own-devkit/releases/latest"><svg class="i"><use href="#i-down"/></svg>Download v0.21.0</a><a class="btn ghost" href="#features">All 125 features</a><a class="btn ghost" href="#projects">Try it in the page ↓</a></div>
     </div>
     <div class="hero-r">
       <div class="w11 kit" aria-label="The kit on a USB stick, a demo">
         <div class="w11-t"><img src="devkit-mark.svg" alt=""><span id="kitTitle">E:\OWN DevKit</span><em class="try">Try it</em><span class="w11-c" aria-hidden="true"><i></i><i></i><i></i></span></div>
         <div class="kit-tools">
-          <span class="lbl">Plug the stick into</span>
-          <div class="seg" id="kitPc" role="group" aria-label="Which PC"><button type="button" aria-pressed="true" data-d="E" data-n="your laptop">Your laptop</button><button type="button" aria-pressed="false" data-d="F" data-n="the office PC">Office PC</button><button type="button" aria-pressed="false" data-d="D" data-n="a school lab PC">School lab</button></div>
-          <label class="kit-fs"><input type="checkbox" id="kitFat"> Stick formatted exFAT</label>
+          <span class="lbl">Plug the <span class="on-win">stick</span><span class="on-mac">drive</span> into</span>
+          <div class="seg" id="kitPc" role="group" aria-label="Which computer"><button type="button" aria-pressed="true" data-d="E" data-n="your laptop" data-m="your MacBook"><span class="on-win">Your laptop</span><span class="on-mac">Your MacBook</span></button><button type="button" aria-pressed="false" data-d="F" data-n="the office PC" data-m="the office iMac"><span class="on-win">Office PC</span><span class="on-mac">Office iMac</span></button><button type="button" aria-pressed="false" data-d="D" data-n="a school lab PC" data-m="a Mac mini in the lab"><span class="on-win">School lab</span><span class="on-mac">Lab Mac mini</span></button></div>
+          <label class="kit-fs on-win"><input type="checkbox" id="kitFat"> Stick formatted exFAT</label>
         </div>
         <ul class="kit-tree" id="kitTree" aria-live="polite"></ul>
         <div class="kit-status" id="kitStatus"></div>
       </div>
-      <p class="hero-cap">One folder is the whole kit: tools, databases, your editor and its settings, your projects. Move it to another PC and it's the same kit.</p>
+      <p class="hero-cap"><span class="on-win">One folder is the whole kit: tools, databases, your editor and its settings, your projects. Move it to another PC and it's the same kit.</span><span class="on-mac">One folder is the whole kit: tools, databases, your Git identity, your projects. Plug its drive into another Mac and it's the same kit.</span></p>
     </div>
   </div>
   <div class="wrap">
     <ul class="facts" aria-label="In numbers">
-      <li><b data-count="34">34</b><span>tools, each from its makers' official build</span></li>
-      <li><b data-count="6">6</b><span>PHP versions, 8.1 to 8.6, side by side</span></li>
+      <li class="on-win"><b data-count="34">34</b><span>tools, each from its makers' official build</span></li>
+      <li class="on-mac"><b data-count="21">21</b><span>tools for Apple silicon, every download checked</span></li>
+      <li class="on-win"><b data-count="6">6</b><span>PHP versions, 8.1 to 8.6, side by side</span></li>
+      <li class="on-mac"><b data-count="5">5</b><span>PHP versions, 8.2 to 8.6, side by side</span></li>
       <li><b data-count="17">17</b><span>kinds of project it reads and runs</span></li>
       <li><b>0</b><span>admin rights, accounts or telemetry</span></li>
-      <li><b>~20<small>MB</small></b><span>for OWN DevKit itself in the tray, window closed</span></li>
+      <li class="on-win"><b>~20<small>MB</small></b><span>for OWN DevKit itself in the tray, window closed</span></li>
+      <li class="on-mac"><b>~40<small>MB</small></b><span>for OWN DevKit itself in the menu bar, window closed</span></li>
     </ul>
   </div>
 </section>
@@ -870,19 +913,19 @@ footer a { color: var(--ink); }
 <!-- F1 what -->
 <section class="s" id="what" aria-labelledby="what-h" data-k="F1">
   <div class="wrap">
-    <div class="sh rv"><span class="key big">F1</span><div><p class="path">%LOCALAPPDATA%\OWN DevKit</p><h2 id="what-h">One folder. <em>Every tool.</em> Any PC.</h2>
-      <p class="intro">OWN DevKit installs the tools you pick into one folder, each version in a folder of its own, and runs your projects from there. Installed, that folder is in your own AppData; portable, it's wherever you put it. Either way, it's yours: free and open source, with no licence key, no account and no paid tier.</p></div></div>
+    <div class="sh rv"><span class="key big">F1</span><div><p class="path"><span class="on-win">%LOCALAPPDATA%\OWN DevKit</span><span class="on-mac">~/.own-devkit</span></p><h2 id="what-h">One folder. <em>Every tool.</em> Any computer.</h2>
+      <p class="intro">OWN DevKit installs the tools you pick into one folder, each version in a folder of its own, and runs your projects from there. Installed, that folder is <span class="on-win">in your own AppData</span><span class="on-mac">in your own home folder</span>; portable, it's wherever you put it. Either way, it's yours: free and open source, with no licence key, no account and no paid tier.</p></div></div>
     <div class="what-g">
       <div class="w11 rv">
         <div class="w11-t"><img src="devkit-mark.svg" alt=""><span>Where OWN DevKit lives</span><em class="try">Try it</em><span class="w11-c" aria-hidden="true"><i></i><i></i><i></i></span></div>
         <div class="w11-b">
-          <div class="seg" id="modeSeg" role="group" aria-label="Installed or portable"><button type="button" aria-pressed="true" data-m="inst">Installed</button><button type="button" aria-pressed="false" data-m="port">Portable</button><button type="button" aria-pressed="false" data-m="scoop">With Scoop</button></div>
+          <div class="seg" id="modeSeg" role="group" aria-label="Installed or portable"><button type="button" aria-pressed="true" data-m="inst">Installed</button><button type="button" aria-pressed="false" data-m="port">Portable</button><button class="on-win" type="button" aria-pressed="false" data-m="scoop">With Scoop</button></div>
           <dl class="mode" id="modeOut" aria-live="polite"></dl>
         </div>
       </div>
       <div class="tree rv" id="files">
         <p class="lbl">Where everything lives</p>
-        <ul>
+        <ul class="on-win">
           <li class="dir"><b>OWN DevKit\</b><span>%LOCALAPPDATA%, or the program's folder when portable</span></li>
           <li class="dir l1"><b>tools\NAME\VERSION\</b><span>each version, as unpacked from its official build</span></li>
           <li class="lnk l1"><b>current\NAME</b><span>a link to the version in use: what PATH points at</span></li>
@@ -891,13 +934,22 @@ footer a { color: var(--ink); }
           <li class="dir l1"><b>logs\</b><span>each service's output</span></li>
           <li class="fil l1"><b>bin\own.exe</b><span>the command line</span></li>
         </ul>
-        <p class="tree-note">Removing a version deletes its folder; a database's data stays in <code>data\</code>. To remove OWN DevKit, stop its services, turn its tools off PATH, and delete the folder. Nothing else is left behind.</p>
+        <ul class="on-mac">
+          <li class="dir"><b>~/.own-devkit/</b><span>or the app's folder, when portable</span></li>
+          <li class="dir l1"><b>tools/NAME/VERSION/</b><span>each version, as unpacked</span></li>
+          <li class="lnk l1"><b>current/NAME</b><span>a link to the version in use: what PATH points at</span></li>
+          <li class="dir l1"><b>data/</b><span>databases and Mailpit's mail; in a portable kit, your Git settings too</span></li>
+          <li class="dir l1"><b>logs/</b><span>each service's output</span></li>
+          <li class="fil l1"><b>bin/own</b><span>the command line</span></li>
+          <li class="dir"><b>~/Sites/</b><span>your projects (or a folder you choose; www/ in a portable kit)</span></li>
+        </ul>
+        <p class="tree-note">Removing a version deletes its folder; a database's data stays in <code>data</code>. <a href="#faq">How to remove OWN DevKit itself</a>.</p>
       </div>
     </div>
     <dl class="spec">
-      <div><dt>No admin rights, ever</dt><dd>Installed, it lives in your own AppData; portable, in its own folder. Nothing runs as administrator.</dd></div>
-      <div><dt>Two programs, one stack</dt><dd><code>OWN DevKit.exe</code> for clicking, <code>own</code> for typing. Whatever one does, the other sees.</dd></div>
-      <div><dt>A native window</dt><dd>WebView2, built into Windows 11 and into Windows 10 with Microsoft Edge. Without it, the window opens in your browser.</dd></div>
+      <div><dt>No admin rights, ever</dt><dd>Installed, it lives in your own <span class="on-win">AppData</span><span class="on-mac">home folder</span>; portable, in its own folder. Nothing runs as administrator.</dd></div>
+      <div><dt>Two programs, one stack</dt><dd>OWN DevKit's window for clicking, <code>own</code> for typing. Whatever one does, the other sees.</dd></div>
+      <div><dt>A native window</dt><dd><span class="on-win">WebView2, built into Windows 11 and into Windows 10 with Microsoft Edge. Without it, the window opens in your browser.</span><span class="on-mac">A Mac app, with the web engine macOS already has. Light or dark, as your Mac is, or as you choose.</span></dd></div>
       <div><dt>Free, and yours</dt><dd>AGPL-3.0, no licence key, no account, no paid tier. Each tool it installs keeps its own licence.</dd></div>
     </dl>
   </div>
@@ -906,7 +958,7 @@ footer a { color: var(--ink); }
 <!-- F2 who -->
 <section class="s alt" id="who" aria-labelledby="who-h" data-k="F2">
   <div class="wrap">
-    <div class="sh rv"><span class="key big">F2</span><div><p class="path">E:\OWN DevKit\www</p><h2 id="who-h">Built for the PC <em>you actually have.</em></h2>
+    <div class="sh rv"><span class="key big">F2</span><div><p class="path"><span class="on-win">E:\OWN DevKit\www</span><span class="on-mac">~/Sites</span></p><h2 id="who-h">Built for the computer <em>you actually have.</em></h2>
       <p class="intro">A locked-down lab PC, a laptop full of client sites, a team that needs the same versions everywhere. Pick the one that sounds like you.</p></div></div>
     <div class="who rv">
       <div class="who-tabs" role="tablist" aria-label="Who uses it" aria-orientation="vertical">
@@ -1044,8 +1096,9 @@ footer a { color: var(--ink); }
 <!-- F5 portable -->
 <section class="s" id="portable" aria-labelledby="portable-h" data-k="F5">
   <div class="wrap">
-    <div class="sh rv"><span class="key big">F5</span><div><p class="path">E:\OWN DevKit\tools\vscode\1.148.0\data</p><h2 id="portable-h">Your editor travels <em>with the kit.</em></h2>
-      <p class="intro">Portable means the whole thing: your tools, your databases, and your editor with its extensions and settings, in one folder on a USB stick. Projects open in it with the kit's tools on its PATH. Pick an editor to see where it keeps itself.</p></div></div>
+    <div class="sh rv"><span class="key big">F5</span><div><p class="path"><span class="on-win">E:\OWN DevKit\tools\vscode\1.148.0\data</span><span class="on-mac">/Volumes/My Drive/DevKit</span></p><h2 id="portable-h"><span class="on-win">Your editor travels <em>with the kit.</em></span><span class="on-mac">Your stack travels <em>with you.</em></span></h2>
+      <p class="intro on-win">Portable means the whole thing: your tools, your databases, and your editor with its extensions and settings, in one folder on a USB stick. Projects open in it with the kit's tools on its PATH. Pick an editor to see where it keeps itself.</p>
+      <p class="intro on-mac">Portable means your tools, your databases, your Git identity and your projects in one folder on a drive, the same on every Mac you plug it into. Projects open, with the kit's tools, in the editor each Mac has. Pick yours to see how.</p></div></div>
     <div class="ed rv">
       <div class="ed-pick" id="edPick" role="radiogroup" aria-label="Editor"></div>
       <div class="w11 ed-w">
@@ -1056,10 +1109,10 @@ footer a { color: var(--ink); }
       </div>
     </div>
     <dl class="spec">
-      <div><dt>exFAT is fine</dt><dd>exFAT has no folder links, so on an exFAT stick the kit uses each tool straight from its versioned folder.</dd></div>
-      <div><dt>Git travels too</dt><dd>MinGit in the kit; in a portable kit, your Git settings and identity live in <code>data\git\gitconfig</code>, not on the PC.</dd></div>
+      <div><dt><span class="on-win">exFAT is fine</span><span class="on-mac">One line sets it up</span></dt><dd><span class="on-win">exFAT has no folder links, so on an exFAT stick the kit uses each tool straight from its versioned folder.</span><span class="on-mac">Give the <a href="#install">installer</a> a folder on the drive. The drive must be in the Mac's own format, APFS.</span></dd></div>
+      <div><dt>Git travels too</dt><dd>Git is in the kit; in a portable kit, your Git settings and identity live in <code><span class="on-win">data\git\gitconfig</span><span class="on-mac">data/git/gitconfig</span></code>, not on the computer.</dd></div>
       <div><dt>Open in your editor</dt><dd><code>own code</code>, or the button on a project: it opens with the kit's PHP, Node.js and the rest on its PATH.</dd></div>
-      <div><dt>Bring your own</dt><dd>An editor that only ships as an installer can still join the kit as your own build, from its folder.</dd></div>
+      <div><dt>Bring your own</dt><dd><span class="on-win">An editor that only ships as an installer can still join the kit as your own build, from its folder.</span><span class="on-mac">Your own PHP, or a nightly Node.js, joins the kit from its folder or archive, and switches like any other version.</span></dd></div>
     </dl>
   </div>
 </section>
@@ -1068,13 +1121,13 @@ footer a { color: var(--ink); }
 <section class="s alt" id="pulse" aria-labelledby="pulse-h" data-k="F6">
   <div class="wrap">
     <div class="sh rv"><span class="key big">F6</span><div><p class="path">E:\OWN DevKit\logs</p><h2 id="pulse-h">See everything. <em>Do anything by typing.</em></h2>
-      <p class="intro">Pulse is a live feed of what your projects are doing: visits with their status and time, emails caught, PHP warnings with the file and line, dev servers' output. And <kbd class="k">Ctrl</kbd> <kbd class="k">K</kbd> does anything the window can, by typing. Try it here: press <kbd class="k">Ctrl</kbd> <kbd class="k">K</kbd> or click the box.</p></div></div>
+      <p class="intro">Pulse is a live feed of what your projects are doing: visits with their status and time, emails caught, PHP warnings with the file and line, dev servers' output. And <kbd class="k"><span class="on-win">Ctrl</span><span class="on-mac">⌘</span></kbd> <kbd class="k">K</kbd> does anything the window can, by typing. Try it here: press <kbd class="k"><span class="on-win">Ctrl</span><span class="on-mac">⌘</span></kbd> <kbd class="k">K</kbd> or click the box.</p></div></div>
     <div class="pk rv">
       <div class="w11 pal-w">
         <div class="w11-t"><img src="devkit-mark.svg" alt=""><span>OWN DevKit</span><em class="try">Try it</em><span class="w11-c" aria-hidden="true"><i></i><i></i><i></i></span></div>
         <div class="w11-b pal-b">
           <div class="pal">
-            <div class="pal-in"><span class="pal-k"><kbd class="k">Ctrl</kbd><kbd class="k">K</kbd></span><input id="palQ" type="text" autocomplete="off" spellcheck="false" placeholder="Run, stop, share, publish, switch…" aria-label="Command palette" aria-controls="palList" role="combobox" aria-expanded="true" aria-autocomplete="list"></div>
+            <div class="pal-in"><span class="pal-k"><kbd class="k"><span class="on-win">Ctrl</span><span class="on-mac">⌘</span></kbd><kbd class="k">K</kbd></span><input id="palQ" type="text" autocomplete="off" spellcheck="false" placeholder="Run, stop, share, publish, switch…" aria-label="Command palette" aria-controls="palList" role="combobox" aria-expanded="true" aria-autocomplete="list"></div>
             <ul class="pal-list" id="palList" role="listbox" aria-label="Commands"></ul>
             <p class="pal-done" id="palDone" aria-live="polite"></p>
           </div>
@@ -1222,7 +1275,7 @@ footer a { color: var(--ink); }
 <section class="s" id="light" aria-labelledby="light-h" data-k="F11">
   <div class="wrap">
     <div class="sh rv"><span class="key big">F11</span><div><p class="path">E:\OWN DevKit\own-stack.json</p><h2 id="light-h">Only what you pick. <em>Nothing you'll never use.</em></h2>
-      <p class="intro">Install PHP alone, Node.js alone, or a whole stack. There's no bundled web server to run if you don't want one, and closing the window leaves OWN DevKit in the tray at about 20 MB, your projects and backups still running. Build a stack and get the file that sets it up on a teammate's PC.</p></div></div>
+      <p class="intro">Install PHP alone, Node.js alone, or a whole stack. There's no bundled web server to run if you don't want one, and closing the window leaves OWN DevKit in the <span class="on-win">tray at about 20 MB</span><span class="on-mac">menu bar at about 40 MB</span>, your projects and backups still running. Build a stack and get the file that sets it up on a teammate's PC or Mac.</p></div></div>
     <div class="st rv" id="stacks">
       <div class="w11">
         <div class="w11-t"><img src="devkit-mark.svg" alt=""><span>Stacks · build one</span><em class="try">Try it</em><span class="w11-c" aria-hidden="true"><i></i><i></i><i></i></span></div>
@@ -1238,7 +1291,7 @@ footer a { color: var(--ink); }
     </div>
     <p class="note rv">Versions are the ones pinned in this release's tool list; a newer list brings newer ones. <code>own preset laravel</code> installs a ready-made stack and starts its services; <code>own stack load own-stack.json</code> sets up one someone saved.</p>
     <dl class="spec">
-      <div><dt>In the tray, from sign-in</dt><dd>Close the window and the browser engine is let go; OWN DevKit stays in the tray at about 20 MB. It can start with Windows too.</dd></div>
+      <div><dt><span class="on-win">In the tray</span><span class="on-mac">In the menu bar</span>, from sign-in</dt><dd>Close the window and the browser engine is let go; OWN DevKit stays in the <span class="on-win">tray at about 20 MB. It can start with Windows too.</span><span class="on-mac">menu bar at about 40 MB. It can open when you sign in, too.</span></dd></div>
       <div><dt>Quick pages with Xdebug on</dt><dd>When no debugger listens, Xdebug gives up within 20 ms instead of holding each request.</dd></div>
       <div><dt>No window per service</dt><dd>Databases, Mailpit and Caddy run in the background, on 127.0.0.1 only.</dd></div>
       <div><dt>Downloads that resume</dt><dd>A download that broke off carries on where it stopped, and a silent server is noticed.</dd></div>
@@ -1250,7 +1303,7 @@ footer a { color: var(--ink); }
 <section class="s alt" id="safe" aria-labelledby="safe-h" data-k="F12">
   <div class="wrap">
     <div class="sh rv"><span class="key big">F12</span><div><p class="path">SHA256SUMS</p><h2 id="safe-h">Checked before it runs. <em>Nothing sent home.</em></h2>
-      <p class="intro">Every tool comes from its makers' own downloads and must match a SHA-256 pinned in the tool list before anything is unpacked. Nothing runs as administrator, services listen only on 127.0.0.1, and there's no account, no analytics and no telemetry. Download a tool, or try a tampered one.</p></div></div>
+      <p class="intro">Every tool comes from its makers' own downloads<span class="on-mac"> (PHP and MariaDB have none for Macs, so this project <a href="#on-a-mac">builds them from source</a>, in the open)</span> and must match a SHA-256 pinned in the tool list before anything is unpacked. Nothing runs as administrator, services listen only on 127.0.0.1, and there's no account, no analytics and no telemetry. Download a tool, or try a tampered one.</p></div></div>
     <div class="sf rv">
       <div class="wt">
         <div class="wt-t"><span class="wt-tab"><b>&gt;_</b>own add</span><span class="wt-plus" aria-hidden="true">+</span><span class="w11-c" aria-hidden="true"><i></i><i></i><i></i></span></div>
@@ -1268,10 +1321,10 @@ footer a { color: var(--ink); }
     <div class="sf-cols">
       <div class="rv" id="signing">
         <h3>Code signing</h3>
-        <p>OWN DevKit's releases aren't code-signed yet, so Windows SmartScreen may warn the first time you start it ("Windows protected your PC": <b>More info</b>, then <b>Run anyway</b>). What you can check instead:</p>
+        <p>OWN DevKit's releases aren't code-signed yet, so Windows SmartScreen may warn the first time you start it ("Windows protected your PC": <b>More info</b>, then <b>Run anyway</b>). The Mac app isn't notarized by Apple either: installed with the line above it opens without a question, but macOS blocks one you downloaded with a browser until you allow it (System Settings, Privacy &amp; Security, <b>Open Anyway</b>). What you can check instead:</p>
         <ul class="ticks">
           <li>Every release is built by GitHub Actions on GitHub's own runners, from this repository's public source.</li>
-          <li>Every release has a <code>SHA256SUMS</code> file. The installer and OWN DevKit's own updates check each download against it, and you can too: <code>Get-FileHash</code> in PowerShell gives a file's SHA-256 to compare.</li>
+          <li>Every release has a <code>SHA256SUMS</code> file. The installer and OWN DevKit's own updates check each download against it, and you can too: <code>Get-FileHash</code> in PowerShell, or <code>shasum -a 256</code> in a Mac's Terminal, gives a file's SHA-256 to compare.</li>
           <li>The tool list OWN DevKit takes newer tool versions from is signed, and checked with the key built into OWN DevKit.</li>
           <li>Committers and reviewers: <a href="https://github.com/zaimzamzuri">zaimzamzuri</a>. A change from anyone else comes as a pull request, reviewed before it's merged.</li>
         </ul>
@@ -1279,10 +1332,10 @@ footer a { color: var(--ink); }
       </div>
       <div class="rv" id="privacy">
         <h3>Privacy</h3>
-        <p>OWN DevKit sends nothing about you or your PC anywhere. It reaches these places, and only these:</p>
+        <p>OWN DevKit sends nothing about you or your computer anywhere. It reaches these places, and only these:</p>
         <ul class="ticks">
           <li><b>GitHub</b>, once a day, to see whether a newer OWN DevKit is out and to fetch the signed tool list (Settings, Updates turns both off), and to fetch OWN DevKit when you update.</li>
-          <li><b>The makers' own download sites</b> (windows.php.net, nodejs.org, python.org, mariadb.org and the rest), when you add a tool or a project needs one.</li>
+          <li><b>The makers' own download sites</b> (windows.php.net, nodejs.org, python.org, mariadb.org and the rest; GitHub for the PHP and MariaDB builds for Macs), when you add a tool or a project needs one.</li>
           <li>Only when you turn them on or ask: <b>Cloudflare</b> (a project's public link), <b>your own Project OWN servers</b> (Publish), <b>wordpress.org</b> (a new WordPress site), <b>github.com</b> (a new Venturi shop), <b>your editor's extension marketplace</b> (Set VS Code up), and <b>where your backups go</b>.</li>
         </ul>
         <p>There's no account, no analytics and no telemetry. The window is a small page served by the app on 127.0.0.1, guarded by a random token, so other programs and web pages can't drive it.</p>
@@ -1294,26 +1347,27 @@ footer a { color: var(--ink); }
 <!-- Ctrl F features -->
 <section class="s" id="features" aria-labelledby="features-h" data-k="Ctrl F">
   <div class="wrap">
-    <div class="sh rv"><span class="key big">Ctrl F</span><div><p class="path">README.md</p><h2 id="features-h">All 115 features. <em>Find one.</em></h2>
-      <p class="intro">The complete list from the README, in 13 folders, nothing shortened. Search it, open a folder, or link straight to one feature.</p></div></div>
+    <div class="sh rv"><span class="key big">Ctrl F</span><div><p class="path">README.md</p><h2 id="features-h">All 125 features. <em>Find one.</em></h2>
+      <p class="intro">The complete list from the README, in 14 folders, nothing shortened. Search it, open a folder, or link straight to one feature.</p></div></div>
     <div class="dk-find rv">
       <div class="dk-q"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="dkQ" type="search" placeholder="Search: xdebug, exFAT, postgres, tray…" aria-label="Search the features" autocomplete="off" spellcheck="false"><span class="dk-qk" aria-hidden="true"><kbd class="k">/</kbd></span></div>
-      <div class="dk-tools"><span id="dkCount" aria-live="polite">115 features in 13 folders</span><span><button class="btn ghost sm" type="button" id="dkOpen">Open all</button> <button class="btn ghost sm" type="button" id="dkClose">Close all</button></span></div>
+      <div class="dk-tools"><span id="dkCount" aria-live="polite">125 features in 14 folders</span><span><button class="btn ghost sm" type="button" id="dkOpen">Open all</button> <button class="btn ghost sm" type="button" id="dkClose">Close all</button></span></div>
     </div>
     <div class="dk-index" id="dkIndex">
-<details class="dk-dir" id="d-projects"><summary><span class="dk-ico" aria-hidden="true"></span><span class="dk-dn"><b>Projects</b><span>Drop a folder in and it runs: read from its own files, set up, and served at NAME.localhost.</span></span><span class="dk-dc">5 <small>items</small></span></summary><ul class="dk-files"><li id="f-projects-first"><b>Projects first</b> Every folder is a project: Laravel, Symfony, WordPress, Venturi, Next.js, Nuxt, Vite, Astro, SvelteKit, Express, Django, Flask, FastAPI, Rails, Sinatra or any Rack app, Go, or a static site, read from its own files. Run installs what it needs, sets it up (composer install, npm install, <code>.env</code>, migrations) and starts its dev servers behind <code>NAME.localhost</code>, with a Laravel app's queue and scheduler.</li><li id="f-new-or-existing"><b>New or existing</b> Drop a project folder in, or start from a template (Laravel, WordPress, Venturi, Next.js, Django, Rails, Go).</li><li id="f-projects-at-name-localhost"><b>Projects at <code>NAME.localhost</code></b> With Caddy, each folder in your projects folder is a site (from its <code>public</code> folder if it has one), with PHP. No hosts file to edit.</li><li id="f-https-locally"><b>HTTPS, locally</b> Every project at <code>https://NAME.localhost</code> too, with a certificate from the kit's own authority, trusted on your PC with one click.</li><li id="f-htaccess-when-you-need-it"><b>.htaccess, when you need it</b> Turn on Apache for PHP projects: Caddy stays in front, and Apache reads each project's <code>.htaccess</code> (WordPress permalinks, rewrite rules, older PHP apps).</li></ul></details>
-<details class="dk-dir" id="d-versions-and-tools"><summary><span class="dk-ico" aria-hidden="true"></span><span class="dk-dn"><b>Versions and tools</b><span>Exactly the versions you want, from their makers, side by side, switched without touching PATH.</span></span><span class="dk-dc">7 <small>items</small></span></summary><ul class="dk-files"><li id="f-only-what-you-pick"><b>Only what you pick</b> Install PHP alone, Node alone, or a whole stack. No bundled web server you'll never use.</li><li id="f-official-builds-checked"><b>Official builds, checked</b> Every tool comes from its makers' own downloads and must match a SHA-256 pinned in the tool list before anything is unpacked.</li><li id="f-versions-side-by-side"><b>Versions side by side</b> Each version lives in its own folder. "In use" is a folder link; switching re-points it, so PATH never changes.</li><li id="f-per-project-versions"><b>Per-project versions</b> <code>own.toml</code> in a project folder (<code>php = "8.3"</code>, <code>node = "22"</code>), and that project's terminal uses them.</li><li id="f-path-only-if-you-want"><b>PATH, only if you want</b> Each tool has its own switch, off by default. Off puts your PATH back exactly as it was.</li><li id="f-your-own-builds"><b>Your own builds</b> Add a PHP with extra extensions, or a nightly Node.js, from a folder or a zip.</li><li id="f-up-to-date-by-itself"><b>Up to date by itself</b> A daily look at GitHub (switchable): new tool versions from a signed tool list, the day they're out, and one click to update OWN DevKit and restart.</li></ul></details>
-<details class="dk-dir" id="d-portable-free-and-yours"><summary><span class="dk-ico" aria-hidden="true"></span><span class="dk-dn"><b>Portable, free and yours</b><span>One folder that is the whole kit: on your PC, or on a USB stick that works on any PC.</span></span><span class="dk-dc">4 <small>items</small></span></summary><ul class="dk-files"><li id="f-free-and-yours"><b>Free, and yours</b> A portable local web development environment, free and open source: no licence key, no account, no paid tier. Your stack, your way, anywhere: the kit is one folder, and it's yours.</li><li id="f-portable-or-installed"><b>Portable or installed</b> Installed: your own AppData, no admin, ever. Portable: one folder on a USB stick (exFAT is fine), the same on every PC.</li><li id="f-your-editor-in-the-kit"><b>Your editor, in the kit</b> VS Code, VSCodium, Sublime Text, Notepad++, Neovim or a JetBrains IDE, with its extensions and settings kept in the kit. Projects open in it with your tools on its PATH.</li><li id="f-in-the-tray-from-sign-in"><b>In the tray, from sign-in</b> Close the window and OWN DevKit stays in the tray, at about 20 MB: backups keep their schedule, and what you run keeps running. It can start with Windows too.</li></ul></details>
-<details class="dk-dir" id="d-services-databases-and-debugging"><summary><span class="dk-ico" aria-hidden="true"></span><span class="dk-dn"><b>Services, databases and debugging</b><span>Databases, mail, a cache and a debugger that run quietly on this PC only, and say why when a port is taken.</span></span><span class="dk-dc">5 <small>items</small></span></summary><ul class="dk-files"><li id="f-services-that-stay-quiet"><b>Services that stay quiet</b> MariaDB, PostgreSQL, Mailpit and Caddy run with no window, on 127.0.0.1 only. A port another program holds is spotted and explained.</li><li id="f-your-databases-in-the-browser"><b>Your databases, in the browser</b> Adminer and phpMyAdmin at <code>adminer.localhost</code> and <code>phpmyadmin.localhost</code>, already signed in to the kit's MariaDB, MySQL and PostgreSQL; a project's database opens with one click, and a <code>.sql</code> dump imports into it.</li><li id="f-a-redis-compatible-cache"><b>A Redis-compatible cache</b> Garnet, Microsoft's Redis-compatible store, for caches, queues and sessions; new Laravel projects are pointed at it.</li><li id="f-mail-that-never-leaves"><b>Mail that never leaves</b> PHP's <code>mail()</code> goes to Mailpit's inbox in your browser.</li><li id="f-step-debugging"><b>Step debugging</b> Xdebug for a PHP version with one switch, and VS Code set up for a project with one click: F5, a breakpoint, reload. No php.ini to edit.</li></ul></details>
-<details class="dk-dir" id="d-pulse-ctrl-k-and-sharing"><summary><span class="dk-ico" aria-hidden="true"></span><span class="dk-dn"><b>Pulse, Ctrl+K and sharing</b><span>See what your projects are doing, do anything by typing, and show your work to a phone or the world.</span></span><span class="dk-dc">4 <small>items</small></span></summary><ul class="dk-files"><li id="f-pulse"><b>Pulse</b> Visits with status and time, emails caught, PHP warnings with file and line, dev servers' output, live.</li><li id="f-ctrl-k"><b>Ctrl+K</b> Run, stop, share, publish, back up, switch, open, anything, by typing.</li><li id="f-share-it"><b>Share it</b> To your phone on the same Wi-Fi (with a QR code), to your Tailscale devices, or to anyone with a public link through a Cloudflare tunnel: no account, no router settings.</li><li id="f-a-window-and-a-command-line"><b>A window and a command line</b> <code>OWN DevKit.exe</code> for clicking, <code>own</code> for typing. Same stack.</li></ul></details>
-<details class="dk-dir" id="d-stacks"><summary><span class="dk-ico" aria-hidden="true"></span><span class="dk-dn"><b>Stacks</b><span>A whole stack in one go, and the same one on a teammate's PC.</span></span><span class="dk-dc">3 <small>items</small></span></summary><ul class="dk-files"><li id="f-stacks-for-the-team"><b>Stacks for the team</b> Ready-made stacks (Laravel, WordPress, Node.js + PostgreSQL, Python + PostgreSQL, Go + PostgreSQL), and <code>own-stack.json</code> to share yours.</li><li id="f-ready-made"><b>Ready-made</b> Laravel (PHP 8.4, Composer, Node.js 24 for Vite, MariaDB 11.8, Mailpit), WordPress (PHP 8.4, MariaDB 11.8, Caddy, Mailpit), Node.js + PostgreSQL, Python + PostgreSQL, Go + PostgreSQL. One click, or <code>own preset NAME</code>, installs what's missing and starts the services.</li><li id="f-your-own"><b>Your own</b> <b>Save my stack</b> (or <code>own stack save</code>) writes the versions in use to <code>own-stack.json</code>, for a teammate to <code>own stack load</code>.</li></ul></details>
-<details class="dk-dir" id="d-every-tool"><summary><span class="dk-ico" aria-hidden="true"></span><span class="dk-dn"><b>Every tool</b><span>Each one from its makers' own downloads, pinned to a SHA-256 before it's unpacked.</span></span><span class="dk-dc">30 <small>items</small></span></summary><ul class="dk-files"><li id="f-php"><b>PHP</b> 8.6 · 8.5 · 8.4 · 8.3 · 8.2 · 8.1 (non-thread-safe x64), from windows.php.net</li><li id="f-node-js"><b>Node.js</b> 26 · 24 · 22, from nodejs.org</li><li id="f-python"><b>Python</b> 3.15 · 3.14 · 3.13, from python.org's NuGet package</li><li id="f-go"><b>Go</b> 1.27 · 1.26, from go.dev</li><li id="f-java-temurin-jdk"><b>Java** (Temurin JDK)</b> 25 · 21 · 17, from adoptium.net</li><li id="f-ruby"><b>Ruby</b> 4.0 · 3.4, from RubyInstaller (rubyinstaller.org), unpacked with 7-Zip's own <code>7zr</code></li><li id="f-msys2-ruby-s-compilers"><b>MSYS2** (Ruby's compilers)</b> 2026.11, from msys2.org's GitHub releases; its packages from MSYS2's own repositories, each signature-checked</li><li id="f-bun"><b>Bun</b> 1, from github.com/oven-sh/bun</li><li id="f-deno"><b>Deno</b> 2, from github.com/denoland/deno</li><li id="f-composer"><b>Composer</b> 2, from getcomposer.org</li><li id="f-mariadb"><b>MariaDB</b> 12.3 · 11.8, from mariadb.org</li><li id="f-postgresql"><b>PostgreSQL</b> 19 · 18, from EnterpriseDB, postgresql.org's Windows builds</li><li id="f-mysql"><b>MySQL</b> 9.7 · 8.4, from dev.mysql.com</li><li id="f-garnet-redis-compatible"><b>Garnet** (Redis-compatible)</b> 2, from github.com/microsoft/garnet, on the .NET 10 runtime from dotnet.microsoft.com</li><li id="f-sqlite-command-line"><b>SQLite** (command line)</b> 3, from sqlite.org</li><li id="f-adminer"><b>Adminer</b> 6, from github.com/vrana/adminer</li><li id="f-phpmyadmin"><b>phpMyAdmin</b> 5.2, from phpmyadmin.net</li><li id="f-wp-cli"><b>WP-CLI</b> 2, from github.com/wp-cli/wp-cli</li><li id="f-xdebug"><b>Xdebug</b> 3.5 (PHP 8.5 to 8.1), from xdebug.org</li><li id="f-mailpit"><b>Mailpit</b> 1, from github.com/axllent/mailpit</li><li id="f-caddy"><b>Caddy</b> 2, from github.com/caddyserver/caddy</li><li id="f-apache-for-htaccess"><b>Apache** (for <code>.htaccess</code>)</b> 2.4, from Apache Lounge (apachelounge.com), the build the Apache project points Windows users to</li><li id="f-git"><b>Git</b> 2 (MinGit), from gitforwindows.org</li><li id="f-restic-for-backups"><b>restic** (for Backups)</b> 0.20, from github.com/restic/restic</li><li id="f-vs-code"><b>VS Code</b> 1, from code.visualstudio.com</li><li id="f-vscodium"><b>VSCodium</b> 1, from github.com/VSCodium/vscodium</li><li id="f-sublime-text"><b>Sublime Text</b> 4, from sublimetext.com</li><li id="f-notepad"><b>Notepad++</b> 8, from github.com/notepad-plus-plus</li><li id="f-neovim"><b>Neovim</b> 0.12, from github.com/neovim/neovim</li><li id="f-phpstorm-webstorm-pycharm-intellij-idea-goland"><b>PhpStorm · WebStorm · PyCharm · IntelliJ IDEA · GoLand</b> 2026.3, from jetbrains.com (their licences apply)</li></ul></details>
-<details class="dk-dir" id="d-set-up-for-you"><summary><span class="dk-ico" aria-hidden="true"></span><span class="dk-dn"><b>Set up for you</b><span>Each tool arrives configured the way a developer would set it up, with nothing to edit.</span></span><span class="dk-dc">15 <small>items</small></span></summary><ul class="dk-files"><li id="f-php-2"><b>PHP</b> <code>php.ini</code> from <code>php.ini-development</code>, with curl, fileinfo, gd, intl, mbstring, exif, mysqli, openssl, PDO (MySQL, PostgreSQL, SQLite), sqlite3, sodium and zip on; 512 MB memory, 64 MB uploads; Mozilla's CA list so HTTPS from PHP works; <code>mail()</code> to Mailpit</li><li id="f-xdebug-2"><b>Xdebug</b> off until you switch it on for a PHP version; then step debugging on 127.0.0.1:9003 for every request, giving up within 20 ms when no debugger listens</li><li id="f-composer-2"><b>Composer</b> <code>composer</code> works anywhere PHP is on PATH</li><li id="f-msys2"><b>MSYS2</b> set up as RubyInstaller's <code>ridk install</code> does: a system update, then the UCRT64 GCC toolchain and build tools; Ruby finds it through <code>MSYS2_PATH</code>; never on PATH; added for the Ruby projects that compile gems</li><li id="f-node-js-2"><b>Node.js</b> npm and npx</li><li id="f-python-2"><b>Python</b> pip (<code>pip</code> works, and <code>python -m pip</code>)</li><li id="f-mariadb-2"><b>MariaDB</b> its own data folder per version line; user root, no password, 127.0.0.1 only</li><li id="f-postgresql-2"><b>PostgreSQL</b> its own data folder per major version; user postgres, no password, 127.0.0.1 only</li><li id="f-mailpit-2"><b>Mailpit</b> SMTP on 127.0.0.1:1025, the inbox at http://127.0.0.1:8025 (given another port, the inbox moves with it: 1035 and 8035)</li><li id="f-caddy-2"><b>Caddy</b> <code>http://NAME.localhost</code> for each project, with 4 PHP workers</li><li id="f-vs-code-vscodium"><b>VS Code, VSCodium</b> portable mode: a <code>data</code> folder inside the version, moved to the new version when you switch</li><li id="f-sublime-text-2"><b>Sublime Text</b> its portable <code>Data</code> folder, moved along the same way</li><li id="f-jetbrains-ides"><b>JetBrains IDEs</b> <code>bin\idea.properties</code> points settings, plugins, caches and logs at <code>data\NAME</code> in the kit</li><li id="f-neovim-2"><b>Neovim</b> its config and plugins in the kit (<code>XDG_CONFIG_HOME</code> and friends, in terminals and editors opened from OWN DevKit)</li><li id="f-git-2"><b>Git</b> in a portable kit, <code>GIT_CONFIG_GLOBAL</code> is <code>data\git\gitconfig</code></li></ul></details>
-<details class="dk-dir" id="d-the-command-line"><summary><span class="dk-ico" aria-hidden="true"></span><span class="dk-dn"><b>The command line</b><span>Everything the window does, typed: <code>own</code> for scripts and terminals.</span></span><span class="dk-dc">17 <small>items</small></span></summary><ul class="dk-files"><li id="f-feature"><code>own list</code>: what's installed, in use and on PATH</li><li id="f-feature-2"><code>own add php 8.4</code>: install a version (the newest 8.4)</li><li id="f-feature-3"><code>own use php 8.3</code>: switch the version in use</li><li id="f-feature-4"><code>own remove php 8.3.30</code>: remove a version</li><li id="f-feature-5"><code>own path php on</code>: put PHP on PATH for every new terminal (off to undo)</li><li id="f-feature-6"><code>own start mariadb</code>: start, stop or restart a service</li><li id="f-feature-7"><code>own port mariadb 3307</code>: give a service another port</li><li id="f-feature-8"><code>own status</code>: which services are running</li><li id="f-feature-9"><code>own shell</code>: a shell with this folder's own.toml versions first on PATH</li><li id="f-feature-10"><code>own env</code>: the PATH own shell would use, for scripts</li><li id="f-feature-11"><code>own run CMD [ARGS]</code>: one command with the kit's tools and settings: own run php artisan migrate</li><li id="f-feature-12"><code>own code [DIR]</code>: open a folder in your kit's editor</li><li id="f-feature-13"><code>own preset laravel</code>: a ready-made stack: installs what's missing, starts its services</li><li id="f-feature-14"><code>own stack save</code>: your stack to own-stack.json, to share</li><li id="f-feature-15"><code>own stack load FILE</code>: set up a stack someone saved</li><li id="f-feature-16"><code>own add-local php 8.4.14-mine D:\Builds\php</code>: your own build, from a folder or a zip</li><li id="f-feature-17"><code>own ext</code>: the PHP in use's extensions (own ext on ldap, own ext off xdebug)</li></ul></details>
+<details class="dk-dir" id="d-projects"><summary><span class="dk-ico" aria-hidden="true"></span><span class="dk-dn"><b>Projects</b><span>Drop a folder in and it runs: read from its own files, set up, and served at NAME.localhost.</span></span><span class="dk-dc">5 <small>items</small></span></summary><ul class="dk-files"><li id="f-projects-first"><b>Projects first</b> Every folder is a project: Laravel, Symfony, WordPress, Venturi, Next.js, Nuxt, Vite, Astro, SvelteKit, Express, Django, Flask, FastAPI, Rails, Sinatra or any Rack app, Go, or a static site, read from its own files. Run installs what it needs, sets it up (composer install, npm install, <code>.env</code>, migrations) and starts its dev servers behind <code>NAME.localhost</code>, with a Laravel app's queue and scheduler.</li><li id="f-new-or-existing"><b>New or existing</b> Drop a project folder in, or start from a template (Laravel, WordPress, Venturi, Next.js, Django, Rails, Go).</li><li id="f-projects-at-name-localhost"><b>Projects at <code>NAME.localhost</code></b> With Caddy, each folder in your projects folder is a site (from its <code>public</code> folder if it has one), with PHP. No hosts file to edit.</li><li id="f-https-locally"><b>HTTPS, locally</b> Every project at <code>https://NAME.localhost</code> too, with a certificate from the kit's own authority, trusted on your PC or Mac with one click.</li><li id="f-htaccess-when-you-need-it"><b>.htaccess, when you need it</b> Turn on Apache for PHP projects: Caddy stays in front, and Apache reads each project's <code>.htaccess</code> (WordPress permalinks, rewrite rules, older PHP apps).</li></ul></details>
+<details class="dk-dir" id="d-versions-and-tools"><summary><span class="dk-ico" aria-hidden="true"></span><span class="dk-dn"><b>Versions and tools</b><span>Exactly the versions you want, from their makers, side by side, switched without touching PATH.</span></span><span class="dk-dc">7 <small>items</small></span></summary><ul class="dk-files"><li id="f-only-what-you-pick"><b>Only what you pick</b> Install PHP alone, Node alone, or a whole stack. No bundled web server you'll never use.</li><li id="f-official-builds-checked"><b>Official builds, checked</b> Every tool comes from its makers' own downloads and must match a SHA-256 pinned in the tool list before anything is unpacked. (Two have no official build for Macs, PHP and MariaDB: there they're <a href="https://github.com/zaimzamzuri/own-devkit#on-a-mac">built from their makers' source</a>, in the open.)</li><li id="f-versions-side-by-side"><b>Versions side by side</b> Each version lives in its own folder. "In use" is a folder link; switching re-points it, so PATH never changes.</li><li id="f-per-project-versions"><b>Per-project versions</b> <code>own.toml</code> in a project folder (<code>php = "8.3"</code>, <code>node = "22"</code>), and that project's terminal uses them.</li><li id="f-path-only-if-you-want"><b>PATH, only if you want</b> Each tool has its own switch, off by default. Off puts your PATH back exactly as it was.</li><li id="f-your-own-builds"><b>Your own builds</b> Add a PHP with extra extensions, or a nightly Node.js, from a folder or a zip.</li><li id="f-up-to-date-by-itself"><b>Up to date by itself</b> A daily look at GitHub (switchable): new tool versions from a signed tool list, the day they're out, and one click to update OWN DevKit and restart.</li></ul></details>
+<details class="dk-dir" id="d-portable-free-and-yours"><summary><span class="dk-ico" aria-hidden="true"></span><span class="dk-dn"><b>Portable, free and yours</b><span>One folder that is the whole kit: on your PC or Mac, or on a USB stick that works on any other.</span></span><span class="dk-dc">5 <small>items</small></span></summary><ul class="dk-files"><li id="f-free-and-yours"><b>Free, and yours</b> A portable local web development environment, free and open source: no licence key, no account, no paid tier. Your stack, your way, anywhere: the kit is one folder, and it's yours.</li><li id="f-portable-or-installed"><b>Portable or installed</b> Installed: in your own user folder, no admin, ever. Portable: one folder on a USB stick (exFAT is fine), the same on every PC; or on a drive for your Macs (APFS), the same on every Mac.</li><li id="f-your-editor-in-the-kit"><b>Your editor, in the kit</b> VS Code, VSCodium, Sublime Text, Notepad++, Neovim or a JetBrains IDE, with its extensions and settings kept in the kit. Projects open in it with your tools on its PATH. On a Mac, it opens the editors you have.</li><li id="f-in-the-tray-from-sign-in"><b>In the tray, from sign-in</b> Close the window and OWN DevKit stays in the tray, at about 20 MB (in a Mac's menu bar, about 40 MB): backups keep their schedule, and what you run keeps running. It can open by itself when you sign in, too.</li><li id="f-light-and-dark"><b>Light and dark</b> Automatic, as your system is, or always light or always dark.</li></ul></details>
+<details class="dk-dir" id="d-services-databases-and-debugging"><summary><span class="dk-ico" aria-hidden="true"></span><span class="dk-dn"><b>Services, databases and debugging</b><span>Databases, mail, a cache and a debugger that run quietly on this computer only, and say why when a port is taken.</span></span><span class="dk-dc">5 <small>items</small></span></summary><ul class="dk-files"><li id="f-services-that-stay-quiet"><b>Services that stay quiet</b> MariaDB, PostgreSQL, Mailpit and Caddy run with no window, on 127.0.0.1 only. A port another program holds is spotted and explained.</li><li id="f-your-databases-in-the-browser"><b>Your databases, in the browser</b> Adminer and phpMyAdmin at <code>adminer.localhost</code> and <code>phpmyadmin.localhost</code>, already signed in to the kit's MariaDB, MySQL and PostgreSQL; a project's database opens with one click, and a <code>.sql</code> dump imports into it.</li><li id="f-a-redis-compatible-cache"><b>A Redis-compatible cache</b> Garnet, Microsoft's Redis-compatible store, for caches, queues and sessions; new Laravel projects are pointed at it.</li><li id="f-mail-that-never-leaves"><b>Mail that never leaves</b> PHP's <code>mail()</code> goes to Mailpit's inbox in your browser.</li><li id="f-step-debugging"><b>Step debugging</b> Xdebug for a PHP version with one switch, and VS Code set up for a project with one click: F5, a breakpoint, reload. No php.ini to edit.</li></ul></details>
+<details class="dk-dir" id="d-pulse-ctrl-k-and-sharing"><summary><span class="dk-ico" aria-hidden="true"></span><span class="dk-dn"><b>Pulse, Ctrl+K and sharing</b><span>See what your projects are doing, do anything by typing, and show your work to a phone or the world.</span></span><span class="dk-dc">4 <small>items</small></span></summary><ul class="dk-files"><li id="f-pulse"><b>Pulse</b> Visits with status and time, emails caught, PHP warnings with file and line, dev servers' output, live.</li><li id="f-ctrl-k"><b>Ctrl+K</b> Run, stop, share, publish, back up, switch, open, anything, by typing (⌘K on a Mac).</li><li id="f-share-it"><b>Share it</b> To your phone on the same Wi-Fi (with a QR code), to your Tailscale devices, or to anyone with a public link through a Cloudflare tunnel: no account, no router settings.</li><li id="f-a-window-and-a-command-line"><b>A window and a command line</b> OWN DevKit's window for clicking, <code>own</code> for typing. Same stack.</li></ul></details>
+<details class="dk-dir" id="d-stacks"><summary><span class="dk-ico" aria-hidden="true"></span><span class="dk-dn"><b>Stacks</b><span>A whole stack in one go, and the same one on a teammate's computer.</span></span><span class="dk-dc">3 <small>items</small></span></summary><ul class="dk-files"><li id="f-stacks-for-the-team"><b>Stacks for the team</b> Ready-made stacks (Laravel, WordPress, Node.js + PostgreSQL, Python + PostgreSQL, Go + PostgreSQL), and <code>own-stack.json</code> to share yours.</li><li id="f-ready-made"><b>Ready-made</b> Laravel (PHP 8.4, Composer, Node.js 24 for Vite, MariaDB 11.8, Mailpit), WordPress (PHP 8.4, MariaDB 11.8, Caddy, Mailpit), Node.js + PostgreSQL, Python + PostgreSQL, Go + PostgreSQL. One click, or <code>own preset NAME</code>, installs what's missing and starts the services.</li><li id="f-your-own"><b>Your own</b> <b>Save my stack</b> (or <code>own stack save</code>) writes the versions in use to <code>own-stack.json</code>, for a teammate to <code>own stack load</code>.</li></ul></details>
+<details class="dk-dir" id="d-every-tool"><summary><span class="dk-ico" aria-hidden="true"></span><span class="dk-dn"><b>Every tool</b><span>On Windows, each one from its makers' own downloads, pinned to a SHA-256 before it's unpacked.</span></span><span class="dk-dc">30 <small>items</small></span></summary><ul class="dk-files"><li id="f-php"><b>PHP</b> 8.6 · 8.5 · 8.4 · 8.3 · 8.2 · 8.1 (non-thread-safe x64), from windows.php.net</li><li id="f-node-js"><b>Node.js</b> 26 · 24 · 22, from nodejs.org</li><li id="f-python"><b>Python</b> 3.15 · 3.14 · 3.13, from python.org's NuGet package</li><li id="f-go"><b>Go</b> 1.27 · 1.26, from go.dev</li><li id="f-java-temurin-jdk"><b>Java** (Temurin JDK)</b> 25 · 21 · 17, from adoptium.net</li><li id="f-ruby"><b>Ruby</b> 4.0 · 3.4, from RubyInstaller (rubyinstaller.org), unpacked with 7-Zip's own <code>7zr</code></li><li id="f-msys2-ruby-s-compilers"><b>MSYS2** (Ruby's compilers)</b> 2026.11, from msys2.org's GitHub releases; its packages from MSYS2's own repositories, each signature-checked</li><li id="f-bun"><b>Bun</b> 1, from github.com/oven-sh/bun</li><li id="f-deno"><b>Deno</b> 2, from github.com/denoland/deno</li><li id="f-composer"><b>Composer</b> 2, from getcomposer.org</li><li id="f-mariadb"><b>MariaDB</b> 12.3 · 11.8, from mariadb.org</li><li id="f-postgresql"><b>PostgreSQL</b> 19 · 18, from EnterpriseDB, postgresql.org's Windows builds</li><li id="f-mysql"><b>MySQL</b> 9.7 · 8.4, from dev.mysql.com</li><li id="f-garnet-redis-compatible"><b>Garnet** (Redis-compatible)</b> 2, from github.com/microsoft/garnet, on the .NET 10 runtime from dotnet.microsoft.com</li><li id="f-sqlite-command-line"><b>SQLite** (command line)</b> 3, from sqlite.org</li><li id="f-adminer"><b>Adminer</b> 6, from github.com/vrana/adminer</li><li id="f-phpmyadmin"><b>phpMyAdmin</b> 5.2, from phpmyadmin.net</li><li id="f-wp-cli"><b>WP-CLI</b> 2, from github.com/wp-cli/wp-cli</li><li id="f-xdebug"><b>Xdebug</b> 3.5 (PHP 8.5 to 8.1), from xdebug.org</li><li id="f-mailpit"><b>Mailpit</b> 1, from github.com/axllent/mailpit</li><li id="f-caddy"><b>Caddy</b> 2, from github.com/caddyserver/caddy</li><li id="f-apache-for-htaccess"><b>Apache** (for <code>.htaccess</code>)</b> 2.4, from Apache Lounge (apachelounge.com), the build the Apache project points Windows users to</li><li id="f-git"><b>Git</b> 2 (MinGit), from gitforwindows.org</li><li id="f-restic-for-backups"><b>restic** (for Backups)</b> 0.20, from github.com/restic/restic</li><li id="f-vs-code"><b>VS Code</b> 1, from code.visualstudio.com</li><li id="f-vscodium"><b>VSCodium</b> 1, from github.com/VSCodium/vscodium</li><li id="f-sublime-text"><b>Sublime Text</b> 4, from sublimetext.com</li><li id="f-notepad"><b>Notepad++</b> 8, from github.com/notepad-plus-plus</li><li id="f-neovim"><b>Neovim</b> 0.12, from github.com/neovim/neovim</li><li id="f-phpstorm-webstorm-pycharm-intellij-idea-goland"><b>PhpStorm · WebStorm · PyCharm · IntelliJ IDEA · GoLand</b> 2026.3, from jetbrains.com (their licences apply)</li></ul></details>
+<details class="dk-dir" id="d-on-a-mac"><summary><span class="dk-ico" aria-hidden="true"></span><span class="dk-dn"><b>On a Mac</b><span>The same OWN DevKit as a Mac app, and what's different there.</span></span><span class="dk-dc">9 <small>items</small></span></summary><ul class="dk-files"><li id="f-php-8-6-8-5-8-4-8-3-8-2"><b>PHP 8.6 · 8.5 · 8.4 · 8.3 · 8.2</b> PHP has no official build for Macs, so <a href="https://github.com/zaimzamzuri/own-devkit/blob/main/.github/workflows/php-mac.yml">this repository builds it</a>, with Xdebug, from the source php.net publishes, on GitHub's own Macs. A new PHP is picked up within a day, and each build runs through its own checks before it's published.</li><li id="f-mariadb-12-3-11-8"><b>MariaDB 12.3 · 11.8</b> <a href="https://github.com/zaimzamzuri/own-devkit/blob/main/.github/workflows/mariadb-mac.yml">Built the same way</a>, from MariaDB's source.</li><li id="f-postgresql-mysql-node-js-go-java-bun-deno-garnet-sqlite-mailpit-caddy-restic-and-the-rest"><b>PostgreSQL, MySQL, Node.js, Go, Java, Bun, Deno, Garnet, SQLite, Mailpit, Caddy, restic and the rest</b> Their makers' own builds for Apple silicon.</li><li id="f-python-3-15-3-14-3-13"><b>Python 3.15 · 3.14 · 3.13</b> <a href="https://github.com/astral-sh/python-build-standalone">python-build-standalone</a>'s builds: python.org's own needs an administrator to install.</li><li id="f-git-2"><b>Git</b> The build GitHub Desktop uses (<a href="https://github.com/desktop/dugite-native">dugite-native</a>).</li><li id="f-apache-for-htaccess-2"><b>Apache, for <code>.htaccess</code></b> The one that comes with macOS, run as you, once you turn it on.</li><li id="f-editors"><b>Editors</b> The ones you have: VS Code, VSCodium, Cursor, Windsurf, Antigravity, Zed, Sublime Text, Nova, the JetBrains IDEs, BBEdit, TextMate or Xcode.</li><li id="f-ruby-2"><b>Ruby</b> Not in the kit yet: a Ruby project runs with the Ruby you've installed.</li><li id="f-trusting-https"><b>Trusting HTTPS</b> The certificate goes in your own keychain, and the Mac asks for your password once.</li></ul></details>
+<details class="dk-dir" id="d-set-up-for-you"><summary><span class="dk-ico" aria-hidden="true"></span><span class="dk-dn"><b>Set up for you</b><span>Each tool arrives configured the way a developer would set it up, with nothing to edit.</span></span><span class="dk-dc">15 <small>items</small></span></summary><ul class="dk-files"><li id="f-php-2"><b>PHP</b> <code>php.ini</code> from <code>php.ini-development</code>, with curl, fileinfo, gd, intl, mbstring, exif, mysqli, openssl, PDO (MySQL, PostgreSQL, SQLite), sqlite3, sodium and zip on; 512 MB memory, 64 MB uploads; Mozilla's CA list so HTTPS from PHP works; <code>mail()</code> to Mailpit</li><li id="f-xdebug-2"><b>Xdebug</b> off until you switch it on for a PHP version; then step debugging on 127.0.0.1:9003 for every request, giving up within 20 ms when no debugger listens</li><li id="f-composer-2"><b>Composer</b> <code>composer</code> works anywhere PHP is on PATH</li><li id="f-msys2"><b>MSYS2</b> set up as RubyInstaller's <code>ridk install</code> does: a system update, then the UCRT64 GCC toolchain and build tools; Ruby finds it through <code>MSYS2_PATH</code>; never on PATH; added for the Ruby projects that compile gems</li><li id="f-node-js-2"><b>Node.js</b> npm and npx</li><li id="f-python-2"><b>Python</b> pip (<code>pip</code> works, and <code>python -m pip</code>)</li><li id="f-mariadb-2"><b>MariaDB</b> its own data folder per version line; user root, no password, 127.0.0.1 only</li><li id="f-postgresql-2"><b>PostgreSQL</b> its own data folder per major version; user postgres, no password, 127.0.0.1 only</li><li id="f-mailpit-2"><b>Mailpit</b> SMTP on 127.0.0.1:1025, the inbox at http://127.0.0.1:8025 (given another port, the inbox moves with it: 1035 and 8035)</li><li id="f-caddy-2"><b>Caddy</b> <code>http://NAME.localhost</code> for each project, with 4 PHP workers</li><li id="f-vs-code-vscodium-on-windows"><b>VS Code, VSCodium (on Windows)</b> portable mode: a <code>data</code> folder inside the version, moved to the new version when you switch</li><li id="f-sublime-text-2"><b>Sublime Text</b> its portable <code>Data</code> folder, moved along the same way</li><li id="f-jetbrains-ides"><b>JetBrains IDEs</b> <code>bin\idea.properties</code> points settings, plugins, caches and logs at <code>data\NAME</code> in the kit</li><li id="f-neovim-2"><b>Neovim</b> its config and plugins in the kit (<code>XDG_CONFIG_HOME</code> and friends, in terminals and editors opened from OWN DevKit)</li><li id="f-git-3"><b>Git</b> in a portable kit, <code>GIT_CONFIG_GLOBAL</code> is <code>data\git\gitconfig</code></li></ul></details>
+<details class="dk-dir" id="d-the-command-line"><summary><span class="dk-ico" aria-hidden="true"></span><span class="dk-dn"><b>The command line</b><span>Everything the window does, typed: <code>own</code> for scripts and terminals.</span></span><span class="dk-dc">17 <small>items</small></span></summary><ul class="dk-files"><li id="f-feature"><code>own list</code>: what's installed, in use and on PATH</li><li id="f-feature-2"><code>own add php 8.4</code>: install a version (the newest 8.4)</li><li id="f-feature-3"><code>own use php 8.3</code>: switch the version in use</li><li id="f-feature-4"><code>own remove php 8.3.30</code>: remove a version</li><li id="f-feature-5"><code>own path php on</code>: put PHP on PATH for every new terminal (off to undo)</li><li id="f-feature-6"><code>own start mariadb</code>: start, stop or restart a service</li><li id="f-feature-7"><code>own port mariadb 3307</code>: give a service another port</li><li id="f-feature-8"><code>own status</code>: which services are running</li><li id="f-feature-9"><code>own shell</code>: a shell with this folder's own.toml versions first on PATH</li><li id="f-feature-10"><code>own env</code>: the PATH own shell would use, for scripts</li><li id="f-feature-11"><code>own run CMD [ARGS]</code>: one command with the kit's tools and settings: own run php artisan migrate</li><li id="f-feature-12"><code>own code [DIR]</code>: open a folder in your kit's editor</li><li id="f-feature-13"><code>own preset laravel</code>: a ready-made stack: installs what's missing, starts its services</li><li id="f-feature-14"><code>own stack save</code>: your stack to own-stack.json, to share</li><li id="f-feature-15"><code>own stack load FILE</code>: set up a stack someone saved</li><li id="f-feature-16"><code>own add-local php 8.4.14-mine D:\Builds\php</code>: your own build, from a folder or an archive</li><li id="f-feature-17"><code>own ext</code>: the PHP in use's extensions (own ext on ldap, own ext off xdebug)</li></ul></details>
 <details class="dk-dir" id="d-backups"><summary><span class="dk-ico" aria-hidden="true"></span><span class="dk-dn"><b>Backups</b><span>Every project and its database, on your schedule, restorable file by file.</span></span><span class="dk-dc">7 <small>items</small></span></summary><ul class="dk-files"><li id="f-backups-on-your-schedule"><b>Backups, on your schedule</b> Every project and its database to another drive, a USB stick, a shared folder, S3-compatible storage or an SFTP server, from every 15 minutes to once a day, kept as long as you say. Each backup is complete, yet a file that didn't change is never stored again. Restore a whole project or only the files you pick.</li><li id="f-every-backup-is-complete-but-only-changes-take-space"><b>Every backup is complete, but only changes take space</b> Each backup has every project as it was at that moment, so any one of them can bring everything back. A file that didn't change since the backup before isn't stored again: the new backup points to the copy already on the drive. In the demo kit above, 5 backups of 5 projects take 144 KB, where 5 full copies would take 912 KB, and a backup where nothing changed adds a few kilobytes. The Backups page shows both numbers for yours.</li><li id="f-as-often-and-as-long-as-you-like"><b>As often and as long as you like</b> Every 15 minutes to once a day while OWN DevKit runs (in the tray too), or only when you press <b>Back up now</b>. Keep every backup for a number of hours, then one a day, one a week, one a month and one a year for as long as you say, or keep every backup forever.</li><li id="f-restore-only-what-you-need"><b>Restore only what you need</b> Open a backup and browse its folders, or see just what changed in it, and pick files and folders (or nothing, for the whole project). Bring them back into a new folder beside the project, or put them back where they were: the project is backed up first, so what's replaced stays in History. A database comes back as a <code>.sql</code> file, to import.</li><li id="f-off-this-pc-too"><b>Off this PC, too</b> Besides a folder, backups can go to <b>S3-compatible storage</b> (AWS S3, Backblaze B2, Cloudflare R2, Wasabi, MinIO and others: give the endpoint, the bucket, a folder in it, the region if it needs one, and an access key) or to <b>an SFTP server</b> (any server you reach with SSH: give the user, the server, the port and a folder). <b>Test it</b> reaches it and makes the backups there the first time. The access key's secret is kept in the kit, never in its settings and never on a command line: restic gets it in its environment. For SFTP, OWN DevKit makes an SSH key of its own in the kit and shows its public half, to add to that user's <code>authorized_keys</code> on the server, so no password is kept; the server's own key is pinned the first time it connects, and a server that answers with another key gets nothing. A <a href="https://zaimzamzuri.my/project-own/">Project OWN</a> site's SFTP takes the key too (<b>Sign in with an SSH key instead</b>, then <b>Add key</b>): give a folder beside <code>public</code>, such as <code>backups</code>, so the backups are never on the web. Everything else, the schedule, how long they're kept, restoring and the password, works the same wherever they go.</li><li id="f-a-password-or-not"><b>A password, or not</b> With one (the default), everything in the backups, databases too, is encrypted and only the password opens it. Without one, anyone who has the drive (or the bucket, or the server) can open them, and there's no password to lose. Switch either way whenever you like; the backups already made stay.</li><li id="f-made-by-restic"><b>Made by restic</b> Made by <a href="https://restic.net">restic</a>. <code>node_modules</code>, <code>vendor</code>, <code>.venv</code> and build caches are left out, since a project gets them back by itself.</li></ul></details>
 <details class="dk-dir" id="d-from-your-pc-to-your-server"><summary><span class="dk-ico" aria-hidden="true"></span><span class="dk-dn"><b>From your PC to your server</b><span>One click from a project to its site on your own server, and the database both ways.</span></span><span class="dk-dc">7 <small>items</small></span></summary><ul class="dk-files"><li id="f-publish"><b>Publish</b> One click from a project to its site on your <a href="https://github.com/zaimzamzuri/project-own">Project OWN (Open Web Node)</a> server, and you see the deploy through to its end. No site yet? OWN DevKit makes it, database, build and <code>.env</code> included. Pull the live database down, or push yours up.</li><li id="f-pick-its-site"><b>Pick its site</b> and press <b>Publish</b>: the server deploys what you've committed, and you see the deploy through to its end.</li><li id="f-or-make-its-site-on-your-server"><b>Or make its site on your server</b> give it a domain, and OWN DevKit makes the site the project needs (the PHP or app version, its own database on the same engine as here, MariaDB or PostgreSQL, its repository with the build its framework needs, and its <code>.env</code>, <code>wp-config.php</code> or <code>DATABASE_URL</code> written for the server), then publishes. A PostgreSQL database needs Project OWN v0.24.0 or newer. A private repository needs the server's key added to it first; OWN DevKit shows it.</li><li id="f-pull-from-the-server"><b>Pull from the server</b> brings the live database here; <b>Push to the server</b> sends yours there, MariaDB (or MySQL here) or PostgreSQL. Each side being replaced is saved first, and a WordPress site's address is changed on the way (with WP-CLI). A PostgreSQL dump goes without owners, grants or statistics, so it loads into the server's older PostgreSQL, as long as the database uses nothing that version lacks. Needs Project OWN v0.23.0 or newer (v0.24.0 for PostgreSQL).</li><li id="f-keep-a-copy-of-the-server-s-backups-here"><b>Keep a copy of the server's backups here</b> on the Backups page, under <b>Copies of your servers' backups</b>, pick a server and a folder (a drive, a NAS share). Every few hours while OWN DevKit runs, it fetches the server's backup stores, only what's new, checking every file against its SHA-256; files the server's keep rule removed stay 30 more days. Your PC asks and the server answers, so it works behind your router, and a break-in on the server can't reach the copy. The files stay encrypted, as on the server: its recovery kit opens them, and a site comes back from them on a new server. Needs Project OWN v0.29.0 or newer and a token of an owner or admin (read-only is enough).</li><li id="f-open-a-server-s-backup-here"><b>Open a server's backup here</b> <b>Open</b> on a copy, then pick the server's recovery kit (the .json from its Backups page). Pick a site, one of its backups, and browse it folder by folder; bring back all of it or what you pick. Its files come back as a new project in your projects folder, and its databases are loaded into MariaDB (or PostgreSQL) here, with their users and passwords as on the server, so the site's own settings work unchanged. Nothing is replaced, and nothing is written into the copy. The recovery kit is held only while OWN DevKit runs, never saved next to the copy.</li><li id="f-or-try-it-on-a-staging-copy-first"><b>Or try it on a staging copy first</b> OWN DevKit has the server copy the site, its files and databases, to another domain, and the project then publishes there, from any branch (a new branch is pushed for you). When it's right, <b>Push to</b> the live site, files and/or databases; the server takes a safety snapshot of the live site first. Needs Project OWN v0.25.0 or newer.</li></ul></details>
-<details class="dk-dir" id="d-new-tool-versions-between-releases"><summary><span class="dk-ico" aria-hidden="true"></span><span class="dk-dn"><b>New tool versions between releases</b><span>New tool versions the day they're out, from a list only the project can sign.</span></span><span class="dk-dc">3 <small>items</small></span></summary><ul class="dk-files"><li id="f-a-signed-list-every-day"><b>A signed list every day</b> Each OWN DevKit release comes with a tool list, and a fresh one is published every day: <a href="https://github.com/zaimzamzuri/own-devkit/blob/main/.github/workflows/catalog.yml"><code>.github/workflows/catalog.yml</code></a> makes it again with <code>tools/catalog-gen</code> (each build from its makers' own downloads, pinned to its SHA-256), signs it with a key that only the workflow holds (the repository's <code>CATALOG_SIGNING_KEY</code> secret), and publishes <code>catalog.json</code> and its signature <code>catalog.json.sig</code> on the <a href="https://github.com/zaimzamzuri/own-devkit/releases/tag/catalog"><code>catalog</code> release</a> when a tool has a new version. That release is a prerelease, never "latest".</li><li id="f-taken-only-if"><b>Taken only if</b> its signature checks out with the public key built into OWN DevKit (<a href="https://github.com/zaimzamzuri/own-devkit/blob/main/internal/catalog/catalog-key.pem"><code>internal/catalog/catalog-key.pem</code></a>); it's newer than the list in use (an older one is refused, so it can't be played back); each build is a kind of download this OWN DevKit can unpack, from an <code>https://</code> address, with a SHA-256.</li><li id="f-checked-again"><b>Checked again</b> Every download is still checked against its SHA-256 before it's unpacked.</li></ul></details>
-<details class="dk-dir" id="d-privacy-and-safety"><summary><span class="dk-ico" aria-hidden="true"></span><span class="dk-dn"><b>Privacy and safety</b><span>Nothing runs as administrator, nothing is sent home, and every download is checked.</span></span><span class="dk-dc">8 <small>items</small></span></summary><ul class="dk-files"><li id="f-feature-18">Downloads come only from each tool's makers, checked against SHA-256s pinned in the release. A file that doesn't match is deleted, never unpacked.</li><li id="f-feature-19">Nothing about you or your PC is sent anywhere: no accounts, no telemetry. The one regular request is a daily look at GitHub for a newer OWN DevKit and tool list, which carries no ID (Settings, Updates, turns it off).</li><li id="f-feature-20">Nothing runs as administrator. Services listen only on 127.0.0.1.</li><li id="f-feature-21">The window is a small web page served by the app on 127.0.0.1, guarded by a random token, so other programs and web pages can't drive it.</li><li id="f-feature-22">Every release is built by GitHub Actions on GitHub's own runners, from this repository's public source.</li><li id="f-feature-23">Every release has a <code>SHA256SUMS</code> file. The installer and OWN DevKit's own updates check each download against it, and you can too: <code>Get-FileHash OWN-DevKit-VERSION-windows-x64.zip</code> in PowerShell gives the SHA-256 to compare.</li><li id="f-feature-24">The tool list OWN DevKit takes newer tool versions from is signed, and checked with the key built into OWN DevKit (see <a href="https://github.com/zaimzamzuri/own-devkit#new-tool-versions-between-releases">New tool versions between releases</a>).</li><li id="f-feature-25">Committers and reviewers: <a href="https://github.com/zaimzamzuri">zaimzamzuri</a>. A change from anyone else comes as a pull request, reviewed before it's merged.</li></ul></details>
+<details class="dk-dir" id="d-new-tool-versions-between-releases"><summary><span class="dk-ico" aria-hidden="true"></span><span class="dk-dn"><b>New tool versions between releases</b><span>New tool versions the day they're out, from a list only the project can sign.</span></span><span class="dk-dc">3 <small>items</small></span></summary><ul class="dk-files"><li id="f-a-signed-list-every-day"><b>A signed list every day</b> Each OWN DevKit release comes with a tool list, and a fresh one is published every day: <a href="https://github.com/zaimzamzuri/own-devkit/blob/main/.github/workflows/catalog.yml"><code>.github/workflows/catalog.yml</code></a> makes it again with <code>tools/catalog-gen</code> (each build from its makers' own downloads, pinned to its SHA-256), signs it with a key that only the workflow holds (the repository's <code>CATALOG_SIGNING_KEY</code> secret), and publishes it with its signature on the <a href="https://github.com/zaimzamzuri/own-devkit/releases/tag/catalog"><code>catalog</code> release</a> when a tool has a new version: <code>catalog.json</code> for Windows, <code>catalog-mac.json</code> for Macs. That release is a prerelease, never "latest".</li><li id="f-taken-only-if"><b>Taken only if</b> its signature checks out with the public key built into OWN DevKit (<a href="https://github.com/zaimzamzuri/own-devkit/blob/main/internal/catalog/catalog-key.pem"><code>internal/catalog/catalog-key.pem</code></a>); it's the list for this system, and newer than the one in use (an older one is refused, so it can't be played back); each build is a kind of download this OWN DevKit can unpack, from an <code>https://</code> address, with a SHA-256.</li><li id="f-checked-again"><b>Checked again</b> Every download is still checked against its SHA-256 before it's unpacked.</li></ul></details>
+<details class="dk-dir" id="d-privacy-and-safety"><summary><span class="dk-ico" aria-hidden="true"></span><span class="dk-dn"><b>Privacy and safety</b><span>Nothing runs as administrator, nothing is sent home, and every download is checked.</span></span><span class="dk-dc">8 <small>items</small></span></summary><ul class="dk-files"><li id="f-feature-18">Downloads come only from each tool's makers, checked against SHA-256s pinned in the release. A file that doesn't match is deleted, never unpacked.</li><li id="f-feature-19">Nothing about you or your computer is sent anywhere: no accounts, no telemetry. The one regular request is a daily look at GitHub for a newer OWN DevKit and tool list, which carries no ID (Settings, Updates, turns it off).</li><li id="f-feature-20">Nothing runs as administrator. Services listen only on 127.0.0.1.</li><li id="f-feature-21">The window is a small web page served by the app on 127.0.0.1, guarded by a random token, so other programs and web pages can't drive it.</li><li id="f-feature-22">Every release is built by GitHub Actions on GitHub's own runners, from this repository's public source.</li><li id="f-feature-23">Every release has a <code>SHA256SUMS</code> file. The installer and OWN DevKit's own updates check each download against it, and you can too: <code>Get-FileHash OWN-DevKit-VERSION-windows-x64.zip</code> in PowerShell, or <code>shasum -a 256 OWN-DevKit-VERSION-mac-arm64.zip</code> in a Mac's Terminal, gives the SHA-256 to compare.</li><li id="f-feature-24">The tool list OWN DevKit takes newer tool versions from is signed, and checked with the key built into OWN DevKit (see <a href="https://github.com/zaimzamzuri/own-devkit#new-tool-versions-between-releases">New tool versions between releases</a>).</li><li id="f-feature-25">Committers and reviewers: <a href="https://github.com/zaimzamzuri">zaimzamzuri</a>. A change from anyone else comes as a pull request, reviewed before it's merged.</li></ul></details>
     </div>
     <p class="dk-none" id="dkNone">Nothing matches. Try a shorter word, or <a href="https://github.com/zaimzamzuri/own-devkit/issues">ask on GitHub</a>.</p>
   </div>
@@ -1322,16 +1376,34 @@ footer a { color: var(--ink); }
 <!-- Fn inside -->
 <section class="s alt" id="inside" aria-labelledby="inside-h" data-k="Fn">
   <div class="wrap">
-    <div class="sh rv"><span class="key big">Fn</span><div><p class="path">github.com/zaimzamzuri/own-devkit</p><h2 id="inside-h">Under the hood: <em>34 tools, two programs.</em></h2>
+    <div class="sh rv"><span class="key big">Fn</span><div><p class="path">github.com/zaimzamzuri/own-devkit</p><h2 id="inside-h">Under the hood: <em><span class="on-win">34</span><span class="on-mac">21</span> tools, two programs.</em></h2>
       <p class="intro">OWN DevKit is written in Go: a native window around a small local web page, and the <code>own</code> command line, sharing one stack. The tool list is made by <code>tools/catalog-gen</code> from each project's own release list.</p></div></div>
     <div class="arch rv" aria-label="How the pieces fit">
-      <div class="ar-col"><p class="lbl">You</p><div class="ar-box"><b>OWN DevKit.exe</b><span>the window: WebView2, a page on 127.0.0.1 behind a random token</span></div><div class="ar-box"><b>own.exe</b><span>the command line, in any terminal</span></div><div class="ar-box"><b>The tray</b><span>about 20 MB with the window closed</span></div></div>
-      <div class="ar-mid"><div class="ar-box lime"><b>One stack</b><span>tools\NAME\VERSION · current\NAME · data · www · logs</span></div><div class="ar-line" aria-hidden="true"></div></div>
+      <div class="ar-col"><p class="lbl">You</p><div class="ar-box"><b>OWN DevKit</b><span>the window: <span class="on-win">WebView2</span><span class="on-mac">a Swift app with macOS's own web engine</span>, a page on 127.0.0.1 behind a random token</span></div><div class="ar-box"><b>own</b><span>the command line, in any terminal</span></div><div class="ar-box"><b><span class="on-win">The tray</span><span class="on-mac">The menu bar</span></b><span>about <span class="on-win">20</span><span class="on-mac">40</span> MB with the window closed</span></div></div>
+      <div class="ar-mid"><div class="ar-box lime"><b>One stack</b><span><span class="on-win">tools\NAME\VERSION · current\NAME · data · www · logs</span><span class="on-mac">tools/NAME/VERSION · current/NAME · data · logs</span></span></div><div class="ar-line" aria-hidden="true"></div></div>
       <div class="ar-col"><p class="lbl">Runs, on 127.0.0.1</p><div class="ar-box"><b>Caddy</b><span>NAME.localhost, HTTPS, sharing, Pulse's visits</span></div><div class="ar-box"><b>PHP workers · dev servers</b><span>composer, npm, pip, bundle, go run</span></div><div class="ar-box"><b>Databases · Mailpit · Garnet</b><span>no windows, ports checked first</span></div></div>
+    </div>
+    <div class="tools-2">
+    <div class="tools-t rv" id="on-a-mac">
+      <table>
+        <caption>On a Mac: what's different</caption>
+        <thead><tr><th scope="col">Tool</th><th scope="col">On a Mac</th></tr></thead>
+        <tbody>
+<tr><th scope="row"><b>PHP</b> 8.6 · 8.5 · 8.4 · 8.3 · 8.2</th><td>PHP has no official build for Macs, so <a href="https://github.com/zaimzamzuri/own-devkit/blob/main/.github/workflows/php-mac.yml">this repository builds it</a>, with Xdebug, from the source php.net publishes, on GitHub's own Macs. A new PHP is picked up within a day, and each build runs through its own checks before it's published.</td></tr>
+<tr><th scope="row"><b>MariaDB</b> 12.3 · 11.8</th><td><a href="https://github.com/zaimzamzuri/own-devkit/blob/main/.github/workflows/mariadb-mac.yml">Built the same way</a>, from MariaDB's source.</td></tr>
+<tr><th scope="row"><b>PostgreSQL</b>, <b>MySQL</b>, <b>Node.js</b>, <b>Go</b>, <b>Java</b>, <b>Bun</b>, <b>Deno</b>, <b>Garnet</b>, <b>SQLite</b>, <b>Mailpit</b>, <b>Caddy</b>, <b>restic</b> and the rest</th><td>Their makers' own builds for Apple silicon.</td></tr>
+<tr><th scope="row"><b>Python</b> 3.15 · 3.14 · 3.13</th><td><a href="https://github.com/astral-sh/python-build-standalone">python-build-standalone</a>'s builds: python.org's own needs an administrator to install.</td></tr>
+<tr><th scope="row"><b>Git</b></th><td>The build GitHub Desktop uses (<a href="https://github.com/desktop/dugite-native">dugite-native</a>).</td></tr>
+<tr><th scope="row"><b>Apache</b>, for <code>.htaccess</code></th><td>The one that comes with macOS, run as you, once you turn it on.</td></tr>
+<tr><th scope="row"><b>Editors</b></th><td>The ones you have: VS Code, VSCodium, Cursor, Windsurf, Antigravity, Zed, Sublime Text, Nova, the JetBrains IDEs, BBEdit, TextMate or Xcode.</td></tr>
+<tr><th scope="row"><b>Ruby</b></th><td>Not in the kit yet: a Ruby project runs with the Ruby you've installed.</td></tr>
+<tr><th scope="row"><b>Trusting HTTPS</b></th><td>The certificate goes in your own keychain, and the Mac asks for your password once.</td></tr>
+        </tbody>
+      </table>
     </div>
     <div class="tools-t rv" id="tools">
       <table>
-        <caption class="sr">Every tool, its versions and where it comes from</caption>
+        <caption>On Windows: every tool, its versions and where it comes from</caption>
         <thead><tr><th scope="col">Tool</th><th scope="col">Versions</th><th scope="col">From</th></tr></thead>
         <tbody>
 <tr><th scope="row"><b>PHP</b></th><td><span class="dk-vers"><span>8.6</span><span>8.5</span><span>8.4</span><span>8.3</span><span>8.2</span><span>8.1</span></span><small>non-thread-safe x64</small></td><td>windows.php.net</td></tr>
@@ -1367,6 +1439,7 @@ footer a { color: var(--ink); }
         </tbody>
       </table>
     </div>
+    </div>
     <div class="cli rv" id="cli">
       <div class="wt">
         <div class="wt-t"><span class="wt-tab"><b>&gt;_</b>own --help</span><span class="wt-plus" aria-hidden="true">+</span><span class="w11-c" aria-hidden="true"><i></i><i></i><i></i></span></div>
@@ -1385,13 +1458,13 @@ footer a { color: var(--ink); }
 <span class="w">own preset laravel</span>          <span class="d">a ready-made stack: installs what's missing, starts its services</span>
 <span class="w">own stack save</span>              <span class="d">your stack to own-stack.json, to share</span>
 <span class="w">own stack load FILE</span>         <span class="d">set up a stack someone saved</span>
-<span class="w">own add-local php 8.4.14-mine D:\Builds\php</span>  <span class="d">your own build</span>
+<span class="w">own add-local php 8.4.14-mine <span class="on-win">D:\Builds\php</span><span class="on-mac">~/Builds/php</span></span>  <span class="d">your own build</span>
 <span class="w">own ext</span>                     <span class="d">the PHP in use's extensions (own ext on ldap)</span></pre>
       </div>
       <div class="cli-side">
         <h3>A window and a command line</h3>
         <p>Everything the window does, typed. <code>own.toml</code> applies in its folder and every folder under it; a version like <code>8.3</code> means the newest 8.3 you have installed.</p>
-        <p>Build it yourself with Go 1.26: <code>go test ./...</code>, then <code>GOOS=windows go build</code> for <code>./cmd/devkit</code> and <code>./cmd/own</code>. The steps, and the icon and manifest, are in the <a href="https://github.com/zaimzamzuri/own-devkit#readme">README</a>.</p>
+        <p>Build it yourself with Go 1.26: <code>go test ./...</code>, then <code>GOOS=windows go build</code> for <code>./cmd/devkit</code> and <code>./cmd/own</code>, or <code>sh mac/build.sh</code> on a Mac. The steps are in the <a href="https://github.com/zaimzamzuri/own-devkit#readme">README</a>.</p>
       </div>
     </div>
   </div>
@@ -1400,9 +1473,19 @@ footer a { color: var(--ink); }
 <!-- Enter install -->
 <section class="s" id="install" aria-labelledby="install-h" data-k="Enter">
   <div class="wrap">
-    <div class="sh rv"><span class="key big lime">Enter</span><div><p class="path">%LOCALAPPDATA%\Programs\OWN DevKit</p><h2 id="install-h">Get it running <em>in a minute.</em></h2>
-      <p class="intro">Windows 10 or 11, 64-bit. No admin rights for any of the three ways.</p></div></div>
-    <div class="go3">
+    <div class="sh rv"><span class="key big lime">Enter</span><div><p class="path"><span class="on-win">%LOCALAPPDATA%\Programs\OWN DevKit</span><span class="on-mac">/Applications/OWN DevKit.app</span></p><h2 id="install-h">Get it running <em>in a minute.</em></h2>
+      <p class="intro on-win">Windows 10 or 11, 64-bit. No admin rights for any of the three ways.</p>
+      <p class="intro on-mac">A Mac with Apple silicon (M1 or newer) and macOS 14 or newer. No administrator's password for any of the three ways, and none of Apple's developer tools.</p>
+      <div class="os-pick"><div class="seg" role="group" aria-label="Your computer"><button type="button" data-os-set="win" aria-pressed="true">Windows</button><button type="button" data-os-set="mac" aria-pressed="false">Mac</button></div></div></div></div>
+    <div class="go3 on-mac both">
+      <div class="go rv"><span class="key">1</span><h3>Terminal</h3><p>Downloads the latest release, checks it against the release's SHA-256 list, puts OWN DevKit in Applications and opens it. The same line updates it, though OWN DevKit updates itself too.</p>
+        <div class="ps mac sm"><code>curl -fsSL https://zaimzamzuri.my/own-devkit/mac | sh</code><button class="btn lime sm copy" type="button" data-copy="curl -fsSL https://zaimzamzuri.my/own-devkit/mac | sh">Copy</button></div></div>
+      <div class="go rv"><span class="key">2</span><h3>On a drive of its own</h3><p>Everything in one folder on a drive you carry: OWN DevKit, your tools, databases and projects. The drive must be in the Mac's own format, APFS. Change the folder to yours.</p>
+        <div class="ps mac sm"><code>curl -fsSL https://zaimzamzuri.my/own-devkit/mac | sh -s -- --portable=&quot;/Volumes/My Drive/DevKit&quot;</code><button class="btn lime sm copy" type="button" data-copy="curl -fsSL https://zaimzamzuri.my/own-devkit/mac | sh -s -- --portable=&quot;/Volumes/My Drive/DevKit&quot;">Copy</button></div></div>
+      <div class="go rv"><span class="key">3</span><h3>A zip</h3><p><code>mac-arm64</code>, to unzip and drag to Applications. macOS blocks an app that came through a browser until you allow it: System Settings, Privacy &amp; Security, <b>Open Anyway</b>.</p>
+        <a class="btn" href="https://github.com/zaimzamzuri/own-devkit/releases/latest"><svg class="i"><use href="#i-down"/></svg>Releases</a></div>
+    </div>
+    <div class="go3 on-win">
       <div class="go rv"><span class="key">1</span><h3>PowerShell</h3><p>Downloads the latest release, checks it against the release's SHA-256 list, puts it in <code>%LOCALAPPDATA%\Programs\OWN DevKit</code>, adds a Start menu entry and opens it.</p>
         <div class="ps sm"><code>irm https://github.com/zaimzamzuri/own-devkit/releases/latest/download/install.ps1 | iex</code><button class="btn lime sm copy" type="button" data-copy="irm https://github.com/zaimzamzuri/own-devkit/releases/latest/download/install.ps1 | iex">Copy</button></div></div>
       <div class="go rv"><span class="key">2</span><h3>Scoop</h3><p>Scoop keeps the programs and updates them; your tools, databases and settings stay in <code>%LOCALAPPDATA%\OWN DevKit</code> either way.</p>
@@ -1412,7 +1495,7 @@ footer a { color: var(--ink); }
     </div>
     <div class="rel rv" id="releases">
       <h3>Shipping in the open</h3>
-      <p>Every release is built by GitHub Actions on Windows, with a SHA-256 list, and written up in the <a href="https://github.com/zaimzamzuri/own-devkit/blob/main/CHANGELOG.md">changelog</a>.</p>
+      <p>Every release is built by GitHub Actions, on Windows and on a Mac, with a SHA-256 list, and written up in the <a href="https://github.com/zaimzamzuri/own-devkit/blob/main/CHANGELOG.md">changelog</a>.</p>
       <ol class="rel-list">
         <li><a href="https://github.com/zaimzamzuri/own-devkit/releases/tag/v0.21.0">v0.21.0</a><span>Dec 5</span><p>A Venturi shop in one click: sales funnels and checkout, installed, signed in and its worker running.</p></li>
         <li><a href="https://github.com/zaimzamzuri/own-devkit/releases/tag/v0.20.1">v0.20.1</a><span>Dec 3</span><p>HTTPS from PHP works again on new installs, plain words when a port is taken, and new screenshots in light and dark.</p></li>
@@ -1432,20 +1515,21 @@ footer a { color: var(--ink); }
   <div class="wrap">
     <div class="sh rv"><span class="key big">?</span><div><p class="path">Questions developers ask</p><h2 id="faq-h">Questions, <em>answered plainly.</em></h2></div></div>
     <div class="faq">
-      <details><summary>How is it different from other local dev environments?</summary><div><p>It's free and open source (AGPL-3.0), with no licence key, no account and no paid tier, and the whole kit is yours: one folder you can copy anywhere. It installs only what you pick, each tool straight from its makers' official Windows build, and keeps several versions of each side by side, switched by a folder link rather than by editing PATH. Projects can pin their own versions in <code>own.toml</code>. There's no bundled web server you have to run: use each framework's own dev server, or turn Caddy on for <code>NAME.localhost</code> sites.</p></div></details>
+      <details><summary>How is it different from other local dev environments?</summary><div><p>It's free and open source (AGPL-3.0), with no licence key, no account and no paid tier, and the whole kit is yours: one folder you can copy anywhere. It installs only what you pick, each tool straight from its makers, and keeps several versions of each side by side, switched by a folder link rather than by editing PATH. Projects can pin their own versions in <code>own.toml</code>. There's no bundled web server you have to run: use each framework's own dev server, or turn Caddy on for <code>NAME.localhost</code> sites.</p></div></details>
       <details><summary>Will it touch my existing PHP, Node.js or databases?</summary><div><p>No. It installs into its own folder, puts a tool on PATH only when you switch that on (and puts PATH back exactly when you switch it off), and checks a service's port before starting it, so another database or web server already on 3306 or 80 is left alone. Give OWN DevKit's copy another port instead.</p></div></details>
-      <details><summary>Does it need admin rights, WSL or Docker?</summary><div><p>None of them. It's two Windows programs (<code>OWN DevKit.exe</code> and <code>own.exe</code>) in your user's AppData, or in any folder when portable. The window needs WebView2, which Windows 11 has and Windows 10 gets with Microsoft Edge; without it, the window opens in your browser.</p></div></details>
-      <details><summary>How do I make it portable?</summary><div><p>Use the portable zip, which has an empty <code>portable.txt</code> next to the program. Everything then lives in that folder: copy it to a USB stick and carry your stack around. exFAT sticks work too.</p></div></details>
+      <details><summary>Does it need admin rights, WSL or Docker?</summary><div><p>None of them. On Windows it's two programs (<code>OWN DevKit.exe</code> and <code>own.exe</code>) in your user's AppData, or in any folder when portable; the window needs WebView2, which Windows 11 has and Windows 10 gets with Microsoft Edge, and without it opens in your browser. On a Mac it's one app, and it needs none of Apple's developer tools.</p></div></details>
+      <details><summary>Does it work on a Mac?</summary><div><p>Yes, on a Mac with Apple silicon (M1 or newer) and macOS 14 or newer: one line in Terminal installs it. It's the same OWN DevKit, as a Mac app with an icon in the menu bar. PHP and MariaDB have no official builds for Macs, so this project builds both from their makers' source on GitHub's own Macs; the other tools are official builds for Apple silicon. Your editors are the ones you have, and <code>.htaccess</code> works through the Apache that comes with macOS. Ruby isn't in the Mac's kit yet: a Ruby project runs with the Ruby you've installed.</p></div></details>
+      <details><summary>How do I make it portable?</summary><div><p>On Windows, use the portable zip, which has a <code>portable.txt</code> next to the program. Everything then lives in that folder: copy it to a USB stick and carry your stack around. exFAT sticks work too. On a Mac, give the installer a folder on a drive (<a href="#install">the line is above</a>); the drive must be in the Mac's own format, APFS. A kit from Windows runs on Windows PCs, and one from a Mac on Macs.</p></div></details>
       <details><summary>Can I use my own PHP build, or a nightly Node.js?</summary><div><p>Yes: add your own build under a tool's row, or <code>own add-local php 8.4.14-mine D:\Builds\php</code>. It's checked to really be that tool, becomes a version of its own, and switches like any other.</p></div></details>
       <details><summary>Do .htaccess files work?</summary><div><p>Yes: in Settings, Projects, turn on Serve PHP projects with Apache. Caddy stays in front (<code>NAME.localhost</code>, HTTPS, sharing, Pulse) and hands each PHP project to Apache, which reads its <code>.htaccess</code>: WordPress permalinks, rewrite rules and older PHP apps work as on a typical host.</p></div></details>
-      <details><summary>Can my projects use HTTPS locally?</summary><div><p>Yes: turn HTTPS on in Settings, and every project also answers at <code>https://NAME.localhost</code>, with a certificate from a certificate authority of the kit's own. Trust that authority once on your PC (Windows asks you to confirm), and the browser shows the padlock; Node.js projects started from OWN DevKit trust it too.</p></div></details>
+      <details><summary>Can my projects use HTTPS locally?</summary><div><p>Yes: turn HTTPS on in Settings, and every project also answers at <code>https://NAME.localhost</code>, with a certificate from a certificate authority of the kit's own. Trust that authority once (Windows asks you to confirm, a Mac asks for your password), and the browser shows the padlock; Node.js projects started from OWN DevKit trust it too.</p></div></details>
       <details><summary>Does Ruby on Rails work on Windows with it?</summary><div><p>Yes: Ruby comes from RubyInstaller, and the gems that need compiling are compiled with MSYS2, which OWN DevKit keeps in the kit and sets up for you (about 900 MB, once). Open a Rails app, or start one with New project, Rails, and press Run: it runs <code>bundle install</code> and <code>bin/rails db:prepare</code>, points the app at the kit's database through <code>DATABASE_URL</code>, and starts <code>bin/rails server</code> at <code>NAME.localhost</code>.</p></div></details>
       <details><summary>Does every backup copy all my files again?</summary><div><p>No. Every backup is complete, so any one of them can bring everything back, but a file that didn't change since the backup before isn't stored again. A backup where nothing changed adds a few kilobytes, and the Backups page shows how much room all of them take next to what full copies would.</p></div></details>
-      <details><summary>Does it keep running when I close the window?</summary><div><p>Yes, in the tray (Settings can turn that off): backups keep their schedule and your projects and services keep running, while the window's browser engine is let go, so OWN DevKit takes about 20 MB there. Settings can also start it with Windows, in the tray.</p></div></details>
+      <details><summary>Does it keep running when I close the window?</summary><div><p>Yes, in the tray, or a Mac's menu bar (Settings can turn that off): backups keep their schedule and your projects and services keep running, while the window's browser engine is let go, so OWN DevKit takes about 20 MB there (about 40 MB on a Mac). Settings can also open it when you sign in.</p></div></details>
       <details><summary>How do I put a project online?</summary><div><p>With Project OWN (Open Web Node), the free control panel for your own Linux server. Make an API token in the panel and connect the server in OWN DevKit with it. Then pick the project's site and press Publish, or let OWN DevKit make the site. For showing work in progress without a server, a public link through a Cloudflare tunnel is there too.</p></div></details>
-      <details><summary>Is OWN DevKit the same as Project OWN Desktop?</summary><div><p>No. Project OWN Desktop runs the whole Project OWN server inside WSL, to try the panel itself on your PC. OWN DevKit is a separate, native Windows program for developing: no WSL, no virtual machine, no admin rights.</p></div></details>
-      <details><summary>How do I uninstall it?</summary><div><p>Stop its services, turn its tools off PATH, and delete its folder (<code>%LOCALAPPDATA%\OWN DevKit</code>, or the portable folder). Nothing else is left behind.</p></div></details>
-      <details><summary>Mac or Linux?</summary><div><p>Windows only, for now. On a Linux server, Project OWN installs and runs the same kinds of runtimes for your sites and apps.</p></div></details>
+      <details><summary>Is OWN DevKit the same as Project OWN Desktop?</summary><div><p>No. Project OWN Desktop runs the whole Project OWN server on your own computer, inside WSL on Windows or in a small Linux system on a Mac, to try the panel itself or to host sites from there. OWN DevKit is a separate program for developing, whose tools run on Windows or macOS itself: no WSL, no virtual machine, no admin rights.</p></div></details>
+      <details><summary>How do I uninstall it?</summary><div><p>In Settings, stop trusting its HTTPS certificate and turn off opening at sign-in, if you had turned them on. Turn its tools off PATH, and choose Stop everything, then Quit, in the menu of its icon. Then delete its folder (<code>%LOCALAPPDATA%\OWN DevKit</code>, or <code>~/.own-devkit</code> on a Mac, or the portable folder) and the program (<code>%LOCALAPPDATA%\Programs\OWN DevKit</code>, or OWN DevKit in Applications). On Windows, projects are in its <code>www</code> folder unless you chose another: move them out first. On a Mac they stay in <code>~/Sites</code>.</p></div></details>
+      <details><summary>And on Linux?</summary><div><p>Not for a Linux desktop, for now: it's for Windows and Macs. On a Linux server, Project OWN (Open Web Node) installs and runs the same kinds of runtimes for your sites and apps.</p></div></details>
     </div>
   </div>
 </section>
@@ -1455,7 +1539,8 @@ footer a { color: var(--ink); }
     <div><h2 id="final-h">Your stack.<br>Your folder.<br><mark>Yours.</mark></h2></div>
     <div>
       <p>Free, open source, and no admin rights. Install it in a minute, or put it on a stick.</p>
-      <div class="ps"><span class="ps-p" aria-hidden="true">PS&gt;</span><code>irm https://github.com/zaimzamzuri/own-devkit/releases/latest/download/install.ps1 | iex</code><button class="btn lime sm copy" type="button" data-copy="irm https://github.com/zaimzamzuri/own-devkit/releases/latest/download/install.ps1 | iex">Copy</button></div>
+      <div class="ps on-win"><span class="ps-p" aria-hidden="true">PS&gt;</span><code>irm https://github.com/zaimzamzuri/own-devkit/releases/latest/download/install.ps1 | iex</code><button class="btn lime sm copy" type="button" data-copy="irm https://github.com/zaimzamzuri/own-devkit/releases/latest/download/install.ps1 | iex">Copy</button></div>
+      <div class="ps mac on-mac both"><span class="ps-p" aria-hidden="true">%</span><code>curl -fsSL https://zaimzamzuri.my/own-devkit/mac | sh</code><button class="btn lime sm copy" type="button" data-copy="curl -fsSL https://zaimzamzuri.my/own-devkit/mac | sh">Copy</button></div>
       <p class="final-links"><a href="https://github.com/zaimzamzuri/own-devkit/releases/latest">Download</a><a href="https://github.com/zaimzamzuri/own-devkit">Source on GitHub</a><a href="https://github.com/zaimzamzuri/own-devkit/blob/main/CHANGELOG.md">Changelog</a><a href="https://zaimzamzuri.my/project-own/">Project OWN</a></p>
     </div>
   </div>
@@ -1490,13 +1575,19 @@ const isDark = () => { const t = R.getAttribute('data-theme'); return t ? t === 
 function setTheme(t) { R.setAttribute('data-theme', t); try { localStorage.setItem('devkit-theme', t); } catch (e) {} }
 $('#theme').addEventListener('click', () => setTheme(isDark() ? 'light' : 'dark'));
 
+/* ---------- Windows or a Mac: the visitor's own (the head's script), or the one they pick */
+const onMac = () => R.getAttribute('data-os') === 'mac';
+const osDraw = [];
+function osShow() { $$('[data-os-set]').forEach((b) => b.setAttribute('aria-pressed', (b.dataset.osSet === 'mac') === onMac())); osDraw.forEach((f) => f()); }
+$$('[data-os-set]').forEach((b) => b.addEventListener('click', () => { R.setAttribute('data-os', b.dataset.osSet); try { localStorage.setItem('devkit-os', b.dataset.osSet); } catch (e) {} osShow(); }));
+
 /* ---------- toast and copy */
 const toastEl = $('#toast'); let toastT;
 function toast(m) { toastEl.textContent = m; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 1900); }
 $$('.copy').forEach((b) => {
   b.dataset.label = b.textContent;
   b.addEventListener('click', () => {
-    const done = () => { b.textContent = 'Copied'; toast('Copied. Paste it into PowerShell.'); setTimeout(() => { b.textContent = b.dataset.label; }, 1500); };
+    const done = () => { b.textContent = 'Copied'; toast(b.closest('.ps.mac') ? 'Copied. Paste it into Terminal.' : 'Copied. Paste it into PowerShell.'); setTimeout(() => { b.textContent = b.dataset.label; }, 1500); };
     if (navigator.clipboard) navigator.clipboard.writeText(b.dataset.copy).then(done, () => toast('Select the text and copy it'));
     else toast('Select the text and copy it');
   });
@@ -1557,9 +1648,31 @@ function Term(pre) {
 }
 
 /* ---------- hero: the kit on a stick */
-const kit = { d: 'E', n: 'your laptop', from: null, fat: false };
+const kit = { d: 'E', n: 'your laptop', m: 'your MacBook', from: null, fat: false };
 const ICON = { dir: 'i-dir', fil: 'i-file', lnk: 'i-link' };
+function kitMac() {
+  $('#kitTitle').textContent = '/Volumes/My Drive/DevKit';
+  const rows = [
+    ['fil', 'OWN DevKit.app', 'the window'],
+    ['fil', 'portable.txt', 'keeps it all in this folder'],
+    ['fil', 'bin/own', 'the command line'],
+    ['dir', 'tools/php/8.4.29/', "from php.net's source"],
+    ['dir', 'tools/node/24.24.0/', 'nodejs.org'],
+    ['dir', 'tools/mariadb/11.8.10/', "from MariaDB's source"],
+    ['lnk', 'current/php <i>→ 8.4.29</i>', 'link', 1],
+    ['dir', 'data/mariadb/', 'your databases'],
+    ['fil', 'data/git/gitconfig', 'your Git identity'],
+    ['dir', 'www/shop/', 'shop.localhost'],
+  ];
+  kitRows(rows);
+  const st = [`Opened on ${kit.m}`];
+  if (kit.from && kit.from !== kit.d) st.push('The same tools, databases and projects as on the Mac before');
+  st.push('No password asked', 'APFS: versions switched by a link');
+  $('#kitStatus').innerHTML = st.map((s) => `<span>${esc(s)}</span>`).join('');
+}
+const kitRows = (rows) => { $('#kitTree').innerHTML = rows.map((x, i) => `<li class="${x[0]}" style="animation-delay:${i * 28}ms"><svg aria-hidden="true"><use href="#${ICON[x[0]]}"/></svg><span class="nm">${x[1]}</span><span class="tg${x[3] ? ' lk' : ''}">${x[2]}</span></li>`).join(''); };
 function kitDraw() {
+  if (onMac()) return kitMac();
   const r = kit.d + ':\\OWN DevKit';
   $('#kitTitle').textContent = r;
   const rows = [
@@ -1575,7 +1688,7 @@ function kitDraw() {
     ['fil', 'data\\git\\gitconfig', 'your Git identity'],
     ['dir', 'www\\shop\\', 'shop.localhost'],
   ];
-  $('#kitTree').innerHTML = rows.map((x, i) => `<li class="${x[0]}" style="animation-delay:${i * 28}ms"><svg aria-hidden="true"><use href="#${ICON[x[0]]}"/></svg><span class="nm">${x[1]}</span><span class="tg${x[3] ? ' lk' : ''}">${x[2]}</span></li>`).join('');
+  kitRows(rows);
   const st = [`Started from ${kit.d}: on ${kit.n}`];
   if (kit.from && kit.from !== kit.d) st.push(kit.fat ? `Moved from ${kit.from}: to ${kit.d}:, nothing to re-point` : `Moved from ${kit.from}: to ${kit.d}:, links and PHP's paths put back`);
   st.push('No admin rights asked');
@@ -1584,9 +1697,10 @@ function kitDraw() {
 }
 $$('#kitPc button').forEach((b) => b.addEventListener('click', () => {
   $$('#kitPc button').forEach((x) => x.setAttribute('aria-pressed', x === b));
-  kit.from = kit.d; kit.d = b.dataset.d; kit.n = b.dataset.n; kitDraw();
+  kit.from = kit.d; kit.d = b.dataset.d; kit.n = b.dataset.n; kit.m = b.dataset.m; kitDraw();
 }));
 $('#kitFat').addEventListener('change', (e) => { kit.fat = e.target.checked; kit.from = null; kitDraw(); });
+osDraw.push(kitDraw);
 kitDraw();
 
 /* ---------- F1: installed, portable or Scoop */
@@ -1595,9 +1709,20 @@ const MODES = {
   port: [['The program', 'wherever you unzip it, with portable.txt beside it'], ['Tools and data', 'in that same folder'], ['Projects', 'in that folder too, so they travel with it'], ['Another PC', "started from another drive letter, its links and PHP's paths are put back"], ['Admin rights', 'none, ever']],
   scoop: [['The program', "Scoop's apps folder: Scoop installs it and updates it"], ['Tools and data', '%LOCALAPPDATA%\\OWN DevKit, as when installed'], ['Projects', 'its www folder, or a folder you choose'], ['Updates', 'scoop update own-devkit'], ['Admin rights', 'none, ever']],
 };
-function modeDraw(m) { $('#modeOut').innerHTML = MODES[m].map((r, i) => `<div style="animation-delay:${i * 40}ms"><dt>${r[0]}</dt><dd>${esc(r[1])}</dd></div>`).join(''); }
-$$('#modeSeg button').forEach((b) => b.addEventListener('click', () => { $$('#modeSeg button').forEach((x) => x.setAttribute('aria-pressed', x === b)); modeDraw(b.dataset.m); }));
+const MODES_MAC = {
+  inst: [['The program', 'OWN DevKit, in Applications'], ['Tools and data', '~/.own-devkit'], ['Projects', '~/Sites, or a folder you choose'], ['Updates', 'one click in the window: it updates and opens again'], ['Admin rights', 'none, ever']],
+  port: [['The program', 'in a folder on your drive, with portable.txt beside it'], ['Tools and data', 'in that same folder'], ['Projects', 'in that folder too, so they travel with it'], ['The drive', "in the Mac's own format, APFS"], ['Admin rights', 'none, ever']],
+};
+let mode = 'inst';
+function modeDraw(m) {
+  if (onMac() && !MODES_MAC[m]) m = 'inst';
+  mode = m; $$('#modeSeg button').forEach((x) => x.setAttribute('aria-pressed', x.dataset.m === m));
+  $('#modeOut').innerHTML = (onMac() ? MODES_MAC : MODES)[m].map((r, i) => `<div style="animation-delay:${i * 40}ms"><dt>${r[0]}</dt><dd>${esc(r[1])}</dd></div>`).join('');
+}
+$$('#modeSeg button').forEach((b) => b.addEventListener('click', () => modeDraw(b.dataset.m)));
+osDraw.push(() => modeDraw(mode));
 modeDraw('inst');
+osShow();
 
 /* ---------- tabs (F2 who, F10 publish), with the arrow keys */
 function tabs(list, onSel) {
@@ -1729,14 +1854,30 @@ const EDS = [
   { t: 'Neovim', v: '0.12.6', rows: [['Kept in', 'the kit: XDG_CONFIG_HOME and friends point there'], ['Your init.lua', 'and plugins stay in the kit'], ['Where', 'in terminals and editors opened from OWN DevKit']] },
   { t: 'PhpStorm', v: '2026.3.0.1', rows: [['Kept in', 'data\\phpstorm: settings, plugins, caches and logs'], ['How', "bin\\idea.properties points there by a path from the IDE's own folder, so the stick's drive letter can change"], ['Licence', "JetBrains' own: PhpStorm needs a licence (30-day trial)"], ['The same for', 'WebStorm, PyCharm, IntelliJ IDEA and GoLand']] },
 ];
-$('#edPick').innerHTML = EDS.map((e, i) => `<label><input type="radio" name="edPick" value="${i}"${i === 0 ? ' checked' : ''}><span>${e.t}<small>${e.v}</small></span></label>`).join('');
+// on a Mac, they're the Mac's own apps (internal/stack/editors_darwin.go)
+const ED_FOUND = ['Found in', 'Applications, or the Applications folder of your own'], ED_YOURS = ['Settings', 'yours, and extensions: they stay as they are'];
+const ED_CLI = ['Opens projects', "through its own command line: a new window has the kit's tools on its PATH"], ED_OPEN = ['Opens projects', "as Finder does, with the kit's tools on its PATH if it wasn't open yet"];
+const EDS_MAC = [
+  { t: 'VS Code', v: 'your own', rows: [ED_FOUND, ED_CLI, ['Debugging', 'Set VS Code up adds PHP Debug and the settings for Xdebug'], ED_YOURS] },
+  { t: 'VSCodium', v: 'your own', rows: [ED_FOUND, ED_CLI, ED_YOURS] },
+  { t: 'Cursor · Windsurf · Antigravity', v: 'your own', rows: [ED_FOUND, ED_CLI, ED_YOURS] },
+  { t: 'Zed · Sublime Text · TextMate', v: 'your own', rows: [ED_FOUND, ED_CLI, ED_YOURS] },
+  { t: 'PhpStorm and its family', v: 'your own', rows: [ED_FOUND, ED_OPEN, ['The family', 'WebStorm, PyCharm, IntelliJ IDEA and GoLand'], ED_YOURS] },
+  { t: 'Nova · BBEdit · Xcode', v: 'your own', rows: [ED_FOUND, ED_OPEN, ED_YOURS] },
+];
+const eds = () => (onMac() ? EDS_MAC : EDS);
+function edPicks() {
+  $('#edPick').innerHTML = eds().map((e, i) => `<label><input type="radio" name="edPick" value="${i}"${i === 0 ? ' checked' : ''}><span>${e.t}<small>${e.v}</small></span></label>`).join('');
+  edDraw(0);
+}
 function edDraw(i) {
-  const e = EDS[i];
+  const e = eds()[i];
   $('#edTitle').textContent = 'My kit · Editor · ' + e.t;
-  $('#edOut').innerHTML = [['Version', e.v + ', from its makers\' own download']].concat(e.rows).map((r, j) => `<div style="animation-delay:${j * 40}ms"><dt>${r[0]}</dt><dd>${esc(r[1])}</dd></div>`).join('');
+  $('#edOut').innerHTML = (onMac() ? [] : [['Version', e.v + ', from its makers\' own download']]).concat(e.rows).map((r, j) => `<div style="animation-delay:${j * 40}ms"><dt>${r[0]}</dt><dd>${esc(r[1])}</dd></div>`).join('');
 }
 $('#edPick').addEventListener('change', (e) => edDraw(+e.target.value));
-edDraw(0);
+osDraw.push(edPicks);
+edPicks();
 
 /* ---------- F6: Ctrl+K, and Pulse */
 const CMDS = [

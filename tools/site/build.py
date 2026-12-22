@@ -14,16 +14,17 @@ GROUPS = [
      ['Projects first', 'New or existing', 'Projects at `NAME.localhost`', 'HTTPS, locally', '.htaccess, when you need it']),
     ('Versions and tools', 'Exactly the versions you want, from their makers, side by side, switched without touching PATH.',
      ['Only what you pick', 'Official builds, checked', 'Versions side by side', 'Per-project versions', 'PATH, only if you want', 'Your own builds', 'Up to date by itself']),
-    ('Portable, free and yours', 'One folder that is the whole kit: on your PC, or on a USB stick that works on any PC.',
-     ['Free, and yours', 'Portable or installed', 'Your editor, in the kit', 'In the tray, from sign-in']),
-    ('Services, databases and debugging', 'Databases, mail, a cache and a debugger that run quietly on this PC only, and say why when a port is taken.',
+    ('Portable, free and yours', 'One folder that is the whole kit: on your PC or Mac, or on a USB stick that works on any other.',
+     ['Free, and yours', 'Portable or installed', 'Your editor, in the kit', 'In the tray, from sign-in', 'Light and dark']),
+    ('Services, databases and debugging', 'Databases, mail, a cache and a debugger that run quietly on this computer only, and say why when a port is taken.',
      ['Services that stay quiet', 'Your databases, in the browser', 'A Redis-compatible cache', 'Mail that never leaves', 'Step debugging']),
     ('Pulse, Ctrl+K and sharing', 'See what your projects are doing, do anything by typing, and show your work to a phone or the world.',
      ['Pulse', 'Ctrl+K', 'Share it', 'A window and a command line']),
 ]
 SELL = {
-    'Stacks': 'A whole stack in one go, and the same one on a teammate\'s PC.',
-    'Every tool': 'Each one from its makers\' own downloads, pinned to a SHA-256 before it\'s unpacked.',
+    'Stacks': 'A whole stack in one go, and the same one on a teammate\'s computer.',
+    'Every tool': 'On Windows, each one from its makers\' own downloads, pinned to a SHA-256 before it\'s unpacked.',
+    'On a Mac': 'The same OWN DevKit as a Mac app, and what\'s different there.',
     'Set up for you': 'Each tool arrives configured the way a developer would set it up, with nothing to edit.',
     'The command line': 'Everything the window does, typed: `own` for scripts and terminals.',
     'Backups': 'Every project and its database, on your schedule, restorable file by file.',
@@ -156,6 +157,8 @@ def build_index(src):
         items.append(ix.item(name, f'{vers}, from {frm}'))
     ix.part('Every tool', SELL['Every tool'], items)
 
+    ix.part('On a Mac', SELL['On a Mac'], [ix.item(re.sub(r'\*\*', '', t), s) for t, s in mac_table(src)])
+
     rows = table(details(src, 'How each is set up for you'))[1:]
     ix.part('Set up for you', SELL['Set up for you'], [ix.item(t, s) for t, s in rows])
 
@@ -213,6 +216,17 @@ def tools_table(src):
     return '\n'.join(out), count
 
 
+def mac_table(src):
+    """README's "On a Mac": [(what, how it is there)]."""
+    return [(r[0], re.sub(r'\]\((\.github/[^)]+)\)', r'](https://github.com/zaimzamzuri/own-devkit/blob/main/\1)', r[1])) for r in table(section(src, 'On a Mac'))[1:]]
+
+
+def mac_count():
+    """The tools the Mac's list has to pick from: no helpers, and Xdebug, which comes inside its PHP."""
+    tools = json.loads((REPO / 'internal/catalog/catalog-mac.json').read_text(encoding='utf-8'))['tools']
+    return len([t for t in tools if t['name'] not in ('dotnet', 'cloudflared')]) + 1
+
+
 def faq_jsonld(page):
     sec = re.search(r'<section[^>]*id="faq".*?</section>', page, re.S).group(0)
     qs = []
@@ -235,6 +249,8 @@ def main():
     page = (HERE / 'template.html').read_text(encoding='utf-8')
     page = (page.replace('{{FEATURE_COUNT}}', str(total)).replace('{{PART_COUNT}}', str(nparts))
                 .replace('{{TOOL_COUNT}}', str(tcount)).replace('{{TOOLS_ROWS}}', trows)
+                .replace('{{MAC_ROWS}}', '\n'.join(f'<tr><th scope="row">{inline(t)}</th><td>{inline(s)}</td></tr>' for t, s in mac_table(src)))
+                .replace('{{MAC_COUNT}}', str(mac_count()))
                 .replace('{{VERSION}}', ver).replace('{{FEATURES}}', feats))
     page = page.replace('{{FAQ_JSONLD}}', faq_jsonld(page))
     left = re.findall(r'\{\{[A-Z_]+\}\}', page)
