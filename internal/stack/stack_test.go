@@ -223,6 +223,11 @@ func TestCaddyfile(t *testing.T) {
 			t.Errorf("Caddyfile lacks %q:\n%s", want, c)
 		}
 	}
+	// hidden files: nobody's to read, in the three it serves itself (one is
+	// shared too), but a dev server answers for its own
+	if n := strings.Count(c, "respond @hidden 404"); n != 4 {
+		t.Errorf("hidden files are kept back %d times, not 4:\n%s", n, c)
+	}
 	if c := caddyfile("/d", 8080, 0, []webSite{{Name: "x", Host: "x.localhost", Serve: "static", Root: "/w/x"}}, nil, nil); !strings.Contains(c, "http://x.localhost:8080 {") || !strings.Contains(c, "default_bind 127.0.0.1") || strings.Contains(c, "php_fastcgi") || !strings.Contains(c, "auto_https off") {
 		t.Errorf("no PHP, port 8080:\n%s", c)
 	}
@@ -407,7 +412,7 @@ func TestApache(t *testing.T) {
 		t.Errorf("httpd.conf serves more than it should:\n%s", conf)
 	}
 	c := caddyfile("/dk/data/caddy", 80, 0, sites, php, nil)
-	if !strings.Contains(c, "http://blog.localhost {") || !strings.Contains(c, "reverse_proxy 127.0.0.1:3104") || strings.Contains(c, "php_fastcgi") {
+	if !strings.Contains(c, "http://blog.localhost {") || !strings.Contains(c, "respond @hidden 404\n\tencode gzip\n\treverse_proxy 127.0.0.1:3104") || strings.Contains(c, "php_fastcgi") {
 		t.Errorf("Caddy doesn't hand blog to Apache:\n%s", c)
 	}
 	s, _ := OpenAt(t.TempDir(), true)

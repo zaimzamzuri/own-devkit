@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -126,8 +127,28 @@ func (s *Stack) startWeb(dir string, port int) error {
 	if err := os.WriteFile(filepath.Join(data, "Caddyfile"), []byte(caddyfile(data, port, https, sites, workers, tools)), 0o644); err != nil {
 		return err
 	}
-	return s.spawn("caddy", []string{"XDG_DATA_HOME=" + data, "XDG_CONFIG_HOME=" + data}, filepath.Join(dir, "caddy"+exeSuffix),
-		"run", "--config", filepath.Join(data, "Caddyfile"), "--adapter", "caddyfile")
+	noPHP := s.phpAnswers(versions, workers)
+	if err := s.spawn("caddy", []string{"XDG_DATA_HOME=" + data, "XDG_CONFIG_HOME=" + data}, filepath.Join(dir, "caddy"+exeSuffix),
+		"run", "--config", filepath.Join(data, "Caddyfile"), "--adapter", "caddyfile"); err != nil {
+		return err
+	}
+	return noPHP
+}
+
+// phpAnswers waits until every PHP's workers answer: a page asked for
+// sooner would only show an error, and a new PHP takes a few seconds the
+// first time, while the system looks it over. If one never does, the
+// other projects run all the same.
+func (s *Stack) phpAnswers(versions []string, workers map[string][]string) error {
+	for _, v := range versions {
+		for _, addr := range workers[v] {
+			port, _ := strconv.Atoi(addr[strings.LastIndex(addr, ":")+1:])
+			if !waitPort(context.Background(), port, 20*time.Second) {
+				return fmt.Errorf("PHP %s isn't answering, so its projects can't be shown: see its log in %s", v, filepath.Join(s.Root, "logs"))
+			}
+		}
+	}
+	return nil
 }
 
 // RefreshWeb has the web server pick up projects as they are now (a dev
@@ -194,8 +215,12 @@ func caddyfile(data string, port, https int, sites []webSite, php map[string][]s
 	}
 	logTo := fmt.Sprintf("\tlog {\n\t\toutput file %s {\n\t\t\troll_size 10MiB\n\t\t\troll_keep 2\n\t\t}\n\t\tformat json\n\t}\n", q(filepath.Join(data, "access.log")))
 	handle := func(b *strings.Builder, w webSite) {
-		switch {
-		case w.Apache > 0:
+		if w.Serve != "proxy" {
+			// .env, .git and the like are nobody's to read, least of all
+			// through a public link
+			b.WriteString("\t@hidden {\n\t\tpath */.*\n\t\tnot path /.well-known/*\n\t}\n\trespond @hidden 404\n")
+		}
+		if w.Apache > 0 {
 			// Apache serves it (its .htaccess rules work), told by the
 			// X-Forwarded headers Caddy adds how the visit came
 			fmt.Fprintf(b, "\tencode gzip\n\treverse_proxy 127.0.0.1:%d\n", w.Apache)

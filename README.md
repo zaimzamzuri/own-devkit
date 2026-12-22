@@ -286,7 +286,7 @@ own add php 8.4             install a version (the newest 8.4)
 own use php 8.3             switch the version in use
 own remove php 8.3.30       remove a version
 own path php on             put PHP on PATH for every new terminal (off to undo)
-own start mariadb           start, stop or restart a service
+own start mariadb caddy     start, stop or restart services
 own port mariadb 3307       give a service another port
 own status                  which services are running
 own shell                   a shell with this folder's own.toml versions first on PATH

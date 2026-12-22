@@ -5,7 +5,7 @@
 //	own use php 8.3             switch the version in use
 //	own remove php 8.3.30       remove a version
 //	own path php on             put PHP on PATH for every new terminal (off to undo)
-//	own start mariadb           start, stop or restart a service
+//	own start mariadb caddy     start, stop or restart services
 //	own status                  which services are running
 //	own shell                   a shell with this folder's own.toml versions first on PATH
 //	own env                     the PATH that own shell would use, to paste into scripts
@@ -128,21 +128,26 @@ func run(args []string) error {
 			fmt.Printf("%s is off PATH\n", t.Title)
 		}
 	case "start", "stop", "restart":
-		t, err := tool()
-		if err != nil {
-			return err
+		if len(args) < 2 {
+			return errors.New("which services? (own status shows them)")
 		}
-		if args[0] != "start" {
-			if err := st.Stop(ctx, t); err != nil && args[0] == "stop" {
+		for _, name := range args[1:] {
+			t, err := catalog.Get(strings.ToLower(name))
+			if err != nil {
 				return err
 			}
-		}
-		if args[0] != "stop" {
-			if err := st.Start(ctx, t); err != nil {
-				return err
+			if args[0] != "start" {
+				if err := st.Stop(ctx, t); err != nil && args[0] == "stop" {
+					return err
+				}
 			}
+			if args[0] != "stop" {
+				if err := st.Start(ctx, t); err != nil {
+					return err
+				}
+			}
+			fmt.Printf("%s: %s\n", t.Title, map[bool]string{true: "running. " + st.State(t).Note, false: "stopped"}[st.State(t).Running])
 		}
-		fmt.Printf("%s: %s\n", t.Title, map[bool]string{true: "running. " + st.State(t).Note, false: "stopped"}[st.State(t).Running])
 	case "port":
 		t, err := tool()
 		if err != nil {
