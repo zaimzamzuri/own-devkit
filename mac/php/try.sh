@@ -16,6 +16,10 @@ for f in "$b/php" "$b/php-fpm" "$b"/ext/*.so; do
   codesign --verify --strict "$f"
   more=$(otool -L "$f" | tail -n +2 | awk '{print $1}' | grep -vE '^(/usr/lib/|/System/)' || true)
   if [ -n "$more" ]; then echo "$(basename "$f") needs $more"; bad=1; fi
+  # a function only newer systems have would crash PHP on an older one; the
+  # three left out are asked for first, and only used where they're there
+  more=$(nm -mu "$f" 2>/dev/null | grep 'weak external' | grep -vE ' (__Z.*|__availability_version_check|_dispatch_once_f|_voucher_mach_msg_set) ' | tr '\n' ' ' || true)
+  if [ -n "$more" ]; then echo "$(basename "$f") may miss $more"; bad=1; fi
   echo "$(basename "$f"): $(vtool -show-build "$f" | grep -E 'minos|sdk' | tr -s ' \n' ' ')"
 done
 [ $bad = 0 ]

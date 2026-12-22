@@ -72,7 +72,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.look.outputs.builds) }}
     name: MariaDB ${{ matrix.version }}
-    runs-on: macos-15
+    runs-on: macos-latest # the one with the most machines: the others can take hours to get
     timeout-minutes: 180
     env:
       VERSION: ${{ matrix.version }}
