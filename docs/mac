@@ -14,8 +14,10 @@
 #
 # Your tools, databases and settings are in ~/.own-devkit, your projects in
 # ~/Sites (or a folder you choose). To remove OWN DevKit, see the README:
-# https://github.com/zaimzamzuri/own-devkit#install
+# https://github.com/zaimzamzuri/own-devkit#on-a-mac
 #
+#   --portable=FOLDER  a kit on a drive of its own: OWN DevKit, your tools,
+#                    databases and projects, all in this folder
 #   --version=X.Y.Z  this release, instead of the latest
 #   --from=FOLDER    take the zip and SHA256SUMS from a folder, to test a build
 #                    before release (with --version)
@@ -33,12 +35,13 @@ stop() { echo "$RED$NAME: $1$PLAIN" >&2; exit 1; }
 # main runs only once the whole file is here: half a download does nothing.
 main() {
   set -eu
-  from='' to='' open=1 version=''
+  from='' to='' open=1 version='' portable=0
   for a in "$@"; do
     case "$a" in
       --version=*) version=${a#*=}; version=${version#v} ;;
       --from=*) from=${a#*=} ;;
       --to=*) to=${a#*=} ;;
+      --portable=*) to=${a#*=} portable=1 ;;
       --no-open) open=0 ;;
       *) stop "there's no option $a." ;;
     esac
@@ -82,10 +85,20 @@ main() {
   dir=${to:-/Applications}
   if [ -z "$to" ] && [ ! -w "$dir" ]; then dir=$HOME/Applications; fi
   mkdir -p "$dir"
+  dir=$(cd "$dir" && pwd -P)
+  if [ $portable = 1 ]; then
+    # databases need links and permissions, which only the Mac's own formats keep
+    kind=$(mount | sed -n "s|^$(df -P "$dir" | awk 'NR == 2 {print $1}') on .* (\([a-z0-9_]*\)[,)].*|\1|p")
+    case "$kind" in
+      apfs | hfs) ;;
+      *) stop "that drive is formatted as ${kind:-something else}. A kit on a Mac needs a drive in the Mac's own format, APFS: Disk Utility can erase a drive to it." ;;
+    esac
+    touch "$dir/portable.txt"
+  fi
   app="$dir/$NAME.app"
 
   # An open one is asked to quit. Its services and projects run on.
-  running() { pgrep -U "$(id -u)" -f "^$app/Contents/MacOS/" || true; }
+  running() { pgrep -U "$(id -u)" -f "^$(echo "$app" | sed 's/[][\.*^$()+?{}|]/\\&/g')/Contents/MacOS/" || true; }
   if [ -n "$(running)" ]; then
     ok "It's open, so closing it for a moment"
     # shellcheck disable=SC2046 # one number per process
@@ -104,7 +117,9 @@ main() {
 
   if [ $open = 1 ]; then open "$app"; ok "Opened"; fi
   echo
-  if [ $new = 1 ]; then
+  if [ $portable = 1 ]; then
+    echo "  This kit is all in $dir: open $NAME from there, on any Mac you plug it into."
+  elif [ $new = 1 ]; then
     echo "  Next: pick what you need in its window, or drop a project folder in."
   else
     echo "  It's up to date. Your tools and projects are where you left them."

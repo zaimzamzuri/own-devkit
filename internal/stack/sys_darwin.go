@@ -14,12 +14,19 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// kitFolder is where the kit lives: ~/.own-devkit. Not in Library's
-// "Application Support": the space in that name breaks scripts that pip,
-// npm and other tools write. OWN_DEVKIT_HOME is for another one (tests).
+// kitFolder is where the kit lives: next to the app when a file called
+// portable.txt is there, else ~/.own-devkit. Not in Library's "Application
+// Support": the space in that name breaks scripts that pip, npm and other
+// tools write. OWN_DEVKIT_HOME is for another one (tests). The window
+// (mac/DevKit.swift) finds it the same way.
 func kitFolder() (root string, portable bool, err error) {
 	if d := os.Getenv("OWN_DEVKIT_HOME"); filepath.IsAbs(d) {
 		return filepath.Clean(d), false, nil
+	}
+	if exe, err := os.Executable(); err == nil {
+		if dir := portableKit(exe); dir != "" {
+			return dir, true, nil
+		}
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {

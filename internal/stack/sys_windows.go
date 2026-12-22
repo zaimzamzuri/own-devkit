@@ -23,8 +23,7 @@ func kitFolder() (root string, portable bool, err error) {
 	if err != nil {
 		return "", false, err
 	}
-	dir := filepath.Dir(exe)
-	if _, err := os.Stat(filepath.Join(dir, "portable.txt")); err == nil {
+	if dir := portableKit(exe); dir != "" {
 		return dir, true, nil
 	}
 	base := os.Getenv("LOCALAPPDATA")

@@ -452,3 +452,43 @@ func TestWordPressAndXdebug(t *testing.T) {
 		t.Errorf("a second time: %s", did)
 	}
 }
+
+// A portable kit is found by each of its programs, wherever they are in it.
+func TestPortableKit(t *testing.T) {
+	kit := filepath.Join(t.TempDir(), "My Kit")
+	for _, p := range []string{"own", "bin/own", "OWN DevKit.app/Contents/Helpers/own", "OWN DevKit.app/Contents/MacOS/OWN DevKit"} {
+		exe := filepath.Join(kit, filepath.FromSlash(p))
+		os.MkdirAll(filepath.Dir(exe), 0o755)
+		os.Remove(filepath.Join(kit, "portable.txt"))
+		if got := portableKit(exe); got != "" {
+			t.Errorf("without portable.txt, %s is in %q", p, got)
+		}
+		os.WriteFile(filepath.Join(kit, "portable.txt"), nil, 0o644)
+		if got := portableKit(exe); got != kit {
+			t.Errorf("%s is in %q", p, got)
+		}
+	}
+	// a tool in the kit isn't one of its programs
+	if got := portableKit(filepath.Join(kit, "tools", "php", "8.4.1", "php")); got != "" {
+		t.Errorf("a tool found a kit: %q", got)
+	}
+	for _, portable := range []bool{true, false} {
+		s, err := OpenAt(kit, portable)
+		if err != nil {
+			t.Fatal(err)
+		}
+		env, _, err := s.Env(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		first := false
+		for _, e := range env {
+			if k, v, _ := strings.Cut(e, "="); strings.EqualFold(k, "PATH") {
+				first = strings.HasPrefix(v, filepath.Join(kit, "bin")+string(os.PathListSeparator))
+			}
+		}
+		if first != portable {
+			t.Errorf("portable %v, and own first on PATH: %v", portable, first)
+		}
+	}
+}

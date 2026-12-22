@@ -186,7 +186,11 @@ function render() {
 // shortPath keeps a long folder readable: its drive and last two parts.
 function shortPath(p) { const sep = p.includes('\\') ? '\\' : '/'; const parts = p.split(sep); return parts.length > 4 ? parts[0] + sep + '…' + sep + parts.slice(-2).join(sep) : p; }
 
-function kitDrive(root) { return (root.match(/^[A-Za-z]:\\/) || [root])[0] + ' kit'; }
+// kitDrive: E:\ kit, and on a Mac, the drive's or the folder's name.
+function kitDrive(root) {
+  const m = root.match(/^[A-Za-z]:\\/) || root.match(/^\/Volumes\/([^/]+)/);
+  return (m ? m[1] || m[0] : root.split(/[\\/]/).pop()) + ' kit';
+}
 
 function navBtn(view, label, icon, n, extra) {
   return h('button', { class: S.view === view ? 'nav on' : 'nav', 'aria-current': S.view === view ? 'page' : null, onclick: () => go(view) },
@@ -503,7 +507,7 @@ function drawFeeds() {
 function kitPage() {
   const tabs = [['editors', 'Editors'], ['tools', 'Tools'], ['stacks', 'Stacks'], ['you', 'You']];
   return [h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'My kit'),
-    h('p', {}, onMac() ? 'Your tools, editors and identity. Official builds, each checked against a SHA-256 pinned in this release; PHP and MariaDB, which have none for Macs, are built from their own source.'
+    h('p', {}, onMac() ? (S.d.portable ? 'Your tools, databases, Git identity and projects, all in this folder. Plug its drive into another Mac and open OWN DevKit there. ' : 'Your tools, editors and identity. ') + 'Official builds, each checked against a SHA-256 pinned in this release; PHP and MariaDB, which have none for Macs, are built from their own source.'
       : S.d.portable ? 'Your editors with their extensions, your tools, your Git identity and your projects, all in this folder. Plug it into any Windows PC and open OWN DevKit: nothing to install, nothing left behind.'
       : 'Your editors, tools and identity. Official builds, each checked against a SHA-256 pinned in this release.'))),
   h('div', { class: 'tabs', role: 'tablist', style: { marginBottom: '16px' } }, tabs.map(([id, t]) => h('button', { class: S.kit === id ? 'tab on' : 'tab', role: 'tab', 'aria-selected': S.kit === id ? 'true' : 'false', onclick: () => { S.kit = id; render(); } }, t))),
@@ -652,12 +656,12 @@ function youTab() {
   api('GET', '/api/git/identity').then((r) => { name.value = r.name || ''; email.value = r.email || ''; }).catch(() => {});
   return [h('div', { class: 'split' },
     h('section', { class: 'panel' }, h('h2', {}, 'Who you are, to Git'),
-      h('p', { class: 'small muted' }, S.d.portable ? 'Kept in the kit (data\\git\\gitconfig), so your commits are yours on any PC; the PC\'s own Git settings are left alone.' : `Your Git name and email on this ${pc()}.`),
+      h('p', { class: 'small muted' }, S.d.portable ? `Kept in the kit (${onMac() ? 'data/git/gitconfig' : 'data\\git\\gitconfig'}), so your commits are yours on any ${pc()}; the ${pc()}'s own Git settings are left alone.` : `Your Git name and email on this ${pc()}.`),
       h('div', { class: 'field' }, h('label', {}, 'Name'), name), h('div', { class: 'field' }, h('label', {}, 'Email'), email),
       h('button', { class: 'btn primary', onclick: () => act(api('POST', '/api/git/identity', { name: name.value, email: email.value }), 'Saved') }, 'Save')),
     h('section', { class: 'panel' }, h('h2', {}, 'Where it lives'), h('p', {}, h('code', {}, S.d.root)),
       h('p', { class: 'small muted' }, S.d.portable ? 'Portable: everything is in this folder. Terminals and editors opened from here get your tools, your Git identity and your editor\'s settings.' + (S.d.noLinks ? ' This drive can\'t hold folder links (exFAT or FAT32), so PATH names each version itself; that\'s fine.' : '')
-        : onMac() ? 'Installed for you, no administrator needed: your tools, databases and settings are all in this folder.'
+        : onMac() ? 'Installed for you, no administrator needed: your tools, databases and settings are all in this folder. For a kit on a drive of its own, see the README.'
           : 'Installed for you, with no admin rights. For a portable kit, put OWN DevKit in a folder with an empty portable.txt beside it.'),
       h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: () => act(api('POST', '/api/open', { what: 'root' })) }, 'Open folder'), h('button', { class: 'btn sm', onclick: () => act(api('POST', '/api/open', { what: 'logs' })) }, 'Open logs'))))];
 }
@@ -750,7 +754,7 @@ function desktopPanel(d) {
     h('p', { class: 'small muted' }, onMac() ? 'In the menu bar, backups keep their schedule and what you run keeps running. Click its icon there, or open OWN DevKit again, to see the window; its menu backs up, stops everything or quits.'
       : 'In the tray, backups keep their schedule and what you run keeps running. Click the tray icon, or start OWN DevKit again, to open the window; its menu backs up, stops everything or quits.'),
     h('div', { class: 'row' }, toggle(!!dk.startWithWindows, onMac() ? 'Open when you sign in' : 'Start with Windows', (on) => act(api('POST', '/api/desktop', { startWithWindows: on }), on ? `OWN DevKit starts in the ${tray()} when you sign in` : onMac() ? 'OWN DevKit no longer opens when you sign in' : 'OWN DevKit no longer starts with Windows'))),
-    h('p', { class: 'small muted', style: { marginBottom: 0 } }, `It starts in the ${tray()} when you sign in, with the services you set to start with it.${d.portable && !onMac() ? ' From a USB stick, it starts when the stick is in; on another drive letter, it finds itself again the next time you open it.' : ''}${dk.other ? ` Turning it on replaces the other OWN DevKit set to ${onMac() ? 'open at sign-in' : 'start with Windows'} (${dk.other}).` : ''}`));
+    h('p', { class: 'small muted', style: { marginBottom: 0 } }, `It starts in the ${tray()} when you sign in, with the services you set to start with it.${!d.portable ? '' : onMac() ? ' From an external drive, it opens only if the drive is there when you sign in.' : ' From a USB stick, it starts when the stick is in; on another drive letter, it finds itself again the next time you open it.'}${dk.other ? ` Turning it on replaces the other OWN DevKit set to ${onMac() ? 'open at sign-in' : 'start with Windows'} (${dk.other}).` : ''}`));
 }
 
 function settingsPage() {

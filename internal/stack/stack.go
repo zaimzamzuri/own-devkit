@@ -105,8 +105,31 @@ type Settings struct {
 	TrayTold bool `json:"trayTold,omitempty"`
 }
 
-// Open finds the root (on Windows, portable if portable.txt is next to the
-// program) and reads its settings.
+// portableKit is the folder a program is in, when that's a portable kit: a
+// file called portable.txt is there ("" otherwise). KIT\own.exe and
+// KIT\bin\own.exe are in KIT; so is KIT/OWN DevKit.app and all that's in it.
+func portableKit(exe string) string {
+	dir := filepath.Dir(exe)
+	kits := []string{dir}
+	if strings.EqualFold(filepath.Base(dir), "bin") {
+		kits = append(kits, filepath.Dir(dir))
+	}
+	for d := dir; d != filepath.Dir(d); d = filepath.Dir(d) {
+		if strings.HasSuffix(d, ".app") {
+			kits = append(kits, filepath.Dir(d))
+			break
+		}
+	}
+	for _, k := range kits {
+		if fileExists(filepath.Join(k, "portable.txt")) {
+			return k
+		}
+	}
+	return ""
+}
+
+// Open finds the root (portable if portable.txt is next to the program) and
+// reads its settings.
 func Open() (*Stack, error) {
 	root, portable, err := kitFolder()
 	if err != nil {
@@ -593,6 +616,9 @@ func (s *Stack) Env(dir string) ([]string, []string, error) {
 		return nil, nil, err
 	}
 	var paths, notes []string
+	if s.Portable { // own itself: an installed one is on PATH already
+		paths = append(paths, filepath.Join(s.Root, "bin"))
+	}
 	// the versions OWN DevKit picked for a project in the projects folder
 	var pins map[string]string
 	if set := s.Settings(); strings.EqualFold(filepath.Clean(filepath.Dir(dir)), filepath.Clean(set.Projects)) {

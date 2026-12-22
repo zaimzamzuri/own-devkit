@@ -11,7 +11,13 @@ import WebKit
 let appName = "OWN DevKit"
 let env = ProcessInfo.processInfo.environment
 let arguments = CommandLine.arguments
-let kit = env["OWN_DEVKIT_HOME"].map { URL(fileURLWithPath: $0) } ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".own-devkit")
+// The kit's folder, found as kitFolder does (internal/stack/sys_darwin.go).
+let kit: URL = {
+    if let d = env["OWN_DEVKIT_HOME"] { return URL(fileURLWithPath: d) }
+    let here = Bundle.main.bundleURL.deletingLastPathComponent()
+    if FileManager.default.fileExists(atPath: here.appendingPathComponent("portable.txt").path) { return here }
+    return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".own-devkit")
+}()
 
 // ------------------------------------------------------------------ the program that does the work
 
