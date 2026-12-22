@@ -56,8 +56,9 @@ func fpmConf(log, addr string) string {
 	return "; Written by OWN DevKit each time the web server starts.\n" +
 		"[global]\nerror_log = " + log + "\n" +
 		"[www]\nlisten = " + addr + "\nlisten.allowed_clients = 127.0.0.1\n" +
-		// none until a page is asked for; then up to ten at once
-		"pm = ondemand\npm.max_children = 10\npm.process_idle_timeout = 60s\n" +
+		// four are ready for the next pages (2.5 MB each), up to 32 work at
+		// once; not "ondemand", where a page can wait for a long one to end
+		"pm = dynamic\npm.max_children = 32\npm.start_servers = 4\npm.min_spare_servers = 4\npm.max_spare_servers = 8\n" +
 		"clear_env = no\ncatch_workers_output = yes\ndecorate_workers_output = no\n"
 }
 

@@ -106,7 +106,8 @@ func apacheConf(a apacheBuild, data, logs string, sites []webSite, workers map[s
 	for _, v := range versions {
 		fmt.Fprintf(&b, "\n<Proxy \"balancer://php-%s/\">\n", v)
 		for _, addr := range workers[v] {
-			fmt.Fprintf(&b, "\tBalancerMember \"fcgi://%s\"\n", addr)
+			// what a page sends bit by bit (live updates) goes on at once
+			fmt.Fprintf(&b, "\tBalancerMember \"fcgi://%s\" flushpackets=auto\n", addr)
 		}
 		b.WriteString("</Proxy>\n")
 	}
@@ -115,7 +116,8 @@ func apacheConf(a apacheBuild, data, logs string, sites []webSite, workers map[s
 			continue
 		}
 		fmt.Fprintf(&b, "\n# %s\nListen 127.0.0.1:%d\n<VirtualHost 127.0.0.1:%d>\n\tServerName %s\n\tDocumentRoot %s\n", w.Name, w.Apache, w.Apache, w.Host, q(w.Root))
-		fmt.Fprintf(&b, "\t<Directory %s>\n\t\tOptions FollowSymLinks\n\t\tAllowOverride All\n\t\tRequire all granted\n\t</Directory>\n", q(w.Root))
+		// PHP sees a login header (Authorization) too, as from Caddy
+		fmt.Fprintf(&b, "\t<Directory %s>\n\t\tOptions FollowSymLinks\n\t\tAllowOverride All\n\t\tCGIPassAuth On\n\t\tRequire all granted\n\t</Directory>\n", q(w.Root))
 		fmt.Fprintf(&b, "\t<FilesMatch \"\\.php$\">\n\t\tSetHandler \"proxy:balancer://php-%s/\"\n\t</FilesMatch>\n</VirtualHost>\n", w.PHP)
 	}
 	return b.String()

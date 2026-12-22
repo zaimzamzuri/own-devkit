@@ -391,8 +391,8 @@ func TestApache(t *testing.T) {
 	conf := apacheConf(build, "/dk/data/apache", "/dk/logs", sites, php, func(m string) bool { return m != "remoteip" })
 	for _, want := range []string{`ServerRoot "/dk/tools/apache/2.4.71"`, `LoadModule rewrite_module "/dk/tools/apache/2.4.71/modules/mod_rewrite.so"`,
 		`LoadModule proxy_fcgi_module "/dk/tools/apache/2.4.71/modules/mod_proxy_fcgi.so"`, `TypesConfig "/dk/tools/apache/2.4.71/conf/mime.types"`,
-		"Listen 127.0.0.1:3104", "<VirtualHost 127.0.0.1:3104>", "ServerName blog.localhost", "AllowOverride All", `SetEnvIf X-Forwarded-Proto "^https$" HTTPS=on`,
-		"<Proxy \"balancer://php-8.4.28/\">\n\tBalancerMember \"fcgi://127.0.0.1:9100\"", `SetHandler "proxy:balancer://php-8.4.28/"`,
+		"Listen 127.0.0.1:3104", "<VirtualHost 127.0.0.1:3104>", "ServerName blog.localhost", "AllowOverride All\n\t\tCGIPassAuth On", `SetEnvIf X-Forwarded-Proto "^https$" HTTPS=on`,
+		"<Proxy \"balancer://php-8.4.28/\">\n\tBalancerMember \"fcgi://127.0.0.1:9100\" flushpackets=auto", `SetHandler "proxy:balancer://php-8.4.28/"`,
 		"ProxyFCGIBackendType GENERIC", `SCRIPT_FILENAME "$1"`, "Require all denied"} {
 		if !strings.Contains(conf, want) {
 			t.Errorf("httpd.conf lacks %q:\n%s", want, conf)
