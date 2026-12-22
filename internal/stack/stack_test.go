@@ -319,7 +319,7 @@ func TestDBToolsAndHTTPS(t *testing.T) {
 			t.Errorf("phpMyAdmin's config lacks %q:\n%s", want, b)
 		}
 	}
-	if strings.Contains(string(b), "5432") {
+	if strings.Contains(string(b), "'5432'") { // (its random secret may have those digits)
 		t.Error("phpMyAdmin was given PostgreSQL")
 	}
 	// phpMyAdmin runs on the newest PHP it supports
