@@ -24,6 +24,16 @@ cp -R buildroot/license/. "$n/licenses/"
   echo "The sources of the parts under the LGPL ($LGPL) are on the release this file came from."
 } > "$n/BUILT.txt"
 cat "$n/BUILT.txt"
+# every part comes with its licence: StaticPHP doesn't find its own copies of
+# these, so they come from their sources
+for x in bzip2:LICENSE gmp:COPYING.LESSERv3 icu:LICENSE postgresql:COPYRIGHT zlib:LICENSE; do
+  l="$n/licenses/${x%%:*}_LICENSE.txt"
+  [ -s "$l" ] || cp "source/${x%%:*}/${x#*:}" "$l"
+done
+echo 'SQLite is in the public domain: https://www.sqlite.org/copyright.html' > "$n/licenses/sqlite_LICENSE.txt"
+for x in $(sed -n '/^From:/,/^$/p' "$n/BUILT.txt" | awk '/^  /{print $1}'); do
+  [ -s "$n/licenses/${x}_LICENSE.txt" ] || { echo "no licence text for $x"; exit 1; }
+done
 ls -la sources "$n/licenses"
 for f in "$n/php" "$n/php-fpm" "$n"/ext/*.so; do
   if [ -f "$f" ]; then codesign --force --sign - "$f"; fi
