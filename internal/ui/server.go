@@ -4,6 +4,7 @@
 package ui
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
@@ -90,12 +91,19 @@ func (s *Server) routes() http.Handler {
 	m := http.NewServeMux()
 	static, _ := fs.Sub(webFS, "web")
 	files := http.FileServer(http.FS(static))
+	page, _ := fs.ReadFile(static, "index.html")
 	m.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		// The first visit brings the token in the address; it becomes a
 		// cookie only this window has.
 		if t := r.URL.Query().Get("t"); t != "" && subtle.ConstantTimeCompare([]byte(t), []byte(s.token)) == 1 {
 			http.SetCookie(w, &http.Cookie{Name: "devkit", Value: s.token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
 			http.Redirect(w, r, "/", http.StatusFound)
+			return
+		}
+		if r.URL.Path == "/" { // the page starts with its look on, so nothing flashes
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Header().Set("Cache-Control", "no-store")
+			w.Write(bytes.Replace(page, []byte(`<html lang="en">`), []byte(`<html lang="en" data-look="`+s.stack.Settings().Look+`">`), 1))
 			return
 		}
 		files.ServeHTTP(w, r)

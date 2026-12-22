@@ -167,7 +167,7 @@ function render() {
       h('div', { class: 'right' },
         h('button', { class: 'btn', onclick: () => go('pulse'), title: 'Pulse' }, h('span', { class: running ? 'dot ok' : 'dot' }), h('span', { class: 'mono small' }, running ? `live · ${running} running` : 'nothing running')),
         h('button', { class: 'btn', onclick: () => go('kit') }, ico('kit'), h('span', { class: 'mono small' }, d.portable ? kitDrive(d.root) : 'Installed')),
-        h('button', { class: 'btn icon', onclick: toggleTheme, title: 'Light or dark', 'aria-label': 'Light or dark' }, ico('sun')))),
+        h('button', { class: 'btn icon', onclick: toggleTheme, title: isDark() ? 'Light' : 'Dark', 'aria-label': isDark() ? 'Switch to light' : 'Switch to dark' }, ico('sun')))),
     h('div', { class: 'body' },
       h('nav', { class: 'side', 'aria-label': 'Pages' },
         navBtn('projects', 'Projects', 'folder', S.projects.length || null),
@@ -193,11 +193,28 @@ function navBtn(view, label, icon, n, extra) {
     ico(icon, 18), h('span', { class: 'grow' }, label), n ? h('span', { class: 'n' }, n) : null, extra || null);
 }
 
-function toggleTheme() {
-  const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
-  document.documentElement.dataset.theme = next;
-  try { localStorage.setItem('theme', next); } catch (_) { /* fine */ }
-  api('POST', '/api/window', { dark: next === 'dark' }).catch(() => {});
+// ---- light or dark (look.js puts it on): the owner's choice, kept in the
+// kit, or '' to follow the system. The window's title bar goes along.
+const looks = () => [['', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']];
+const isDark = () => document.documentElement.dataset.theme !== 'light';
+function setLook(look) {
+  document.documentElement.dataset.look = look;
+  wear();
+  render();
+  api('POST', '/api/window', { look, dark: isDark() }).catch((e) => toast(e.message));
+}
+bright.addEventListener('change', () => {
+  if (document.documentElement.dataset.look) return;
+  wear();
+  api('POST', '/api/window', { dark: isDark() }).catch(() => {});
+});
+const toggleTheme = () => setLook(isDark() ? 'light' : 'dark');
+
+function lookPanel() {
+  const now = document.documentElement.dataset.look || '';
+  return h('section', { class: 'panel' }, h('h2', {}, 'Look'),
+    h('div', { class: 'seg', role: 'group', 'aria-label': 'Look' }, looks().map(([id, t]) => h('button', { class: now === id ? 'on' : '', 'aria-pressed': String(now === id), onclick: () => setLook(id) }, t))),
+    h('p', { class: 'small muted', style: { marginBottom: 0 } }, `Automatic is light or dark as your ${pc()} is, and changes with it.`));
 }
 
 function banner(d) {
@@ -751,6 +768,7 @@ function settingsPage() {
       h('p', { class: 'small muted', style: { marginBottom: 0 } }, 'For WordPress permalinks and older PHP apps. Caddy stays in front (NAME.localhost, HTTPS, sharing) and hands PHP projects to Apache, which reads their .htaccess. ' + (d.apacheInKit ? 'Apache is added the first time, a 12 MB download. php_value lines in .htaccess are for mod_php, which Windows\' PHP doesn\'t have' : 'It\'s the Apache the Mac already has, so there\'s nothing to add. php_value lines in .htaccess are for mod_php, which this PHP doesn\'t have') + ': put those settings in php.ini.')),
     httpsPanel(d),
     desktopPanel(d),
+    lookPanel(),
     h('section', { class: 'panel' }, h('h2', {}, 'Updates'),
       u.dev ? h('p', { class: 'small muted' }, 'A development build, which doesn\'t update itself.') : [
         h('p', {}, u.available ? `OWN DevKit ${u.available.version} is out.` : u.error ? `Couldn't check: ${u.error}` : when ? `Up to date (checked ${when}).` : 'Not checked yet.'),
@@ -814,7 +832,7 @@ function commands() {
   }
   for (const t of macApps()) if (t.name !== S.d.editor) add('Kit', `Open projects in ${t.title}`, '', () => act(api('POST', '/api/settings', { editor: t.name }), `Projects open in ${t.title}`));
   for (const [v, t] of [['projects', 'Projects'], ['pulse', 'Pulse'], ['kit', 'My kit'], ['backups', 'Backups'], ['settings', 'Settings']]) add('Go', t, '', () => go(v));
-  add('Go', 'Light or dark', '', toggleTheme);
+  for (const [id, t] of looks()) add('Look', t, id ? '' : `as your ${pc()} is`, () => setLook(id));
   if (!(S.d.update || {}).dev) add('Go', 'Check for updates', '', () => act(api('POST', '/api/update/check', {}), 'Checked'));
   return out;
 }
@@ -857,8 +875,7 @@ document.addEventListener('keydown', (e) => {
 
 // ------------------------------------------------------------ start
 
-try { const th = localStorage.getItem('theme'); if (th) document.documentElement.dataset.theme = th; } catch (_) { /* fine */ }
-refresh().then(() => api('POST', '/api/window', { dark: document.documentElement.dataset.theme !== 'light' }).catch(() => {}));
+refresh().then(() => api('POST', '/api/window', { dark: isDark() }).catch(() => {}));
 setInterval(pollPulse, 1500);
 // Refresh every few seconds, but never under someone's fingers.
 setInterval(() => {

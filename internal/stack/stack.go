@@ -99,6 +99,8 @@ type Settings struct {
 	NoTray bool `json:"noTray,omitempty"`
 	// StartWithWindows: OWN DevKit starts in the tray when you sign in.
 	StartWithWindows bool `json:"startWithWindows,omitempty"`
+	// Look is the window's: "light", "dark", or "" to follow the system.
+	Look string `json:"look,omitempty"`
 	// TrayTold: the note that OWN DevKit stays in the tray was shown.
 	TrayTold bool `json:"trayTold,omitempty"`
 }

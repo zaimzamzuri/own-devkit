@@ -28,7 +28,7 @@ var version = "dev"
 
 // event is what this program tells the app.
 type event struct {
-	Event  string `json:"event"` // ready, trouble, tray, dark, status, note, restart
+	Event  string `json:"event"` // ready, trouble, tray, look, status, note, restart
 	URL    string `json:"url,omitempty"`
 	Text   string `json:"text,omitempty"`
 	On     bool   `json:"on"`
@@ -76,7 +76,7 @@ func main() {
 	ui.StartsWithWindows = atSignIn
 	ui.Exe = program
 	ui.SetTray = func(on bool) { say(event{Event: "tray", On: on}) }
-	ui.SetDark = func(on bool) { say(event{Event: "dark", On: on}) }
+	ui.SetLook = func(look string, dark bool) { say(event{Event: "look", Text: look}) }
 	ui.Restart = func() { say(event{Event: "restart"}) }
 
 	url, err := ui.Start(ctx, st, version)
@@ -84,6 +84,7 @@ func main() {
 		say(event{Event: "trouble", Text: "OWN DevKit couldn't start: " + err.Error()})
 		os.Exit(1)
 	}
+	say(event{Event: "look", Text: st.Settings().Look})
 	say(event{Event: "ready", URL: url, On: !st.Settings().NoTray})
 	go autostart(ctx, st)
 

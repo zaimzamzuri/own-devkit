@@ -197,9 +197,10 @@ func (d *desktop) window() bool {
 		return false
 	}
 	hwnd := uintptr(w.Window())
-	styleWindow(hwnd, mica, true)
+	look := d.st.Settings().Look
+	styleWindow(hwnd, mica, look == "dark" || look == "" && systemDark())
 	ui.Mica = mica
-	ui.SetDark = func(dark bool) { w.Dispatch(func() { setDarkTitle(hwnd, dark) }) }
+	ui.SetLook = func(_ string, dark bool) { w.Dispatch(func() { setDarkTitle(hwnd, dark) }) }
 	w.SetSize(int(width), int(height), webview2.HintNone)
 	w.Navigate(d.url)
 	d.mu.Lock()
@@ -209,7 +210,7 @@ func (d *desktop) window() bool {
 	d.mu.Lock()
 	d.w = nil
 	d.mu.Unlock()
-	ui.SetDark = func(bool) {}
+	ui.SetLook = nil
 	w.Destroy()
 	return true
 }

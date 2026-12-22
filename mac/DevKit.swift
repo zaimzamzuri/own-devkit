@@ -66,6 +66,8 @@ final class Helper {
 
 // ------------------------------------------------------------------ the app
 
+func isDark(_ a: NSAppearance) -> Bool { a.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
+
 final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     private let helper = Helper()
     private var page: URL?
@@ -74,7 +76,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     private var tray: NSStatusItem?
     private let state = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private var backup: NSMenuItem!, login: NSMenuItem!
-    private var trayOn = true, dark = true, wanted = !arguments.contains("--tray"), leaving = false
+    private var trayOn = true, look = "", wanted = !arguments.contains("--tray"), leaving = false
     private var saved: [ObjectIdentifier: URL] = [:]
 
     func applicationDidFinishLaunching(_ n: Notification) {
@@ -92,7 +94,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             showTray(e.on)
             if wanted || !e.on { show() } else { NSApp.setActivationPolicy(.accessory) }
         case "tray": showTray(e.on)
-        case "dark": dark = e.on; wear()
+        case "look": look = e.text ?? ""; wear()
         case "status":
             state.title = e.text ?? ""
             state.isHidden = state.title.isEmpty
@@ -154,8 +156,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     private func makeWindow(_ page: URL) {
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1180, height: 800), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         w.title = appName
-        w.isReleasedWhenClosed = false
+        w.titleVisibility = .hidden // the page has the name and the mark
         w.titlebarAppearsTransparent = true
+        w.backgroundColor = NSColor(name: nil) { isDark($0) ? NSColor(srgbRed: 12 / 255, green: 14 / 255, blue: 17 / 255, alpha: 1) : .white }
+        w.isReleasedWhenClosed = false
         w.minSize = NSSize(width: 760, height: 520)
         w.delegate = self
         w.center()
@@ -174,10 +178,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         wear()
     }
 
-    // wear: the title bar has the page's look, light or dark.
+    // wear: the window has the look picked in it, light or dark, or the
+    // Mac's own; the page inside sees which, and follows.
     private func wear() {
-        window?.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-        window?.backgroundColor = dark ? NSColor(srgbRed: 12 / 255, green: 14 / 255, blue: 17 / 255, alpha: 1) : .white
+        window?.appearance = look == "light" ? NSAppearance(named: .aqua) : look == "dark" ? NSAppearance(named: .darkAqua) : nil
     }
 
     // Closed, OWN DevKit is only in the menu bar, and the page's memory is
@@ -411,7 +415,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
                 did((self.tray?.menu?.items ?? []).map { $0.isSeparatorItem ? "--" : "\($0.title)\($0.isEnabled ? "" : " (off)")\($0.state == .on ? " (on)" : "")\($0.isHidden ? " (hidden)" : "")" }.joined(separator: "\n"))
             }
-        case "state": did("window \(window != nil) tray \(tray != nil) dock \(NSApp.activationPolicy() == .regular) dark \(dark) sheets \(window?.sheets.count ?? 0)")
+        case "state": did("window \(window != nil) tray \(tray != nil) dock \(NSApp.activationPolicy() == .regular) look \(look) dark \(isDark(window?.effectiveAppearance ?? NSApp.effectiveAppearance)) sheets \(window?.sheets.count ?? 0)")
         case "js":
             guard let web else { did("no window"); return }
             web.callAsyncJavaScript(w.count > 1 ? w[1] : "", arguments: [:], in: nil, in: .page) { r in

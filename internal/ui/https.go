@@ -29,7 +29,7 @@ func (s *Server) setPHPServer(r *http.Request) (any, error) {
 	}
 	return s.startJob("caddy", map[bool]string{true: "Serving PHP with Apache", false: "Serving PHP with Caddy"}[a.Apache], func(j *job, progress stack.Progress) error {
 		ctx := context.Background()
-		if a.Apache && s.stack.Active("apache") == "" {
+		if a.Apache && stack.ApacheInKit && s.stack.Active("apache") == "" {
 			s.mu.Lock()
 			j.Step = "Getting Apache"
 			s.mu.Unlock()

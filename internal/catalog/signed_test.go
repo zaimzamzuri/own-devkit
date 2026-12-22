@@ -35,7 +35,10 @@ const sum = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
 // later is a moment after the built-in list was made.
 func later(d time.Duration) time.Time {
-	at, _ := time.Parse(time.RFC3339, builtin.Generated)
+	at, ok := generatedAt(builtin.Generated)
+	if !ok {
+		panic("the built-in list has no date")
+	}
 	return at.Add(d)
 }
 

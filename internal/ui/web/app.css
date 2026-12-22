@@ -1,7 +1,7 @@
 @font-face { font-family: "Geist"; src: url("fonts/geist.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: "JetBrains Mono"; src: url("fonts/jetbrains-mono.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
 
-/* OWN DevKit's window. Dark first; light when you pick it. On Windows 11
+/* OWN DevKit's window, dark or light (look.js picks). On Windows 11
    the window is Mica (html.mica): the desktop's colour shows through,
    faintly, behind the bars. */
 :root {

@@ -12,6 +12,7 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 )
 
 var (
@@ -29,6 +30,18 @@ const (
 // micaReady says whether this Windows has Mica for apps (22H2, build 22621).
 func micaReady() bool {
 	return windows.RtlGetVersion().BuildNumber >= 22621
+}
+
+// systemDark says whether apps are dark on this Windows (Settings,
+// Personalization, Colors), which the page finds out by itself.
+func systemDark() bool {
+	k, err := registry.OpenKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`, registry.QUERY_VALUE)
+	if err != nil {
+		return false
+	}
+	defer k.Close()
+	light, _, err := k.GetIntegerValue("AppsUseLightTheme")
+	return err == nil && light == 0
 }
 
 // beforeWindow is called before the window exists: for Mica, the page's

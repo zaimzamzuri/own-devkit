@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -355,10 +356,12 @@ func (s *Server) pulse(r *http.Request) (any, error) {
 	return s.stack.Pulse().Since(since), nil
 }
 
-// SetDark tells the window to draw its title bar dark or light; the app
-// sets it. Mica: the window is Windows 11's Mica, so the page lets it show.
+// SetLook tells the window around the page what the page wears, so its title
+// bar matches: the look the owner picked ("light", "dark", or "" to follow
+// the system), and whether that's dark now. The app sets it. Mica: the
+// window is Windows 11's Mica, so the page lets it show.
 var (
-	SetDark func(bool)
+	SetLook func(look string, dark bool)
 	Mica    bool
 )
 
@@ -375,12 +378,23 @@ func (s *Server) kitRoutes(api func(string, func(*http.Request) (any, error))) {
 		return nil, s.stack.SetGitIdentity(strings.TrimSpace(a.Name), strings.TrimSpace(a.Email))
 	})
 	api("POST /api/window", func(r *http.Request) (any, error) {
-		var a struct{ Dark bool }
+		var a struct {
+			Look *string // a new choice, which is kept
+			Dark bool
+		}
 		if err := decode(r, &a); err != nil {
 			return nil, err
 		}
-		if SetDark != nil {
-			SetDark(a.Dark)
+		if a.Look != nil {
+			if !slices.Contains([]string{"", "light", "dark"}, *a.Look) {
+				return nil, errors.New("pick light, dark or automatic")
+			}
+			if err := s.stack.Update(func(st *stack.Settings) { st.Look = *a.Look }); err != nil {
+				return nil, err
+			}
+		}
+		if SetLook != nil {
+			SetLook(s.stack.Settings().Look, a.Dark)
 		}
 		return nil, nil
 	})
