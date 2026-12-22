@@ -3,6 +3,7 @@
 #   window.ps1 tell        tells every program that Windows' colours changed
 #   window.ps1 close       closes it, as its X does
 #   window.ps1 shot FILE   its picture, title bar included
+#   window.ps1 what        what runs, when there's no window
 param([string]$Do, [string]$File)
 Add-Type -TypeDefinition @'
 using System;
@@ -23,7 +24,11 @@ if ($Do -eq 'tell') {
   [void][Win]::SendMessageTimeoutW([IntPtr]0xffff, 0x1A, $none, 'ImmersiveColorSet', 2, 3000, [ref]$r)
   exit 0
 }
-$h = [Win]::FindWindowW($null, 'OWN DevKit')
+if ($Do -eq 'what') {
+  Get-Process | Where-Object { $_.ProcessName -match 'DevKit|webview' -or $_.MainWindowTitle } | Format-Table Id, ProcessName, SessionId, MainWindowTitle -AutoSize | Out-String -Width 200
+  exit 0
+}
+$h = [Win]::FindWindowW([NullString]::Value, 'OWN DevKit') # ($null would be an empty name)
 if ($h -eq $none) { 'none'; exit 0 }
 switch ($Do) {
   'title' { $v = 0; [void][Win]::DwmGetWindowAttribute($h, 20, [ref]$v, 4); $v }

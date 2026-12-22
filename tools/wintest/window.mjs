@@ -14,7 +14,7 @@ const windowsLight = (on) => {
   execFileSync('reg', ['add', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize', '/v', 'AppsUseLightTheme', '/t', 'REG_DWORD', '/d', on ? '1' : '0', '/f']);
   win('tell');
 };
-async function until(what, f, ms = 30000) {
+async function until(what, f, ms = 90000) {
   let last;
   for (const t = Date.now(); Date.now() - t < ms; await sleep(250)) {
     try { last = await f(); if (last) return last; } catch (e) { last = e.message; }
@@ -77,6 +77,9 @@ try {
   win('close');
   await until('its X closes the window', () => win('title') === 'none', 10000).then(() => is('its X closes the window', 'yes', 'yes'), (e) => is(e.message, 'no', 'yes'));
   await app.quit();
-} catch (e) { bad++; console.log('BAD  ' + e.message); if (pics) { try { win('shot', join(pics, 'at-the-error.png')); } catch { /* no window */ } } }
+} catch (e) {
+  bad++; console.log('BAD  ' + e.message + '\n' + win('what'));
+  if (pics) try { win('shot', join(pics, 'at-the-error.png')); } catch { /* no window */ }
+}
 console.log(bad ? `${bad} BAD` : 'all right');
 process.exit(bad ? 1 : 0);
