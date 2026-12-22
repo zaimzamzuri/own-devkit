@@ -98,7 +98,9 @@ main() {
   app="$dir/$NAME.app"
 
   # An open one is asked to quit. Its services and projects run on.
-  running() { pgrep -U "$(id -u)" -f "^$(echo "$app" | sed 's/[][\.*^$()+?{}|]/\\&/g')/Contents/MacOS/" || true; }
+  # shellcheck disable=SC2016 # a pattern's own characters, not a variable
+  mine="^$(echo "$app" | sed 's/[][\.*^$()+?{}|]/\\&/g')/Contents/MacOS/"
+  running() { pgrep -U "$(id -u)" -f "$mine" || true; }
   if [ -n "$(running)" ]; then
     ok "It's open, so closing it for a moment"
     # shellcheck disable=SC2046 # one number per process
