@@ -871,8 +871,8 @@ var extras = []struct {
 	}},
 	{"wpcli", func() catalog.Tool {
 		return catalog.Tool{Name: "wpcli", Title: "WP-CLI", Kind: "tool", License: "MIT", Homepage: "https://wp-cli.org", Needs: []string{"php"},
-			Description: "WordPress's command line. OWN DevKit uses it to move a WordPress site's database to and from your server: it changes the site's address everywhere in the database, PHP's serialized settings included.",
-			Bin:         []string{}, Versions: wpcli()}
+			Description: "WordPress's command line: wp, in a project's terminal. OWN DevKit uses it too, to move a WordPress site's database to and from your server: it changes the site's address everywhere in the database, PHP's serialized settings included.",
+			Bin:         []string{""}, Versions: wpcli()}
 	}},
 }
 

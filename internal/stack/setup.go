@@ -46,16 +46,23 @@ func afterInstall(ctx context.Context, t catalog.Tool, dir string) error {
 		}
 		return nil
 	case "composer":
-		// composer and composer.bat, so "composer install" works anywhere
-		// PHP is on PATH (cmd, PowerShell, Git Bash).
-		if runtime.GOOS == "windows" {
-			if err := os.WriteFile(filepath.Join(dir, "composer.bat"), []byte("@php \"%~dp0composer.phar\" %*\r\n"), 0o755); err != nil {
-				return err
-			}
-		}
-		return os.WriteFile(filepath.Join(dir, "composer"), []byte("#!/bin/sh\nphp \"$(dirname \"$0\")/composer.phar\" \"$@\"\n"), 0o755)
+		return pharCommand(dir, "composer", "composer.phar")
+	case "wpcli":
+		return pharCommand(dir, "wp", "wp-cli.phar")
 	}
 	return nil
+}
+
+// pharCommand makes composer and composer.bat (for composer.phar), say, so
+// "composer install" works anywhere PHP is on PATH (cmd, PowerShell, Git
+// Bash; a Mac's shells).
+func pharCommand(dir, name, phar string) error {
+	if runtime.GOOS == "windows" {
+		if err := os.WriteFile(filepath.Join(dir, name+".bat"), []byte("@php \"%~dp0"+phar+"\" %*\r\n"), 0o755); err != nil {
+			return err
+		}
+	}
+	return os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\nphp \"$(dirname \"$0\")/"+phar+"\" \"$@\"\n"), 0o755)
 }
 
 // gitCommand makes cmd/git for the Mac's Git, which has to be told where

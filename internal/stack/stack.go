@@ -141,6 +141,12 @@ func Open() (*Stack, error) {
 	}
 	// newer tool versions this kit took from a signed list
 	s.LoadCatalog()
+	// v0.21.0 and older put WP-CLI in without its command
+	for _, v := range s.Installed("wpcli") {
+		if dir := s.ToolDir("wpcli", v); !fileExists(filepath.Join(dir, "wp")) {
+			pharCommand(dir, "wp", "wp-cli.phar")
+		}
+	}
 	return s, nil
 }
 
