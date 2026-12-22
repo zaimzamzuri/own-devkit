@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
+	"github.com/zaimzamzuri/own-devkit/internal/files"
 )
 
 // afterInstall runs in the unpacked folder before it's moved into place.
@@ -33,7 +34,7 @@ func afterInstall(ctx context.Context, t catalog.Tool, dir string) error {
 		found, _ := filepath.Glob(filepath.Join(dir, "restic_*"))
 		for _, f := range found {
 			if strings.HasSuffix(strings.ToLower(f), ".exe") || !strings.Contains(filepath.Base(f), ".") {
-				return os.Rename(f, filepath.Join(dir, "restic"+exeSuffix))
+				return files.Move(f, filepath.Join(dir, "restic"+exeSuffix))
 			}
 		}
 		return nil

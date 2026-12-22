@@ -35,6 +35,7 @@ import (
 	"time"
 
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
+	"github.com/zaimzamzuri/own-devkit/internal/files"
 )
 
 // Stack is the tools in one root folder.
@@ -196,7 +197,7 @@ func (s *Stack) save() error {
 	if err := os.WriteFile(tmp, b, 0o644); err != nil {
 		return err
 	}
-	return os.Rename(tmp, filepath.Join(s.Root, "settings.json"))
+	return files.Move(tmp, filepath.Join(s.Root, "settings.json"))
 }
 
 func copyMap[V any](m map[string]V) map[string]V {
@@ -319,7 +320,7 @@ func (s *Stack) installBuild(ctx context.Context, t catalog.Tool, b catalog.Buil
 		return err
 	}
 	os.RemoveAll(dest)
-	if err := os.Rename(tmp, dest); err != nil {
+	if err := files.Move(tmp, dest); err != nil {
 		return err
 	}
 	if err := s.afterPlace(ctx, t, dest); err != nil {
@@ -399,7 +400,7 @@ func fetch(ctx context.Context, url, path, want string, size int64, progress Pro
 		return err
 	}
 	os.Remove(path)
-	return os.Rename(part, path)
+	return files.Move(part, path)
 }
 
 // fetchTry is one try, carrying on from part when the server sends the
@@ -782,7 +783,7 @@ func (s *Stack) un7z(ctx context.Context, archive, dir string, strip int, progre
 		return err
 	}
 	for _, e := range entries {
-		if err := os.Rename(filepath.Join(src, e.Name()), filepath.Join(dir, e.Name())); err != nil {
+		if err := files.Move(filepath.Join(src, e.Name()), filepath.Join(dir, e.Name())); err != nil {
 			return err
 		}
 	}

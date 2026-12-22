@@ -3,6 +3,8 @@ package stack
 import (
 	"os"
 	"path/filepath"
+
+	"github.com/zaimzamzuri/own-devkit/internal/files"
 )
 
 // SetupCLI keeps bin\own.exe the same as the own.exe next to the app and,
@@ -21,7 +23,7 @@ func (s *Stack) SetupCLI(src string) error {
 				return err
 			}
 			os.Remove(dst)
-			if err := os.Rename(dst+".new", dst); err != nil {
+			if err := files.Move(dst+".new", dst); err != nil {
 				return err
 			}
 		}

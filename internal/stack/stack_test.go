@@ -212,6 +212,23 @@ func TestCaddyfile(t *testing.T) {
 	if c := caddyfile("/d", 8080, 0, []webSite{{Name: "x", Host: "x.localhost", Serve: "static", Root: "/w/x"}}, nil, nil); !strings.Contains(c, "http://x.localhost:8080 {") || strings.Contains(c, "php_fastcgi") || !strings.Contains(c, "auto_https off") {
 		t.Errorf("no PHP, port 8080:\n%s", c)
 	}
+	// hidden files: nobody's to read, in the three it serves itself (one is
+	// shared too), but a dev server answers for its own
+	if n := strings.Count(c, "respond @hidden 404\n\t@inside path_regexp ^/\\.well-known/(.*/)?\\.\n\trespond @inside 404"); n != 4 {
+		t.Errorf("hidden files are kept back %d times, not 4:\n%s", n, c)
+	}
+	// PHP's source is never shown: not in a plain folder, nor in a project
+	// whose PHP is gone (its front page says what to do), nor in a file
+	// PHP doesn't run
+	if n := strings.Count(c, "respond @phtml "); n != 3 {
+		t.Errorf(".phtml files are kept back %d times, not 3:\n%s", n, c)
+	}
+	if n := strings.Count(c, "respond @php "); n != 1 {
+		t.Errorf("PHP's source is kept back %d times, not once (in landing):\n%s", n, c)
+	}
+	if c := caddyfile("/d", 80, 0, []webSite{{Name: "x", Host: "x.localhost", Serve: "static", NoPHP: true, Root: "/w/x"}}, nil, nil); !strings.Contains(c, "respond @php ") || !strings.Contains(c, "respond / ") {
+		t.Errorf("a PHP project with no PHP:\n%s", c)
+	}
 	if siteName("My_App 2!") != "my-app-2" {
 		t.Error(siteName("My_App 2!"))
 	}
@@ -371,7 +388,8 @@ func TestApache(t *testing.T) {
 	for _, want := range []string{`ServerRoot "/dk/tools/apache/2.4.71"`, "LoadModule rewrite_module modules/mod_rewrite.so", "LoadModule proxy_fcgi_module modules/mod_proxy_fcgi.so",
 		"Listen 127.0.0.1:3104", "<VirtualHost 127.0.0.1:3104>", "ServerName blog.localhost", "AllowOverride All", `SetEnvIf X-Forwarded-Proto "^https$" HTTPS=on`,
 		"<Proxy \"balancer://php-8.4.28/\">\n\tBalancerMember \"fcgi://127.0.0.1:9100\"", `SetHandler "proxy:balancer://php-8.4.28/"`,
-		"ProxyFCGIBackendType GENERIC", `SCRIPT_FILENAME "$1"`, "Require all denied"} {
+		"ProxyFCGIBackendType GENERIC", `SCRIPT_FILENAME "$1"`, "Require all denied",
+		`<DirectoryMatch "(?i)^/dk/www/blog/(.*/)?\.(?!well-known(/|$))">` + "\n\t\tRequire all denied", `<FilesMatch "^\.(?!well-known$)|\.(?i:phtml|pht)$">` + "\n\t\tRequire all denied"} {
 		if !strings.Contains(conf, want) {
 			t.Errorf("httpd.conf lacks %q:\n%s", want, conf)
 		}
@@ -380,7 +398,7 @@ func TestApache(t *testing.T) {
 		t.Errorf("httpd.conf serves more than it should:\n%s", conf)
 	}
 	c := caddyfile("/dk/data/caddy", 80, 0, sites, php, nil)
-	if !strings.Contains(c, "http://blog.localhost {") || !strings.Contains(c, "reverse_proxy 127.0.0.1:3104") || strings.Contains(c, "php_fastcgi") {
+	if !strings.Contains(c, "http://blog.localhost {") || !strings.Contains(c, "respond @hidden 404") || !strings.Contains(c, "\tencode gzip\n\treverse_proxy 127.0.0.1:3104") || strings.Contains(c, "php_fastcgi") {
 		t.Errorf("Caddy doesn't hand blog to Apache:\n%s", c)
 	}
 	s, _ := OpenAt(t.TempDir(), true)

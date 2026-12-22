@@ -50,6 +50,36 @@ func TestRepoAddresses(t *testing.T) {
 	}
 }
 
+func TestWithoutLogin(t *testing.T) {
+	for repo, want := range map[string]string{
+		"https://github.com/you/app.git":                       "https://github.com/you/app.git",
+		"https://ghp_secret@github.com/you/app.git":            "https://github.com/you/app.git",
+		"https://you:secret@git.example.com:8443/team/app.git": "https://git.example.com:8443/team/app.git",
+		"ssh://git@git.example.com:2222/team/app.git":          "ssh://git@git.example.com:2222/team/app.git",
+		"ssh://git:secret@git.example.com:2222/team/app.git":   "ssh://git@git.example.com:2222/team/app.git",
+		"git@github.com:you/app.git":                           "git@github.com:you/app.git",
+	} {
+		if got := withoutLogin(repo); got != want {
+			t.Errorf("%s: %s, not %s", repo, got, want)
+		}
+	}
+}
+
+func TestGitSays(t *testing.T) {
+	const always = "fatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.\n"
+	for out, want := range map[string]string{
+		"git@git.example.com: Permission denied (publickey).\r\n" + always:                                                             "git@git.example.com: Permission denied (publickey)",
+		"ssh: connect to host 192.168.1.9 port 22: No route to host\r\n" + always:                                                      "ssh: connect to host 192.168.1.9 port 22: No route to host",
+		"To github.com:you/app.git\n ! [rejected]        main -> main (fetch first)\nerror: failed to push some refs to 'x'\nhint: Up": "! [rejected]        main -> main (fetch first)",
+		"Cloning into 'app'...\nremote: Not found.\nfatal: repository 'https://github.com/you/app.git/' not found\n":                   "remote: Not found. / fatal: repository 'https://github.com/you/app.git/' not found",
+		always: "and the repository exists.",
+	} {
+		if got := gitSays(out); !strings.HasSuffix(got, want) {
+			t.Errorf("%q: %q, not %q", out, got, want)
+		}
+	}
+}
+
 func TestLaravelServerEnv(t *testing.T) {
 	local := "APP_NAME=Shop\nAPP_ENV=local\nAPP_KEY=base64:LOCALKEY\nAPP_DEBUG=true\nAPP_URL=http://shop.localhost:8088\n\n# mail\nMAIL_MAILER=smtp\nMAIL_HOST=127.0.0.1\nMAIL_PORT=1025\nDB_CONNECTION=sqlite\nCACHE_STORE=redis\nQUEUE_CONNECTION=database\nSTRIPE_KEY=pk_live_kept\n"
 	env := laravelServerEnv(local, "shop.example.com", "mariadb", "shop_db", "shop_db", `p@ss"w$rd`)
@@ -123,6 +153,22 @@ func TestStripSandboxLine(t *testing.T) {
 	stripSandboxLine(f)
 	if b, _ := os.ReadFile(f); !strings.HasPrefix(string(b), "-- MySQL dump") {
 		t.Errorf("a dump without it changed: %q", b)
+	}
+}
+
+func TestStartWith(t *testing.T) {
+	f := filepath.Join(t.TempDir(), "export.sql")
+	const export = "\nDROP TABLE IF EXISTS `wp_options`;\nINSERT INTO `wp_options` VALUES (1, 'Größe 电脑 😀');\n"
+	os.WriteFile(f, []byte(export), 0o600)
+	if err := startWith(f, dumpStart); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(f)
+	if string(b) != dumpStart+export || !strings.HasPrefix(string(b), "/*!40101 SET NAMES utf8mb4 */;\n") {
+		t.Errorf("%s", b)
+	}
+	if _, err := os.Stat(f + ".tmp"); err == nil {
+		t.Error("a copy is left behind")
 	}
 }
 

@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
+	"github.com/zaimzamzuri/own-devkit/internal/files"
 	"github.com/zaimzamzuri/own-devkit/internal/project"
 )
 
@@ -182,6 +183,9 @@ func (s *Stack) PushDatabase(ctx context.Context, name string, step func(string)
 		if _, err := s.wp(ctx, name, "search-replace", strings.TrimSpace(from), live, "--all-tables-with-prefix", "--skip-columns=guid", "--export="+out, "--quiet"); err != nil {
 			return "", err
 		}
+		if err := startWith(out, dumpStart); err != nil {
+			return "", err
+		}
 	} else {
 		step("Exporting " + d.Local)
 		if err := s.dumpOne(ctx, d.Tool, d.Local, out); err != nil {
@@ -326,6 +330,44 @@ func (s *Stack) replaceLocal(ctx context.Context, tool, db, file string) error {
 	return s.ImportSQL(ctx, tool, db, file)
 }
 
+// dumpStart is how a database's own dumps begin, and WP-CLI's exports
+// don't: that the text is UTF-8 (a server that isn't told may take it for
+// latin1, and "Größe" becomes "GrÃ¶ÃŸe"), and that a table may come before
+// the one it refers to.
+const dumpStart = "/*!40101 SET NAMES utf8mb4 */;\n/*!40014 SET FOREIGN_KEY_CHECKS=0 */;\n/*!40101 SET SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;\n"
+
+// startWith puts a text at the beginning of a file.
+func startWith(file, text string) error {
+	in, err := os.Open(file)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	return rewrite(file, io.MultiReader(strings.NewReader(text), in), in)
+}
+
+// rewrite replaces a file with what r reads (from the file itself, open as
+// in, which is closed first: Windows doesn't replace an open one).
+func rewrite(file string, r io.Reader, in *os.File) error {
+	tmp := file + ".tmp"
+	out, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(out, r)
+	in.Close()
+	if e := out.Close(); err == nil {
+		err = e
+	}
+	if err == nil {
+		err = files.Move(tmp, file)
+	}
+	if err != nil {
+		os.Remove(tmp)
+	}
+	return err
+}
+
 // stripSandboxLine takes out the first line newer MariaDB dumps start with
 // ("enable the sandbox mode"), which older clients can't read.
 func stripSandboxLine(file string) error {
@@ -343,22 +385,7 @@ func stripSandboxLine(file string) error {
 		f.Close()
 		return nil
 	}
-	tmp := file + ".tmp"
-	out, err := os.Create(tmp)
-	if err != nil {
-		f.Close()
-		return err
-	}
-	_, err = io.Copy(out, r)
-	f.Close()
-	if cerr := out.Close(); err == nil {
-		err = cerr
-	}
-	if err != nil {
-		os.Remove(tmp)
-		return err
-	}
-	return os.Rename(tmp, file)
+	return rewrite(file, r, f)
 }
 
 // wp runs WP-CLI in a WordPress project, with its PHP, added the first time.

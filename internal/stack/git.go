@@ -146,7 +146,7 @@ func (s *Stack) Clone(ctx context.Context, raw, name string) (string, error) {
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		os.RemoveAll(dir)
-		return "", fmt.Errorf("git clone didn't work: %s", lastLines(string(out), 2))
+		return "", fmt.Errorf("git clone didn't work: %s", gitSays(string(out)))
 	}
 	return dir, nil
 }
@@ -191,4 +191,30 @@ func (s *Stack) SetGitIdentity(name, email string) error {
 		}
 	}
 	return nil
+}
+
+// gitLoginRe is what Git, SSH and the Git hosts say when it's about the
+// login (GitHub says a private repository isn't found).
+var gitLoginRe = regexp.MustCompile(`(?i)permission denied|authenticat|could not read (username|password)|access denied|credentials|host key|not found|\b40[13]\b`)
+
+// gitSays is what went wrong, in the words of Git and SSH, without what
+// they add to every failure: the last line is most often "and the
+// repository exists.".
+func gitSays(out string) string {
+	var say []string
+	for _, l := range strings.Split(stripANSI(out), "\n") {
+		l = strings.TrimSpace(l)
+		always := false
+		for _, p := range []string{"hint:", "To ", "Cloning into ", "Warning: Permanently added", "Please make sure you have the correct access rights",
+			"and the repository exists.", "fatal: Could not read from remote repository.", "error: failed to push some refs"} {
+			always = always || strings.HasPrefix(l, p)
+		}
+		if l != "" && !always {
+			say = append(say, l)
+		}
+	}
+	if len(say) == 0 {
+		return lastLines(out, 2)
+	}
+	return strings.TrimSuffix(lastLines(strings.Join(say, "\n"), 2), ".")
 }

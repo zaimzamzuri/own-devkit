@@ -26,6 +26,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/zaimzamzuri/own-devkit/internal/files"
 )
 
 // ServerCopy is a copy of one server's backups.
@@ -317,7 +319,7 @@ func fetchCopyFile(ctx context.Context, srv PublishServer, store, rel, local str
 			os.Remove(part)
 			continue
 		}
-		return os.Rename(part, local)
+		return files.Move(part, local)
 	}
 	return fmt.Errorf("couldn't fetch %s in three tries", rel)
 }

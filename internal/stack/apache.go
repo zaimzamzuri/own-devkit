@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -87,6 +88,10 @@ func apacheConf(root, data, logs string, sites []webSite, workers map[string][]s
 		}
 		fmt.Fprintf(&b, "\n# %s\nListen 127.0.0.1:%d\n<VirtualHost 127.0.0.1:%d>\n\tServerName %s\n\tDocumentRoot %s\n", w.Name, w.Apache, w.Apache, w.Host, q(w.Root))
 		fmt.Fprintf(&b, "\t<Directory %s>\n\t\tOptions FollowSymLinks\n\t\tAllowOverride All\n\t\tRequire all granted\n\t</Directory>\n", q(w.Root))
+		// hidden names and PHP's source, by whatever name they're asked for:
+		// Apache looks up the real one (.env may also be ENV~1 on Windows)
+		fmt.Fprintf(&b, "\t<DirectoryMatch \"(?i)^%s/(.*/)?\\.(?!well-known(/|$))\">\n\t\tRequire all denied\n\t</DirectoryMatch>\n", regexp.QuoteMeta(filepath.ToSlash(w.Root)))
+		b.WriteString("\t<FilesMatch \"^\\.(?!well-known$)|\\.(?i:phtml|pht)$\">\n\t\tRequire all denied\n\t</FilesMatch>\n")
 		fmt.Fprintf(&b, "\t<FilesMatch \"\\.php$\">\n\t\tSetHandler \"proxy:balancer://php-%s/\"\n\t</FilesMatch>\n</VirtualHost>\n", w.PHP)
 	}
 	return b.String()

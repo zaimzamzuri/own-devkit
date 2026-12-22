@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.21.1 (2026-12-23)
+
+**Hidden files stay hidden, and WordPress keeps its letters when you publish it. Update if you share projects by a public link, or publish WordPress sites.**
+
+- **Hidden files are never served.** `.env`, `.git` and other names that begin with a dot answer "not found" in every project, on this PC, on your network and through a public link. Before, a project without a `public` folder could show them. **If you've shared such a project by a public link, change the passwords in its `.env`.** (`.well-known` is still served, and a dev server such as Vite still answers for its own files.)
+- **PHP's source is never shown.** A `.php` file that no PHP runs (in a kit without PHP, or in a folder of plain files) used to be sent as text, passwords in it too. Now the page says it needs PHP. `.phtml` files, which the kit's PHP doesn't run, aren't shown either.
+- Both hold with Apache on too, and for every way Windows lets a name be written: `ENV~1` is the same file as `.env`.
+- **Letters outside English, curly quotes and emoji arrive right with a WordPress site's database.** Sent to a Project OWN (Open Web Node) server, `Größe` turned into `GrÃ¶ÃŸe` there. If a site you published shows such letters, send its database again (it replaces the one on the server).
+- **Publishing to a repository at an `ssh://` address** (`ssh://git@server:2222/shop.git`) works. Its user name was left out, so the server refused it.
+- **When Git can't push or clone, you see its real reason,** not only its last line.
+- **Adding a tool no longer stops at "Access is denied".** A virus scanner looks at new files for a moment, and Windows doesn't let them be moved meanwhile; OWN DevKit waits for it now.
+- The tool list inside has the versions of 22 December. As always, a newer signed list arrives every day.
+
+Tested on Windows 11: 44 ways to ask for a hidden file or for PHP's source, in a PHP project and in a plain folder, with and without Apache; and a WordPress database sent to a Project OWN server and brought back, compared table by table.
+
 ## v0.21.0 (2026-12-05)
 
 **A Venturi shop in one click.**
