@@ -1,13 +1,10 @@
 // Package update keeps OWN DevKit itself up to date: it asks GitHub for the
 // latest release, downloads that release's zip, checks it against the
-// release's SHA-256 list, and puts the new program files in place of the
-// old ones. Windows won't replace a program that's running, but it will
-// rename it, so each old file is renamed to NAME.old first and removed at
-// the next start.
+// release's SHA-256 list, and puts the new program in place of the old one
+// (place_pc.go and place_darwin.go).
 package update
 
 import (
-	"archive/zip"
 	"context"
 	"encoding/json"
 	"errors"
@@ -116,8 +113,8 @@ func Dev(running string) bool {
 	return !regexp.MustCompile(`^v?[0-9]+\.[0-9]+\.[0-9]+$`).MatchString(running)
 }
 
-// ZipName is the release's zip for this PC.
-func ZipName(version string) string { return "OWN-DevKit-" + version + "-windows-x64.zip" }
+// ZipName is the release's zip for this system.
+func ZipName(version string) string { return "OWN-DevKit-" + version + "-" + platform + ".zip" }
 
 // Download fetches a URL to a file, checked against a SHA-256. The stack's
 // downloader does this; it's passed in so both use the same one.
@@ -157,10 +154,6 @@ func Fetch(ctx context.Context, rel Release, dir string, get Download, progress 
 	if err := unpack(zipPath, out); err != nil {
 		os.RemoveAll(out)
 		return "", fmt.Errorf("couldn't unpack the release: %w", err)
-	}
-	if _, err := os.Stat(filepath.Join(out, "OWN DevKit.exe")); err != nil {
-		os.RemoveAll(out)
-		return "", errors.New("the release's zip has no OWN DevKit.exe")
 	}
 	return out, nil
 }
@@ -219,120 +212,4 @@ func small(ctx context.Context, url string) (string, error) {
 	}
 	b, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	return string(b), err
-}
-
-// unpack takes the files at the top of the zip (the release has no
-// folders) and refuses anything else.
-func unpack(archive, dir string) error {
-	r, err := zip.OpenReader(archive)
-	if err != nil {
-		return err
-	}
-	defer r.Close()
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	for _, f := range r.File {
-		name := strings.ReplaceAll(f.Name, `\`, "/")
-		if strings.HasSuffix(name, "/") {
-			continue
-		}
-		if strings.Contains(name, "/") || name == ".." || name == "." || strings.ContainsAny(name, `:*?"<>|`) {
-			return fmt.Errorf("unexpected file %q in the release", f.Name)
-		}
-		in, err := f.Open()
-		if err != nil {
-			return err
-		}
-		out, err := os.Create(filepath.Join(dir, name))
-		if err != nil {
-			in.Close()
-			return err
-		}
-		_, err = io.Copy(out, io.LimitReader(in, 200<<20))
-		in.Close()
-		if cerr := out.Close(); err == nil {
-			err = cerr
-		}
-		if err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// Swap puts each file from the unpacked release into the program's folder.
-// The old one is renamed to NAME.old first (Windows allows that while it
-// runs); if anything fails, the old files come back as they were.
-func Swap(from, to string) error {
-	entries, err := os.ReadDir(from)
-	if err != nil {
-		return err
-	}
-	type moved struct{ dst, old string }
-	var done []moved
-	undo := func() {
-		for i := len(done) - 1; i >= 0; i-- {
-			os.Remove(done[i].dst)
-			if done[i].old != "" {
-				os.Rename(done[i].old, done[i].dst)
-			}
-		}
-	}
-	for _, e := range entries {
-		if e.IsDir() {
-			continue
-		}
-		dst := filepath.Join(to, e.Name())
-		m := moved{dst: dst}
-		if _, err := os.Stat(dst); err == nil {
-			m.old = dst + ".old"
-			os.Remove(m.old) // a previous update's
-			if err := os.Rename(dst, m.old); err != nil {
-				undo()
-				return fmt.Errorf("couldn't move the old %s aside (is the folder read-only?): %w", e.Name(), err)
-			}
-		}
-		done = append(done, m)
-		if err := copyFile(filepath.Join(from, e.Name()), dst); err != nil {
-			undo()
-			return fmt.Errorf("couldn't put the new %s in place: %w", e.Name(), err)
-		}
-	}
-	return nil
-}
-
-func copyFile(from, to string) error {
-	in, err := os.Open(from)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	out, err := os.Create(to)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(out, in); err != nil {
-		out.Close()
-		return err
-	}
-	return out.Close()
-}
-
-// Clean removes what the last update left in the program's folder: the old
-// program files, which can go once the old program has quit.
-func Clean(dir string) {
-	old, _ := filepath.Glob(filepath.Join(dir, "*.old"))
-	for i := 0; i < 20 && len(old) > 0; i++ {
-		var left []string
-		for _, f := range old {
-			if err := os.Remove(f); err != nil && !os.IsNotExist(err) {
-				left = append(left, f)
-			}
-		}
-		old = left
-		if len(old) > 0 {
-			time.Sleep(500 * time.Millisecond)
-		}
-	}
 }

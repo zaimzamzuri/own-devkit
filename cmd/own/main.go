@@ -10,7 +10,7 @@
 //	own shell                   a shell with this folder's own.toml versions first on PATH
 //	own env                     the PATH that own shell would use, to paste into scripts
 //	own run php artisan migrate run one command with the kit's tools and settings
-//	own code [folder]           open a folder in your kit's editor, with the stack on its PATH
+//	own code [folder]           open a folder in your editor, with the stack on its PATH
 package main
 
 import (
@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
@@ -122,7 +123,7 @@ func run(args []string) error {
 			return err
 		}
 		if on {
-			fmt.Printf("%s is on PATH for new terminals: %s\n", t.Title, strings.Join(st.PathEntries(t), ";"))
+			fmt.Printf("%s is on PATH for new terminals: %s\n", t.Title, strings.Join(st.PathEntries(t), string(os.PathListSeparator)))
 		} else {
 			fmt.Printf("%s is off PATH\n", t.Title)
 		}
@@ -211,6 +212,9 @@ func run(args []string) error {
 		}
 		t, ok := st.Editor()
 		if !ok {
+			if runtime.GOOS == "darwin" {
+				return fmt.Errorf("no editor found in Applications: get one, such as VS Code, and own code opens folders in it")
+			}
 			return fmt.Errorf("no editor in the kit yet: own add vscode (or vscodium, sublime, neovim, phpstorm…)")
 		}
 		exe, err := st.EditorExe(t)
@@ -221,8 +225,10 @@ func run(args []string) error {
 		if err != nil {
 			return err
 		}
-		cmd := exec.Command(exe, ".")
-		cmd.Dir, cmd.Env = dir, env
+		if dir, err = filepath.Abs(dir); err != nil {
+			return err
+		}
+		cmd := st.EditorCommand(t, exe, dir, env)
 		if t.Editor.Terminal { // Neovim: right here, in this terminal
 			cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 			return cmd.Run()
@@ -299,7 +305,7 @@ func run(args []string) error {
 			return err
 		}
 		if arg(2) == "" || arg(3) == "" {
-			return fmt.Errorf("own add-local %s VERSION FOLDER-OR-ZIP", t.Name)
+			return fmt.Errorf("own add-local %s VERSION FOLDER-OR-ARCHIVE", t.Name)
 		}
 		if err := st.AddLocal(t, arg(2), arg(3)); err != nil {
 			return err
@@ -475,7 +481,7 @@ func without(l []string, s string) []string {
 	return out
 }
 
-const usage = `OWN DevKit: your web dev stack on Windows. Pick only what you need.
+const usage = `OWN DevKit: your web dev stack, on your own computer. Pick only what you need.
 
   own list                    what's installed, in use and on PATH
   own add TOOL [VERSION]      install a version: own add php 8.4, own add node 22
@@ -488,12 +494,12 @@ const usage = `OWN DevKit: your web dev stack on Windows. Pick only what you nee
   own shell [DIR]             a shell with the versions own.toml asks for first on PATH
   own env                     the PATH own shell would use, for scripts
   own run CMD [ARGS]          run one command with the kit's tools and settings: own run php -v
-  own code [DIR]              open a folder in your kit's editor (VS Code, Neovim, PhpStorm...)
+  own code [DIR]              open a folder in your editor (VS Code, Neovim, PhpStorm...)
   own where                   where everything lives
   own preset [NAME]           ready-made stacks: laravel, wordpress, node-postgres...
   own stack save [FILE]       save your stack (versions and services) to share
   own stack load FILE         set up a stack someone saved
-  own add-local TOOL VER PATH your own build, from a folder or a zip
+  own add-local TOOL VER PATH your own build, from a folder, a .zip or a .tar.gz
   own ext [on|off NAME]       the PHP in use's extensions
   own catalog [update]        the tool list in use, or fetch the newest signed one
 

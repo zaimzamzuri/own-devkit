@@ -22,7 +22,6 @@ import (
 	"github.com/jchv/go-webview2"
 	"golang.org/x/sys/windows"
 
-	"github.com/zaimzamzuri/own-devkit/internal/catalog"
 	"github.com/zaimzamzuri/own-devkit/internal/stack"
 	"github.com/zaimzamzuri/own-devkit/internal/ui"
 	"github.com/zaimzamzuri/own-devkit/internal/update"
@@ -213,16 +212,6 @@ func (d *desktop) window() bool {
 	ui.SetDark = func(bool) {}
 	w.Destroy()
 	return true
-}
-
-// autostart starts the services the owner asked to start with the app.
-func autostart(ctx context.Context, st *stack.Stack) {
-	auto := st.Settings().Autostart
-	for _, t := range catalog.All().Tools {
-		if t.Service != nil && auto[t.Name] && st.Active(t.Name) != "" && !st.State(t).Running {
-			st.Start(ctx, t)
-		}
-	}
 }
 
 var (

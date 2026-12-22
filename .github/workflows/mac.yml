@@ -1,0 +1,47 @@
+name: Mac app
+
+# OWN DevKit for Macs with Apple silicon: the Go tests on a Mac, then the
+# app (mac/build.sh), kept with the run to try. Built on GitHub's Intel Macs,
+# which are free sooner than the Apple silicon ones: the compiler makes the
+# Apple silicon program on both.
+
+on:
+  push:
+    branches: [main, mac]
+    paths: ['mac/**', 'cmd/**', 'internal/**', 'go.mod', 'go.sum', '.github/workflows/mac.yml']
+  pull_request:
+    paths: ['mac/**', 'cmd/**', 'internal/**', 'go.mod', 'go.sum', '.github/workflows/mac.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Vet and unit tests
+        run: |
+          go vet ./...
+          GOARCH=arm64 go vet ./...
+          go test ./...
+      - name: Build the app
+        run: |
+          xcrun swiftc --version
+          sh mac/build.sh 0.0.0-ci
+          codesign -dv "mac/build/OWN DevKit.app"
+          du -sh "mac/build/OWN DevKit.app"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: own-devkit-mac
+          path: mac/OWN-DevKit-*-mac-arm64.zip
+          retention-days: 7

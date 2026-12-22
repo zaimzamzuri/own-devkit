@@ -129,7 +129,9 @@ func builtInExtensions(dir string) []string {
 // setUpMariaDB is the command that makes a new data folder: root with no
 // password, as on Windows.
 func setUpMariaDB(dir, data string, _ int) (string, []string) {
-	return filepath.Join(dir, "scripts", "mariadb-install-db"), []string{"--no-defaults", "--basedir=" + dir, "--datadir=" + data,
+	// the script can't read a path with a space in it, so its own folder is
+	// the one above where it runs
+	return filepath.Join(dir, "scripts", "mariadb-install-db"), []string{"--no-defaults", "--basedir=..", "--datadir=" + data,
 		"--auth-root-authentication-method=normal", "--skip-test-db", "--skip-name-resolve"}
 }
 

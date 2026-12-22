@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/zaimzamzuri/own-devkit/internal/catalog"
 	"github.com/zaimzamzuri/own-devkit/internal/stack"
 )
 
@@ -21,24 +22,9 @@ func opened(cmd *exec.Cmd) error {
 	return nil
 }
 
-// startEditor opens dir in an editor, one of the Mac's apps: through its
-// own command line where it has one, so a new window has the kit's tools.
-func startEditor(s *stack.Stack, app, cli, dir string, env []string, _ bool) error {
-	if cli != "" {
-		cmd := exec.Command(cli, dir)
-		cmd.Dir, cmd.Env = dir, s.ShellEnv(env)
-		if cmd.Start() == nil {
-			go cmd.Wait()
-			return nil
-		}
-	}
-	args := []string{"-a", app}
-	for _, e := range env {
-		if strings.HasPrefix(e, "PATH=") {
-			args = append(args, "--env", e) // (a running app keeps the one it has)
-		}
-	}
-	return opened(exec.Command("/usr/bin/open", append(args, dir)...))
+// startEditor opens dir in an editor, one of the Mac's apps.
+func startEditor(s *stack.Stack, t catalog.Tool, app, dir string, env []string) error {
+	return opened(s.EditorCommand(t, app, dir, env))
 }
 
 // openTerminal opens a terminal window in dir, with the kit's tools first

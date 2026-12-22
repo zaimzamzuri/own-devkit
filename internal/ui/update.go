@@ -182,7 +182,10 @@ func (s *Server) updateInstall(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	appDir := filepath.Dir(exe)
+	home, err := update.Home(exe)
+	if err != nil {
+		return nil, err
+	}
 	return s.startJob("own-devkit", "Updating OWN DevKit to "+rel.Version, func(j *job, progress stack.Progress) error {
 		j.Step = "Downloading OWN DevKit " + rel.Version + " from GitHub"
 		dir, err := update.Fetch(context.Background(), *rel, filepath.Join(s.stack.Root, "downloads"), s.stack.Download, progress)
@@ -191,7 +194,7 @@ func (s *Server) updateInstall(r *http.Request) (any, error) {
 		}
 		defer os.RemoveAll(dir)
 		j.Step = "Putting it in place"
-		if err := update.Swap(dir, appDir); err != nil {
+		if err := update.Swap(dir, home); err != nil {
 			return err
 		}
 		// own.exe on PATH (bin\own.exe) is refreshed by the new program.

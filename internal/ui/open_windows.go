@@ -9,6 +9,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
+	"github.com/zaimzamzuri/own-devkit/internal/catalog"
 	"github.com/zaimzamzuri/own-devkit/internal/stack"
 )
 
@@ -22,10 +23,9 @@ func openPath(target string) error {
 
 // startEditor opens dir in an editor, in a console of its own if it's a
 // terminal editor such as Neovim.
-func startEditor(_ *stack.Stack, exe, _, dir string, env []string, terminal bool) error {
-	cmd := exec.Command(exe, ".")
-	cmd.Dir, cmd.Env = dir, env
-	if terminal {
+func startEditor(s *stack.Stack, t catalog.Tool, exe, dir string, env []string) error {
+	cmd := s.EditorCommand(t, exe, dir, env)
+	if t.Editor.Terminal {
 		cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NEW_CONSOLE}
 	}
 	if err := cmd.Start(); err != nil {

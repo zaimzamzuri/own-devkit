@@ -597,7 +597,7 @@ func (s *Server) openEditor(dir string) error {
 	if err != nil {
 		return err
 	}
-	return startEditor(s.stack, exe, t.Editor.CLI, dir, env, t.Editor.Terminal)
+	return startEditor(s.stack, t, exe, dir, env)
 }
 
 func launch(prog string, args ...string) error {

@@ -6,7 +6,9 @@ package stack
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
 )
@@ -31,6 +33,24 @@ var macApps = []struct{ name, title, app, cli string }{
 	{"bbedit", "BBEdit", "BBEdit.app", ""},
 	{"textmate", "TextMate", "TextMate.app", "Contents/MacOS/mate"},
 	{"xcode", "Xcode", "Xcode.app", ""},
+}
+
+// EditorCommand opens a folder in an editor, one of the Mac's apps:
+// through the app's own command line where it has one, so a new window has
+// the kit's tools; else as the Finder would.
+func (s *Stack) EditorCommand(t catalog.Tool, app, dir string, env []string) *exec.Cmd {
+	if t.Editor.CLI != "" {
+		cmd := exec.Command(t.Editor.CLI, dir)
+		cmd.Dir, cmd.Env = dir, s.ShellEnv(env)
+		return cmd
+	}
+	args := []string{"-a", app}
+	for _, e := range env {
+		if strings.HasPrefix(e, "PATH=") {
+			args = append(args, "--env", e) // (an app that's open keeps the one it has)
+		}
+	}
+	return exec.Command("/usr/bin/open", append(args, dir)...)
 }
 
 // appFolders are where apps are.

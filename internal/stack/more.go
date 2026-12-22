@@ -104,10 +104,15 @@ func (s *Stack) AddLocal(t catalog.Tool, version, src string) error {
 		if err == nil {
 			err = liftSingleFolder(tmp)
 		}
+	case strings.HasSuffix(strings.ToLower(src), ".tar.gz"), strings.EqualFold(filepath.Ext(src), ".tgz"):
+		err = unpackBuild(src, tmp, catalog.Build{Format: "tar.gz"})
+		if err == nil {
+			err = liftSingleFolder(tmp)
+		}
 	case t.Name == "composer" && strings.EqualFold(filepath.Ext(src), ".phar"):
 		err = copyFile(src, filepath.Join(tmp, "composer.phar"))
 	default:
-		err = errors.New("give a folder or a .zip")
+		err = errors.New("give a folder, a .zip or a .tar.gz")
 	}
 	if err != nil {
 		return err

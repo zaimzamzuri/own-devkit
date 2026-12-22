@@ -2,8 +2,8 @@
 // OWN DevKit's window. Projects first: each project is a card (what it is,
 // whether it runs, its Git state), and its sheet runs it, shares it and
 // shows its output. Pulse is what every project does, live. My kit is your
-// editors, tools and identity. Ctrl+K runs anything. Everything goes
-// through the app's own API on 127.0.0.1.
+// editors, tools and identity. Ctrl+K (⌘K on a Mac) runs anything.
+// Everything goes through the app's own API on 127.0.0.1.
 
 // ------------------------------------------------------------ helpers
 
@@ -118,7 +118,14 @@ const MARK = { php: 'php', node: 'js', python: 'py', go: 'go', java: 'jdk', bun:
   git: 'git', cloudflared: 'cf', vscode: 'VS', vscodium: 'Vo', sublime: 'ST', notepadpp: 'N++', neovim: 'nv', phpstorm: 'PS', webstorm: 'WS', pycharm: 'PC', intellij: 'IJ', goland: 'GO' };
 const tool = (name) => S.d && S.d.tools.find((t) => t.name === name);
 const installedOf = (t) => t.versions.filter((v) => v.installed);
-const editorTitle = () => (tool(S.d.editor) || { title: 'VS Code' }).title;
+// Windows or a Mac: the few words that differ.
+const onMac = () => !!(S.d && S.d.mac);
+const pc = () => (onMac() ? 'Mac' : 'PC');
+const tray = () => (onMac() ? 'menu bar' : 'tray');
+const folderExample = (name) => (onMac() ? '/Volumes/Work/' : 'D:\\') + name;
+// Editors: the kit's own, and on a Mac the ones in Applications.
+const macApps = () => (S.d && S.d.apps) || [];
+const editorTitle = () => (tool(S.d.editor) || macApps().find((t) => t.name === S.d.editor) || { title: onMac() ? 'Editor' : 'VS Code' }).title;
 
 async function refresh() {
   try {
@@ -156,7 +163,7 @@ function render() {
   app.replaceChildren(
     h('header', { class: 'top' },
       h('div', { class: 'brand' }, h('img', { src: 'icon.svg', alt: '' }), h('div', {}, h('b', {}, 'OWN DevKit'), h('small', {}, d.version))),
-      h('button', { class: 'cmdbar', onclick: openPalette, 'aria-label': 'Run anything (Ctrl K)' }, h('span', {}, ico('search'), 'Run, switch, share, open anything…'), h('kbd', {}, 'Ctrl K')),
+      h('button', { class: 'cmdbar', onclick: openPalette, 'aria-label': `Run anything (${onMac() ? 'Command' : 'Ctrl'} K)` }, h('span', {}, ico('search'), 'Run, switch, share, open anything…'), h('kbd', {}, onMac() ? '⌘K' : 'Ctrl K')),
       h('div', { class: 'right' },
         h('button', { class: 'btn', onclick: () => go('pulse'), title: 'Pulse' }, h('span', { class: running ? 'dot ok' : 'dot' }), h('span', { class: 'mono small' }, running ? `live · ${running} running` : 'nothing running')),
         h('button', { class: 'btn', onclick: () => go('kit') }, ico('kit'), h('span', { class: 'mono small' }, d.portable ? kitDrive(d.root) : 'Installed')),
@@ -169,7 +176,7 @@ function render() {
         navBtn('backups', 'Backups', 'history', null, B.state && B.state.busy ? h('span', { class: 'dot ok' }) : null),
         navBtn('settings', 'Settings', 'gear'),
         h('div', { class: 'kitbox' }, h('span', {}, d.portable ? 'This kit runs from' : 'Installed for you in'), h('b', { title: d.root }, shortPath(d.root)),
-          h('span', {}, d.portable ? 'Plug it in anywhere: tools, editor, projects and you come along.' : 'Your own AppData, no admin rights.'))),
+          h('span', {}, d.portable ? 'Plug it in anywhere: tools, editor, projects and you come along.' : onMac() ? 'Your own folder, no administrator needed.' : 'Your own AppData, no admin rights.'))),
       h('main', {}, h('div', { class: 'page' }, banner(d), page), S.view !== 'pulse' ? dock() : null)));
   const p = document.querySelector('.page');
   if (p) p.scrollTop = scroll;
@@ -177,7 +184,7 @@ function render() {
 }
 
 // shortPath keeps a long folder readable: its drive and last two parts.
-function shortPath(p) { const sep = '\\'; const parts = p.split(sep); return parts.length > 4 ? parts[0] + sep + '…' + sep + parts.slice(-2).join(sep) : p; }
+function shortPath(p) { const sep = p.includes('\\') ? '\\' : '/'; const parts = p.split(sep); return parts.length > 4 ? parts[0] + sep + '…' + sep + parts.slice(-2).join(sep) : p; }
 
 function kitDrive(root) { return (root.match(/^[A-Za-z]:\\/) || [root])[0] + ' kit'; }
 
@@ -285,16 +292,19 @@ const TEMPLATES = [
   ['django', 'Django', 'Python, its own .venv'], ['rails', 'Rails', 'Ruby, SQLite, its compilers'], ['go', 'Go', 'A small web server'], ['php', 'PHP page', 'index.php'], ['html', 'HTML page', 'index.html'], ['', 'Empty folder', 'Bring your own'],
 ];
 
+// templatesHere: the ones whose tools this system's kit has.
+const templatesHere = () => TEMPLATES.filter(([id]) => ['php', 'html', ''].includes(id) || !S.d.templates || S.d.templates.includes(id));
+
 function newProject(pick) {
   let chosen = typeof pick === 'string' ? pick : 'laravel';
   const name = h('input', { type: 'text', placeholder: 'my-shop', 'aria-label': 'Project name' });
   const err = h('div', { class: 'notice bad', hidden: true });
   const tiles = h('div', { class: 'tpls' });
-  const draw = () => tiles.replaceChildren(...TEMPLATES.map(([id, t, s]) => h('button', { class: chosen === id ? 'tpl on' : 'tpl', 'aria-pressed': chosen === id ? 'true' : 'false', onclick: () => { chosen = id; draw(); } }, h('b', {}, t), h('span', {}, s))));
+  const draw = () => tiles.replaceChildren(...templatesHere().map(([id, t, s]) => h('button', { class: chosen === id ? 'tpl on' : 'tpl', 'aria-pressed': chosen === id ? 'true' : 'false', onclick: () => { chosen = id; draw(); } }, h('b', {}, t), h('span', {}, s))));
   draw();
   const close = modal([h('h3', {}, 'New project'),
     h('div', { class: 'field' }, h('label', {}, 'Name'), name), h('div', { class: 'field' }, h('label', {}, 'Start from'), tiles),
-    h('p', { class: 'small muted' }, 'Laravel, Next.js, Django and Rails come from their makers\' own starters (composer, npx, pip, gem), WordPress from wordpress.org, Venturi from its own releases; what they need is installed first.'),
+    h('p', { class: 'small muted' }, (templatesHere().some(([id]) => id === 'rails') ? 'Laravel, Next.js, Django and Rails come from their makers\' own starters (composer, npx, pip, gem)' : 'Laravel, Next.js and Django come from their makers\' own starters (composer, npx, pip)') + ', WordPress from wordpress.org, Venturi from its own releases; what they need is installed first.'),
     err,
     h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: () => close() }, 'Cancel'), h('button', { class: 'btn primary', onclick: async () => {
       const n = name.value.trim();
@@ -409,9 +419,9 @@ function shareTab(p) {
     h('div', { class: 'head' }, h('div', {}, h('b', {}, 'Your networks'), h('span', { class: 'small muted' }, 'Phones and laptops on the same Wi-Fi, and your Tailscale devices')),
       toggle(sh.network, '', (on) => set('network', on), 'Share on your networks')),
     sh.network ? [(sh.lan || []).map((u) => h('span', { class: 'addr' }, u)), sh.tailnet ? h('span', { class: 'addr' }, sh.tailnet) : null,
-      !(sh.lan || []).length ? h('span', { class: 'small muted' }, 'This PC isn\'t on a network right now.') : null,
-      h('span', { class: 'small dim' }, 'Windows may ask once whether Caddy may accept connections: allow it on private networks.')] : null,
-    !sh.tailscale ? h('span', { class: 'small dim' }, 'With Tailscale on this PC, your own devices reach it from anywhere too.') : null));
+      !(sh.lan || []).length ? h('span', { class: 'small muted' }, `This ${pc()} isn't on a network right now.`) : null,
+      h('span', { class: 'small dim' }, onMac() ? 'If the Mac\'s firewall is on, it may ask once whether Caddy may accept connections: allow it.' : 'Windows may ask once whether Caddy may accept connections: allow it on private networks.')] : null,
+    !sh.tailscale ? h('span', { class: 'small dim' }, `With Tailscale on this ${pc()}, your own devices reach it from anywhere too.`) : null));
   out.push(h('div', { class: 'box share' },
     h('div', { class: 'head' }, h('div', {}, h('b', {}, 'A public link'), h('span', { class: 'small muted' }, 'Anyone with the link, anywhere, through a Cloudflare tunnel: no account, no router settings.')),
       toggle(sh.public, '', (on) => set('public', on), 'A public link')),
@@ -476,13 +486,26 @@ function drawFeeds() {
 function kitPage() {
   const tabs = [['editors', 'Editors'], ['tools', 'Tools'], ['stacks', 'Stacks'], ['you', 'You']];
   return [h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'My kit'),
-    h('p', {}, S.d.portable ? 'Your editors with their extensions, your tools, your Git identity and your projects, all in this folder. Plug it into any Windows PC and open OWN DevKit: nothing to install, nothing left behind.'
+    h('p', {}, onMac() ? 'Your tools, editors and identity. Official builds, each checked against a SHA-256 pinned in this release; PHP and MariaDB, which have none for Macs, are built from their own source.'
+      : S.d.portable ? 'Your editors with their extensions, your tools, your Git identity and your projects, all in this folder. Plug it into any Windows PC and open OWN DevKit: nothing to install, nothing left behind.'
       : 'Your editors, tools and identity. Official builds, each checked against a SHA-256 pinned in this release.'))),
   h('div', { class: 'tabs', role: 'tablist', style: { marginBottom: '16px' } }, tabs.map(([id, t]) => h('button', { class: S.kit === id ? 'tab on' : 'tab', role: 'tab', 'aria-selected': S.kit === id ? 'true' : 'false', onclick: () => { S.kit = id; render(); } }, t))),
   { editors: editorsTab, tools: toolsTab, stacks: stacksTab, you: youTab }[S.kit]()];
 }
 
+// macEditorsTab: a Mac's editors are the apps it has, found by themselves.
+function macEditorsTab() {
+  const apps = macApps();
+  return [apps.length ? h('div', { class: 'list' }, apps.map((t) => h('div', { class: 'trow' }, h('span', { class: 'mark k-editor' }, MARK[t.name] || t.title.slice(0, 2)),
+    h('div', { class: 'nm' }, h('b', {}, t.title), h('span', {}, t.name === S.d.editor ? 'projects open in it' : 'in Applications')), h('span'),
+    h('div', { class: 'ctl' }, t.name === S.d.editor ? h('span', { class: 'chip accent' }, 'Opens projects')
+      : h('button', { class: 'btn sm', onclick: () => act(api('POST', '/api/settings', { editor: t.name }), `Projects open in ${t.title}`) }, 'Open projects in it')))))
+    : h('div', { class: 'notice soft' }, 'No editor found in Applications. Get the one you like, and OWN DevKit finds it by itself.'),
+  h('p', { class: 'small muted' }, 'The editors in your Applications folder: VS Code, VSCodium, Cursor, Windsurf, Zed, Sublime Text, Nova, BBEdit, Xcode, the JetBrains ones and more. A project opened from here has your kit\'s tools in the editor\'s own terminal.')];
+}
+
 function editorsTab() {
+  if (onMac()) return macEditorsTab();
   const eds = S.d.tools.filter((t) => t.kind === 'editor');
   const have = eds.filter((t) => t.active), rest = eds.filter((t) => !t.active);
   return [
@@ -565,20 +588,21 @@ function extensionsBlock(t) {
     const list = S.ext[v];
     if (!list) { grid.replaceChildren(h('span', { class: 'small muted' }, 'Loading…')); return; }
     const q = filter.value.trim().toLowerCase();
-    grid.replaceChildren(...list.filter((x) => q ? x.name.includes(q) : S.extAll || x.on).map((x) => toggle(x.on, x.name, (on) => { x.on = on; act(api('POST', '/api/php/extension', { version: v, name: x.name, on }), `${x.name} ${on ? 'on' : 'off'} (restart Caddy to use it in sites)`); })));
+    const mine = list.filter((x) => !x.builtIn), always = list.filter((x) => x.builtIn && (!q || x.name.includes(q)));
+    grid.replaceChildren(always.length ? h('span', { class: 'small muted' }, `Part of this PHP, always on: ${always.map((x) => x.name).join(', ')}`) : '', ...mine.filter((x) => q ? x.name.includes(q) : S.extAll || x.on).map((x) => toggle(x.on, x.name, (on) => { x.on = on; act(api('POST', '/api/php/extension', { version: v, name: x.name, on }), `${x.name} ${on ? 'on' : 'off'} (restart Caddy to use it in sites)`); })));
   };
   filter.addEventListener('input', draw);
   if (!S.ext[v]) api('GET', `/api/php/${encodeURIComponent(v)}/extensions`).then((l) => { S.ext[v] = l; draw(); }).catch(() => {});
   draw();
-  return h('div', {}, h('div', { class: 'row' }, h('b', { class: 'small' }, `PHP ${v} extensions`), filter, h('button', { class: 'link', onclick: () => { S.extAll = !S.extAll; draw(); } }, S.extAll ? 'only the ones on' : 'all of them')), grid);
+  return h('div', {}, h('div', { class: 'row' }, h('b', { class: 'small' }, `PHP ${v} extensions`), filter, onMac() ? null : h('button', { class: 'link', onclick: () => { S.extAll = !S.extAll; draw(); } }, S.extAll ? 'only the ones on' : 'all of them')), grid);
 }
 
 function ownBuild(t) {
   const version = h('input', { type: 'text', placeholder: '1.0.0-mine', 'aria-label': 'Version' });
-  const path = h('input', { type: 'text', placeholder: 'D:\\Builds\\' + t.name, 'aria-label': 'Folder or zip' });
+  const path = h('input', { type: 'text', placeholder: folderExample(onMac() ? 'builds/' + t.name : 'Builds\\' + t.name), 'aria-label': 'Folder or archive' });
   const err = h('div', { class: 'notice bad', hidden: true });
-  const close = modal([h('h3', {}, `Your own ${t.title}`), h('p', { class: 'small muted' }, 'A folder or a .zip with it inside. It becomes a version of its own.'),
-    h('div', { class: 'field' }, h('label', {}, 'Folder or zip (full path)'), path), h('div', { class: 'field' }, h('label', {}, 'Call this version'), version), err,
+  const close = modal([h('h3', {}, `Your own ${t.title}`), h('p', { class: 'small muted' }, 'A folder, or a .zip or .tar.gz with it inside. It becomes a version of its own.'),
+    h('div', { class: 'field' }, h('label', {}, 'Folder or archive (full path)'), path), h('div', { class: 'field' }, h('label', {}, 'Call this version'), version), err,
     h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: () => close() }, 'Cancel'), h('button', { class: 'btn primary', onclick: async () => {
       try { const p = api('POST', '/api/local', { tool: t.name, version: version.value.trim(), path: path.value.trim() }); await p; close(); task(p, `Adding your ${t.title}`, 'Added'); }
       catch (e) { err.textContent = e.message; err.hidden = false; }
@@ -611,12 +635,13 @@ function youTab() {
   api('GET', '/api/git/identity').then((r) => { name.value = r.name || ''; email.value = r.email || ''; }).catch(() => {});
   return [h('div', { class: 'split' },
     h('section', { class: 'panel' }, h('h2', {}, 'Who you are, to Git'),
-      h('p', { class: 'small muted' }, S.d.portable ? 'Kept in the kit (data\\git\\gitconfig), so your commits are yours on any PC; the PC\'s own Git settings are left alone.' : 'Your Git name and email on this PC.'),
+      h('p', { class: 'small muted' }, S.d.portable ? 'Kept in the kit (data\\git\\gitconfig), so your commits are yours on any PC; the PC\'s own Git settings are left alone.' : `Your Git name and email on this ${pc()}.`),
       h('div', { class: 'field' }, h('label', {}, 'Name'), name), h('div', { class: 'field' }, h('label', {}, 'Email'), email),
       h('button', { class: 'btn primary', onclick: () => act(api('POST', '/api/git/identity', { name: name.value, email: email.value }), 'Saved') }, 'Save')),
     h('section', { class: 'panel' }, h('h2', {}, 'Where it lives'), h('p', {}, h('code', {}, S.d.root)),
       h('p', { class: 'small muted' }, S.d.portable ? 'Portable: everything is in this folder. Terminals and editors opened from here get your tools, your Git identity and your editor\'s settings.' + (S.d.noLinks ? ' This drive can\'t hold folder links (exFAT or FAT32), so PATH names each version itself; that\'s fine.' : '')
-        : 'Installed for you, with no admin rights. For a portable kit, put OWN DevKit in a folder with an empty portable.txt beside it.'),
+        : onMac() ? 'Installed for you, no administrator needed: your tools, databases and settings are all in this folder.'
+          : 'Installed for you, with no admin rights. For a portable kit, put OWN DevKit in a folder with an empty portable.txt beside it.'),
       h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: () => act(api('POST', '/api/open', { what: 'root' })) }, 'Open folder'), h('button', { class: 'btn sm', onclick: () => act(api('POST', '/api/open', { what: 'logs' })) }, 'Open logs'))))];
 }
 
@@ -678,11 +703,11 @@ function dbButtons(dbTool, database) {
 }
 
 function trustCA(on) {
-  act(api('POST', '/api/https/trust', { on }), on ? 'Trusted on this PC: reload your pages' : 'No longer trusted on this PC');
+  act(api('POST', '/api/https/trust', { on }), on ? `Trusted on this ${pc()}: reload your pages` : `No longer trusted on this ${pc()}`);
 }
 
 // httpsPanel: projects over HTTPS, with the web server's own certificate
-// authority, which this Windows user trusts once.
+// authority, which this user trusts once.
 function httpsPanel(d) {
   const x = d.https || {}, ca = x.ca;
   const port = h('input', { type: 'number', min: 443, max: 65535, value: x.port || 443, style: { width: '110px' }, 'aria-label': 'HTTPS port' });
@@ -691,23 +716,24 @@ function httpsPanel(d) {
     h('div', { class: 'row' }, toggle(!!x.on, 'Projects answer over HTTPS too', (on) => act(api('POST', '/api/https', { on, port: +port.value }), on ? `Projects answer at ${where}` : 'HTTPS is off')),
       h('span', { class: 'small muted' }, 'on port'), port,
       h('button', { class: 'btn sm', onclick: () => act(api('POST', '/api/https', { on: !!x.on, port: +port.value }), `HTTPS uses port ${port.value}`) }, 'Change port')),
-    h('p', { class: 'small muted' }, `Each project also answers at ${where}, with a certificate from a certificate authority of OWN DevKit's own, made in the kit: secure cookies, sign-in callbacks and service workers work as they do online, and the project's links use HTTPS. If something else has port 443 (IIS, another web server), use 8443.`),
+    h('p', { class: 'small muted' }, `Each project also answers at ${where}, with a certificate from a certificate authority of OWN DevKit's own, made in the kit: secure cookies, sign-in callbacks and service workers work as they do online, and the project's links use HTTPS. If something else has port 443 (${onMac() ? '' : 'IIS, '}another web server), use 8443.`),
     x.on ? (ca ? [
-      h('div', { class: 'row' }, h('span', { class: 'pill' }, h('span', { class: ca.trusted ? 'dot ok' : 'dot warn' }), ca.trusted ? 'Trusted on this PC' : 'Not trusted on this PC yet'),
-        ca.trusted ? h('button', { class: 'btn sm', onclick: () => trustCA(false) }, 'Stop trusting it') : h('button', { class: 'btn sm primary', onclick: () => trustCA(true) }, 'Trust it on this PC')),
-      h('p', { class: 'small muted', style: { marginBottom: 0 } }, `Trusting it is for this Windows user only, and Windows asks you to confirm. Edge and Chrome then show the padlock, and Node.js projects started from OWN DevKit trust it too. On another PC, a portable kit asks again. ${ca.name}, until ${new Date(ca.until).toLocaleDateString()}; SHA-256 fingerprint ${ca.fingerprint.match(/.{2}/g).join(':').toUpperCase()}.`)]
+      h('div', { class: 'row' }, h('span', { class: 'pill' }, h('span', { class: ca.trusted ? 'dot ok' : 'dot warn' }), ca.trusted ? `Trusted on this ${pc()}` : `Not trusted on this ${pc()} yet`),
+        ca.trusted ? h('button', { class: 'btn sm', onclick: () => trustCA(false) }, 'Stop trusting it') : h('button', { class: 'btn sm primary', onclick: () => trustCA(true) }, `Trust it on this ${pc()}`)),
+      h('p', { class: 'small muted', style: { marginBottom: 0 } }, `Trusting it is for ${onMac() ? 'you only, in your own keychain, and the Mac asks for your password. Safari' : 'this Windows user only, and Windows asks you to confirm. Edge'} and Chrome then show the padlock, and Node.js projects started from OWN DevKit trust it too. On another ${pc()}, a portable kit asks again. ${ca.name}, until ${new Date(ca.until).toLocaleDateString()}; SHA-256 fingerprint ${ca.fingerprint.match(/.{2}/g).join(':').toUpperCase()}.`)]
       : h('p', { class: 'small muted', style: { marginBottom: 0 } }, 'The web server makes the certificate authority when it next starts: start Caddy (or run a project), then trust it here.')) : null);
 }
 
-// desktopPanel: the tray icon, and starting with Windows.
+// desktopPanel: the tray icon (a Mac's menu bar), and starting at sign-in.
 function desktopPanel(d) {
   const dk = d.desktop || {};
   if (!dk.supported) return null;
-  return h('section', { class: 'panel' }, h('h2', {}, 'Tray and startup'),
-    h('div', { class: 'row' }, toggle(!!dk.tray, 'Keep running in the tray when the window is closed', (on) => act(api('POST', '/api/desktop', { tray: on }), on ? 'OWN DevKit stays in the tray when you close it' : 'Closing the window quits OWN DevKit'))),
-    h('p', { class: 'small muted' }, 'In the tray, backups keep their schedule and what you run keeps running. Click the tray icon, or start OWN DevKit again, to open the window; its menu backs up, stops everything or quits.'),
-    h('div', { class: 'row' }, toggle(!!dk.startWithWindows, 'Start with Windows', (on) => act(api('POST', '/api/desktop', { startWithWindows: on }), on ? 'OWN DevKit starts in the tray when you sign in' : 'OWN DevKit no longer starts with Windows'))),
-    h('p', { class: 'small muted', style: { marginBottom: 0 } }, `It starts in the tray when you sign in, with the services you set to start with it.${d.portable ? ' From a USB stick, it starts when the stick is in; on another drive letter, it finds itself again the next time you open it.' : ''}${dk.other ? ` Turning it on replaces the other OWN DevKit set to start with Windows (${dk.other}).` : ''}`));
+  return h('section', { class: 'panel' }, h('h2', {}, onMac() ? 'Menu bar and startup' : 'Tray and startup'),
+    h('div', { class: 'row' }, toggle(!!dk.tray, `Keep running in the ${tray()} when the window is closed`, (on) => act(api('POST', '/api/desktop', { tray: on }), on ? `OWN DevKit stays in the ${tray()} when you close it` : 'Closing the window quits OWN DevKit'))),
+    h('p', { class: 'small muted' }, onMac() ? 'In the menu bar, backups keep their schedule and what you run keeps running. Click its icon there, or open OWN DevKit again, to see the window; its menu backs up, stops everything or quits.'
+      : 'In the tray, backups keep their schedule and what you run keeps running. Click the tray icon, or start OWN DevKit again, to open the window; its menu backs up, stops everything or quits.'),
+    h('div', { class: 'row' }, toggle(!!dk.startWithWindows, onMac() ? 'Open when you sign in' : 'Start with Windows', (on) => act(api('POST', '/api/desktop', { startWithWindows: on }), on ? `OWN DevKit starts in the ${tray()} when you sign in` : onMac() ? 'OWN DevKit no longer opens when you sign in' : 'OWN DevKit no longer starts with Windows'))),
+    h('p', { class: 'small muted', style: { marginBottom: 0 } }, `It starts in the ${tray()} when you sign in, with the services you set to start with it.${d.portable && !onMac() ? ' From a USB stick, it starts when the stick is in; on another drive letter, it finds itself again the next time you open it.' : ''}${dk.other ? ` Turning it on replaces the other OWN DevKit set to ${onMac() ? 'open at sign-in' : 'start with Windows'} (${dk.other}).` : ''}`));
 }
 
 function settingsPage() {
@@ -722,7 +748,7 @@ function settingsPage() {
       h('button', { class: 'btn primary', onclick: () => act(api('POST', '/api/settings', { projects: projects.value.trim(), webPort: +port.value }), 'Saved') }, 'Save'),
       h('div', { class: 'row', style: { marginTop: '16px' } }, toggle(d.phpServer === 'apache', 'Serve PHP projects with Apache, so their .htaccess rules work', (on) => task(api('POST', '/api/phpserver', { apache: on }),
         on ? 'Serving PHP with Apache' : 'Serving PHP with Caddy', on ? 'PHP projects are served by Apache' : 'PHP projects are served by Caddy'))),
-      h('p', { class: 'small muted', style: { marginBottom: 0 } }, 'For WordPress permalinks and older PHP apps. Caddy stays in front (NAME.localhost, HTTPS, sharing) and hands PHP projects to Apache, which reads their .htaccess. Apache is added the first time, a 12 MB download. php_value lines in .htaccess are for mod_php, which Windows\' PHP doesn\'t have: put those settings in php.ini.')),
+      h('p', { class: 'small muted', style: { marginBottom: 0 } }, 'For WordPress permalinks and older PHP apps. Caddy stays in front (NAME.localhost, HTTPS, sharing) and hands PHP projects to Apache, which reads their .htaccess. ' + (d.apacheInKit ? 'Apache is added the first time, a 12 MB download. php_value lines in .htaccess are for mod_php, which Windows\' PHP doesn\'t have' : 'It\'s the Apache the Mac already has, so there\'s nothing to add. php_value lines in .htaccess are for mod_php, which this PHP doesn\'t have') + ': put those settings in php.ini.')),
     httpsPanel(d),
     desktopPanel(d),
     h('section', { class: 'panel' }, h('h2', {}, 'Updates'),
@@ -732,12 +758,12 @@ function settingsPage() {
           u.available && !u.via ? h('button', { class: 'btn sm primary', onclick: updateNow }, 'Update and restart') : null,
           toggle(u.auto, 'Check once a day', (on) => act(api('POST', '/api/settings', { updateCheck: on })))),
         u.via ? h('p', { class: 'small' }, 'Installed with a package manager, which updates it: ', h('code', {}, u.via), '.') : null,
-        h('p', { class: 'small muted' }, 'A check asks GitHub which release is the latest; nothing about you or this PC is sent. An update is checked against its SHA-256 list.')],
+        h('p', { class: 'small muted' }, `A check asks GitHub which release is the latest; nothing about you or this ${pc()} is sent. An update is checked against its SHA-256 list.`)],
       toolsRow(u.tools)),
     serversPanel(),
     h('section', { class: 'panel' }, h('h2', {}, 'About'),
       h('p', {}, `OWN DevKit ${d.version}, part of Project OWN (Open Web Node). Free and open source under the AGPL-3.0.`),
-      h('p', { class: 'small muted' }, `Tools come from their makers' own downloads, each checked against a SHA-256 pinned in the tool list (of ${(d.catalog || '').slice(0, 10)}). Apart from those, the update check and the links you turn on, nothing is sent anywhere, and nothing runs as administrator.`))];
+      h('p', { class: 'small muted' }, `Tools come from their makers' own downloads${onMac() ? ' (PHP and MariaDB, which have none for Macs, are built from their source on GitHub)' : ''}, each checked against a SHA-256 pinned in the tool list (of ${(d.catalog || '').slice(0, 10)}). Apart from those, the update check and the links you turn on, nothing is sent anywhere, and nothing runs as administrator.`))];
 }
 
 // toolsRow is the tool list's date, and a look for newer tool versions.
@@ -753,7 +779,7 @@ function toolsRow(t) {
     h('p', { class: 'small muted' }, 'Once a day, with the update check, OWN DevKit fetches the tool list from GitHub. It takes newer versions of its tools from it only when the list\'s signature checks out with the key built into OWN DevKit, and each download is still checked against its SHA-256.'));
 }
 
-// ------------------------------------------------------------ Ctrl+K
+// ------------------------------------------------------------ Ctrl+K, ⌘K
 
 let pal = null;
 
@@ -777,7 +803,7 @@ function commands() {
     add('Project', `Show ${p.name}`, p.title, () => openSheet(p.name));
   }
   add('Backups', 'Back up now', 'every project and database', () => { go('backups'); backupNow(); });
-  for (const [id, t] of TEMPLATES) if (id) add('New', `New ${t} project`, '', () => newProject(id));
+  for (const [id, t] of templatesHere()) if (id) add('New', `New ${t} project`, '', () => newProject(id));
   add('New', 'Clone from Git…', '', () => { go('projects'); setTimeout(() => document.querySelector('.clone input')?.focus(), 30); });
   for (const t of S.d.tools) {
     if (t.service && t.active) add(t.state.running ? 'Stop' : 'Start', `${t.state.running ? 'Stop' : 'Start'} ${t.title}`, t.state.running ? `:${t.state.port}` : '', () => task(api('POST', '/api/service', { tool: t.name, action: t.state.running ? 'stop' : 'start' }), t.title));
@@ -786,6 +812,7 @@ function commands() {
     if (t.name === 'php') for (const v of installedOf(t)) add('Debug', `${(S.d.xdebug || {})[v.version] ? 'Turn Xdebug off' : 'Turn Xdebug on'} for PHP ${v.version}`, 'step debugging', () => setXdebug(v.version, !(S.d.xdebug || {})[v.version]));
     if (t.kind === 'editor' && t.active && t.name !== S.d.editor) add('Kit', `Open projects in ${t.title}`, '', () => act(api('POST', '/api/settings', { editor: t.name }), `Projects open in ${t.title}`));
   }
+  for (const t of macApps()) if (t.name !== S.d.editor) add('Kit', `Open projects in ${t.title}`, '', () => act(api('POST', '/api/settings', { editor: t.name }), `Projects open in ${t.title}`));
   for (const [v, t] of [['projects', 'Projects'], ['pulse', 'Pulse'], ['kit', 'My kit'], ['backups', 'Backups'], ['settings', 'Settings']]) add('Go', t, '', () => go(v));
   add('Go', 'Light or dark', '', toggleTheme);
   if (!(S.d.update || {}).dev) add('Go', 'Check for updates', '', () => act(api('POST', '/api/update/check', {}), 'Checked'));

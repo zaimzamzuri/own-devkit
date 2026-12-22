@@ -9,6 +9,11 @@ name: MariaDB for Mac
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Put what was built on the "mariadb-mac" release
+        type: boolean
+        default: false
   push:
     branches: [mac]
     paths: ['.github/workflows/mariadb-mac.yml']
@@ -112,7 +117,9 @@ jobs:
           } > "$n/BUILT.txt"
           find "$n" -type f | while read -r f; do if file -b "$f" | grep -q Mach-O; then codesign --force --sign - "$f"; fi; done
           du -sh "$n"; du -sh "$n"/* | sort -h | tail -8
-          tar -czf "$n.tar.gz" "$n"; shasum -a 256 "$n.tar.gz" | tee "$n.tar.gz.sha256"; ls -la "$n.tar.gz"
+          # the same version may be built again (a new OpenSSL, say): bNUMBER says which build it is
+          f="mariadb-$VERSION-b$GITHUB_RUN_NUMBER-mac-arm64.tar.gz"
+          tar -czf "$f" "$n"; shasum -a 256 "$f" | tee "$f.sha256"; ls -la "$f"
       - name: It needs nothing else on the Mac
         run: |
           set -eu
@@ -129,11 +136,12 @@ jobs:
       - name: Try it, from another folder
         run: |
           set -eux
-          t=$(mktemp -d "/tmp/own mariadb XXXX"); tar -xzf "mariadb-$VERSION-mac-arm64.tar.gz" -C "$t"
+          t=$(mktemp -d "/tmp/own mariadb XXXX"); tar -xzf mariadb-"$VERSION"-b*-mac-arm64.tar.gz -C "$t"
           b="$t/mariadb-$VERSION-mac-arm64"; d="$t/data"; s=/tmp/own-mariadb.sock
-          "$b/scripts/mariadb-install-db" --no-defaults --basedir="$b" --datadir="$d" --auth-root-authentication-method=normal --skip-test-db | tail -5
+          # from its own folder: the script can't read a path with a space in it
+          (cd "$b" && scripts/mariadb-install-db --no-defaults --basedir=. --datadir="$d" --auth-root-authentication-method=normal --skip-test-db --skip-name-resolve > "$t/setup.txt" 2>&1) || { cat "$t/setup.txt"; exit 1; }
           "$b/bin/mariadbd" --no-defaults --basedir="$b" --datadir="$d" --socket=$s --port=3399 --bind-address=127.0.0.1 > "$t/out.log" 2>&1 &
-          for _ in $(seq 1 60); do "$b/bin/mariadb-admin" --no-defaults -u root -h 127.0.0.1 -P 3399 ping && break; sleep 1; done
+          for i in $(seq 1 60); do "$b/bin/mariadb-admin" --no-defaults -u root -h 127.0.0.1 -P 3399 ping && break; [ "$i" != 60 ] || { cat "$t/out.log"; exit 1; }; sleep 1; done
           q() { "$b/bin/mariadb" --no-defaults -u root -h 127.0.0.1 -P 3399 --table "$@"; }
           q -e "SELECT VERSION(), @@version_comment, @@version_ssl_library, @@character_set_server, @@collation_server, @@pid_file"
           q -e "SHOW ENGINES"; q -e "SELECT plugin_name, plugin_library FROM information_schema.plugins WHERE plugin_library IS NOT NULL"
@@ -152,3 +160,38 @@ jobs:
           name: mariadb-${{ matrix.version }}
           path: mariadb-*-mac-arm64.tar.gz*
           if-no-files-found: ignore
+
+  # On a release of its own, never the latest one: OWN DevKit's update check
+  # reads that. Older files stay, for kits whose tool list still names them.
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: mariadb-*
+          merge-multiple: true
+          path: out
+      - name: Check, and add the sources
+        run: |
+          set -eux
+          cd out; ls -la
+          for f in *.sha256; do sha256sum -c "$f"; done
+          for v in $(ls mariadb-*-mac-arm64.tar.gz | sed -E 's/^mariadb-([0-9.]+)-b.*/\1/' | sort -u); do
+            curl -fsSL --retry 5 -o "mariadb-$v.tar.gz" "https://downloads.mariadb.org/rest-api/mariadb/$v/mariadb-$v.tar.gz"
+          done
+          curl -fsSL --retry 5 -o "openssl-$OPENSSL.tar.gz" "https://github.com/openssl/openssl/releases/download/openssl-$OPENSSL/openssl-$OPENSSL.tar.gz"
+          echo "$OPENSSL_SHA256  openssl-$OPENSSL.tar.gz" | sha256sum -c -
+      - name: Publish
+        run: |
+          gh release view mariadb-mac > /dev/null 2>&1 || gh release create mariadb-mac --prerelease --latest=false --target "$GITHUB_SHA" --title "MariaDB for Macs" \
+            --notes "MariaDB for Macs with Apple silicon, built from its own source by .github/workflows/mariadb-mac.yml for OWN DevKit, because mariadb.org has no build for Macs. The sources it's built from are here too (MariaDB is GPL-2.0). Not something to download by hand: OWN DevKit fetches it, and checks it against the SHA-256 in its signed tool list."
+          gh release upload mariadb-mac out/* --clobber
+          latest=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
+          case "$latest" in v*) echo "The latest release is still $latest." ;; *) echo "::error::The latest release is now $latest."; exit 1 ;; esac
