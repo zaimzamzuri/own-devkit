@@ -1007,7 +1007,7 @@ footer a { color: var(--ink); }
       <div><dt><span class="on-win">exFAT is fine</span><span class="on-mac">One line sets it up</span></dt><dd><span class="on-win">exFAT has no folder links, so on an exFAT stick the kit uses each tool straight from its versioned folder.</span><span class="on-mac">Give the <a href="#install">installer</a> a folder on the drive. The drive must be in the Mac's own format, APFS.</span></dd></div>
       <div><dt>Git travels too</dt><dd>Git is in the kit; in a portable kit, your Git settings and identity live in <code><span class="on-win">data\git\gitconfig</span><span class="on-mac">data/git/gitconfig</span></code>, not on the computer.</dd></div>
       <div><dt>Open in your editor</dt><dd><code>own code</code>, or the button on a project: it opens with the kit's PHP, Node.js and the rest on its PATH.</dd></div>
-      <div><dt>Bring your own</dt><dd><span class="on-win">An editor that only ships as an installer can still join the kit as your own build, from its folder.</span><span class="on-mac">Your own PHP, or a nightly Node.js, joins the kit from its folder or archive, and switches like any other version.</span></dd></div>
+      <div><dt>Bring your own</dt><dd><span class="on-win">Editors this PC has already are found by themselves: VS Code, Cursor, Windsurf, Antigravity IDE, Zed, Sublime Text, Notepad++ and the JetBrains ones. They keep their own settings.</span><span class="on-mac">Your own PHP, or a nightly Node.js, joins the kit from its folder or archive, and switches like any other version.</span></dd></div>
     </dl>
   </div>
 </section>
@@ -1299,7 +1299,7 @@ footer a { color: var(--ink); }
 <span class="w">own shell</span>                   <span class="d">a shell with this folder's own.toml versions first on PATH</span>
 <span class="w">own env</span>                     <span class="d">the PATH own shell would use, for scripts</span>
 <span class="w">own run CMD [ARGS]</span>          <span class="d">one command with the kit's tools: own run php artisan migrate</span>
-<span class="w">own code [DIR]</span>              <span class="d">open a folder in your kit's editor</span>
+<span class="w">own code [DIR]</span>              <span class="d">open a folder in your editor</span>
 <span class="w">own preset laravel</span>          <span class="d">a ready-made stack: installs what's missing, starts its services</span>
 <span class="w">own stack save</span>              <span class="d">your stack to own-stack.json, to share</span>
 <span class="w">own stack load FILE</span>         <span class="d">set up a stack someone saved</span>
@@ -1722,6 +1722,7 @@ const EDS = [
   { t: 'Notepad++', v: '8.9.9.1', rows: [['Kept in', 'its own folder: the portable build'], ['Plugins', 'and settings stay in its folder'], ['Opens projects', "with own code or a project's button"]] },
   { t: 'Neovim', v: '0.12.6', rows: [['Kept in', 'the kit: XDG_CONFIG_HOME and friends point there'], ['Your init.lua', 'and plugins stay in the kit'], ['Where', 'in terminals and editors opened from OWN DevKit']] },
   { t: 'PhpStorm', v: '2026.3.0.1', rows: [['Kept in', 'data\\phpstorm: settings, plugins, caches and logs'], ['How', "bin\\idea.properties points there by a path from the IDE's own folder, so the stick's drive letter can change"], ['Licence', "JetBrains' own: PhpStorm needs a licence (30-day trial)"], ['The same for', 'WebStorm, PyCharm, IntelliJ IDEA and GoLand']] },
+  { t: 'Cursor · Windsurf · Zed', v: 'your own', yours: true, rows: [['Found in', 'their usual folders, or wherever their installers put them'], ['Opens projects', "with own code or a project's button, the kit's tools on its PATH"], ['Settings', 'yours, and extensions: they stay as they are, on this PC'], ['Also found', 'VS Code, Antigravity IDE, Sublime Text, Notepad++ and the JetBrains ones']] },
 ];
 // on a Mac, they're the Mac's own apps (internal/stack/editors_darwin.go)
 const ED_FOUND = ['Found in', 'Applications, or the Applications folder of your own'], ED_YOURS = ['Settings', 'yours, and extensions: they stay as they are'];
@@ -1729,7 +1730,7 @@ const ED_CLI = ['Opens projects', "through its own command line: a new window ha
 const EDS_MAC = [
   { t: 'VS Code', v: 'your own', rows: [ED_FOUND, ED_CLI, ['Debugging', 'Set VS Code up adds PHP Debug and the settings for Xdebug'], ED_YOURS] },
   { t: 'VSCodium', v: 'your own', rows: [ED_FOUND, ED_CLI, ED_YOURS] },
-  { t: 'Cursor · Windsurf · Antigravity', v: 'your own', rows: [ED_FOUND, ED_CLI, ED_YOURS] },
+  { t: 'Cursor · Windsurf · Antigravity IDE', v: 'your own', rows: [ED_FOUND, ED_CLI, ED_YOURS] },
   { t: 'Zed · Sublime Text · TextMate', v: 'your own', rows: [ED_FOUND, ED_CLI, ED_YOURS] },
   { t: 'PhpStorm and its family', v: 'your own', rows: [ED_FOUND, ED_OPEN, ['The family', 'WebStorm, PyCharm, IntelliJ IDEA and GoLand'], ED_YOURS] },
   { t: 'Nova · BBEdit · Xcode', v: 'your own', rows: [ED_FOUND, ED_OPEN, ED_YOURS] },
@@ -1742,7 +1743,7 @@ function edPicks() {
 function edDraw(i) {
   const e = eds()[i];
   $('#edTitle').textContent = 'My kit · Editor · ' + e.t;
-  $('#edOut').innerHTML = (onMac() ? [] : [['Version', e.v + ', from its makers\' own download']]).concat(e.rows).map((r, j) => `<div style="animation-delay:${j * 40}ms"><dt>${r[0]}</dt><dd>${esc(r[1])}</dd></div>`).join('');
+  $('#edOut').innerHTML = (onMac() || e.yours ? [] : [['Version', e.v + ', from its makers\' own download']]).concat(e.rows).map((r, j) => `<div style="animation-delay:${j * 40}ms"><dt>${r[0]}</dt><dd>${esc(r[1])}</dd></div>`).join('');
 }
 $('#edPick').addEventListener('change', (e) => edDraw(+e.target.value));
 osDraw.push(edPicks);

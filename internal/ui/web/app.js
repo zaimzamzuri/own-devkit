@@ -529,7 +529,7 @@ const editorCtl = (t) => h('div', { class: 'ctl' }, t.name === S.d.editor ? h('s
 
 // foundEditors are the ones the PC or the Mac has, found by themselves.
 const foundEditors = () => h('div', { class: 'list' }, apps().map((t) => h('div', { class: 'trow' }, h('span', { class: 'mark k-editor' }, MARK[t.name.replace(/^pc-/, '')] || t.title.slice(0, 2)),
-  h('div', { class: 'nm' }, h('b', {}, t.title), h('span', {}, t.name === S.d.editor ? 'projects open in it' : onMac() ? 'in Applications' : 'on this PC')), h('span'), editorCtl(t))));
+  h('div', { class: 'nm' }, h('b', {}, t.title), h('span', {}, t.name === S.d.editor ? 'projects open in it' : onMac() ? 'in Applications' : 'with its own settings')), h('span'), editorCtl(t))));
 
 function macEditorsTab() {
   return [apps().length ? foundEditors()

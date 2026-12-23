@@ -163,7 +163,7 @@ One folder that is the whole kit: on your PC or Mac, or on a USB stick that work
 |---|---|
 | **Free, and yours** | A portable local web development environment, free and open source: no licence key, no account, no paid tier. Your stack, your way, anywhere: the kit is one folder, and it's yours. |
 | **Portable or installed** | Installed: in your own user folder, no admin, ever. Portable: one folder on a USB stick (exFAT is fine), the same on every PC; or on a drive for your Macs (APFS), the same on every Mac. |
-| **Your editor, in the kit** | VS Code, VSCodium, Sublime Text, Notepad++, Neovim or a JetBrains IDE, with its extensions and settings kept in the kit. Projects open in it with your tools on its PATH. On a Mac, it opens the editors you have. |
+| **Your editor, in the kit** | VS Code, VSCodium, Sublime Text, Notepad++, Neovim or a JetBrains IDE, with its extensions and settings kept in the kit. Or the editors your PC or Mac has already, found by themselves: VS Code, Cursor, Windsurf, Zed, Sublime Text, the JetBrains ones and more. Projects open with your tools on the editor's PATH. |
 | **In the tray, from sign-in** | Close the window and OWN DevKit stays in the tray, at about 20 MB (in a Mac's menu bar, about 40 MB): backups keep their schedule, and what you run keeps running. It can open by itself when you sign in, too. |
 | **Light and dark** | Automatic, as your system is, or always light or always dark. |
 
@@ -292,7 +292,7 @@ own status                  which services are running
 own shell                   a shell with this folder's own.toml versions first on PATH
 own env                     the PATH own shell would use, for scripts
 own run CMD [ARGS]          one command with the kit's tools and settings: own run php artisan migrate
-own code [DIR]              open a folder in your kit's editor
+own code [DIR]              open a folder in your editor
 own preset laravel          a ready-made stack: installs what's missing, starts its services
 own stack save              your stack to own-stack.json, to share
 own stack load FILE         set up a stack someone saved
@@ -419,7 +419,7 @@ This is what's different from Windows:
 | **Python** 3.15 · 3.14 · 3.13 | [python-build-standalone](https://github.com/astral-sh/python-build-standalone)'s builds: python.org's own needs an administrator to install. |
 | **Git** | The build GitHub Desktop uses ([dugite-native](https://github.com/desktop/dugite-native)). It signs you in to GitHub and others in your browser, and keeps that in your keychain. |
 | **Apache**, for `.htaccess` | The one that comes with macOS, run as you, once you turn it on. |
-| **Editors** | The ones you have: VS Code, VSCodium, Cursor, Windsurf, Antigravity, Zed, Sublime Text, Nova, the JetBrains IDEs, BBEdit, TextMate or Xcode. |
+| **Editors** | The ones you have: VS Code, VSCodium, Cursor, Windsurf, Antigravity IDE, Zed, Sublime Text, Nova, the JetBrains IDEs, BBEdit, TextMate or Xcode. |
 | **Ruby** | Not in the kit yet: a Ruby project runs with the Ruby you've installed. |
 | **Trusting HTTPS** | The certificate goes in your own keychain, and the Mac asks for your password once. |
 | **Your own network** | The first time something in OWN DevKit goes to another device at home or at work (a backup to a NAS, a server there), macOS asks whether it may. You can change the answer in System Settings, Privacy & Security, Local Network. |

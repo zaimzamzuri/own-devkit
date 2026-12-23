@@ -24,6 +24,9 @@
 - **Removing a version takes all of it.** Removing a PHP that was serving projects stopped halfway on Windows ("Access is denied"); now the web server lets go of it first and goes on with the version in use.
 - **The first page after Run no longer shows an error.** The web server waits until PHP answers. A PHP that doesn't start is said so, and the other projects run.
 - **With Apache on,** PHP gets the `Authorization` header (REST APIs, WordPress application passwords), and a page that sends its output bit by bit arrives bit by bit.
+- **Projects open in the editors your PC has, too.** VS Code, VSCodium, Cursor, Windsurf, Antigravity IDE, Zed, Sublime Text, Notepad++ and the JetBrains ones are found by themselves; pick yours in My kit, Editors. They keep their own settings and extensions. (The advice to add such an editor "as your own build" never worked, and is gone.)
+- **A second project in VS Code gets its own versions.** Opened while VS Code was open already, its terminal had the first project's PHP and Node.js.
+- **Notepad++ opens a project as a folder,** not every file in it.
 - **`wp`** works in the kit's terminals once WP-CLI is in the kit.
 - **A plain website in `public/`** (only an `index.html` there) is a project too.
 - **`own start`, `stop` and `restart`** take several names: `own start mariadb caddy`. One that runs already is fine, and when one can't start, the others still do.
