@@ -88,12 +88,12 @@ main() {
   mkdir -p "$dir"
   dir=$(cd "$dir" && pwd -P)
   if [ $portable = 1 ]; then
-    # databases need links and permissions, which only the Mac's own formats keep
-    kind=$(mount | sed -n "s|^$(df -P "$dir" | awk 'NR == 2 {print $1}') on .* (\([a-z0-9_]*\)[,)].*|\1|p")
-    case "$kind" in
-      apfs | hfs) ;;
-      *) stop "that drive is formatted as ${kind:-something else}. A kit on a Mac needs a drive in the Mac's own format, APFS: Disk Utility can erase a drive to it." ;;
-    esac
+    # the tools have links in them; a Mac keeps those on APFS, exFAT and FAT32, but a network drive may not
+    link="$dir/.own-devkit-link"
+    rm -f "$link"
+    ln -s here "$link" 2>/dev/null || true
+    [ -L "$link" ] || stop "a kit needs a drive that can hold links, and that one can't. A drive or USB stick formatted as APFS or exFAT can."
+    rm -f "$link"
     touch "$dir/portable.txt"
   fi
   app="$dir/$NAME.app" next="$dir/.$NAME.new" last="$dir/.$NAME.old"
@@ -101,7 +101,8 @@ main() {
   # Beside the one you have first, so that's only replaced by a whole one.
   trap 'rm -rf "$tmp" "$next"' EXIT
   rm -rf "$next"
-  ditto "$tmp/new/$NAME.app" "$next" 2>/dev/null || stop "couldn't write in $dir (is the disk full?), so nothing was changed."
+  # (ditto says all is well on a full disk too, so the copy is checked)
+  { ditto "$tmp/new/$NAME.app" "$next" && codesign --verify --deep --strict "$next"; } 2>/dev/null || stop "couldn't write all of it in $dir (is the disk full?), so nothing was changed."
 
   # An open one is asked to quit. Its services and projects run on.
   # shellcheck disable=SC2016 # a pattern's own characters, not a variable

@@ -62,6 +62,9 @@ type Stack struct {
 
 	notesMu sync.Mutex
 	notes   []string // what's to tell about what was done (see note)
+
+	socketsOnce sync.Once
+	noSockets   bool // the kit's folder can't have a database's socket (see socketFile)
 }
 
 // Settings are what the owner chose; they're saved in settings.json.

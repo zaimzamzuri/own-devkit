@@ -7,6 +7,7 @@ package stack
 import (
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 )
 
 const eol = "\n"
@@ -138,7 +140,27 @@ func setUpMariaDB(dir, data string, _ int) (string, []string) {
 		"--auth-root-authentication-method=normal", "--skip-test-db", "--skip-name-resolve"}
 }
 
-func (s *Stack) socketFile(tool string) string { return filepath.Join(s.Root, "run", tool+".sock") }
+// socketFile is a database's socket: in the kit, or in this person's own
+// temporary folder when the kit's drive has no sockets (exFAT, as most USB
+// sticks are) or the kit is too deep down for one: a Mac takes 103 letters.
+func (s *Stack) socketFile(tool string) string {
+	run := filepath.Join(s.Root, "run")
+	s.socketsOnce.Do(func() {
+		probe := filepath.Join(run, fmt.Sprintf(".sock-%06d", os.Getpid())) // as long as the longest, mariadb.sock
+		l, err := net.Listen("unix", probe)
+		if err == nil {
+			l.Close()
+		}
+		os.Remove(probe)
+		s.noSockets = err != nil
+	})
+	if !s.noSockets {
+		return filepath.Join(run, tool+".sock")
+	}
+	var st syscall.Stat_t
+	syscall.Stat(run, &st)
+	return filepath.Join(os.TempDir(), fmt.Sprintf("own-devkit-%x-%x-%s.sock", uint32(st.Dev), st.Ino, tool))
+}
 
 // socketArgs give MariaDB or MySQL a socket file of its own in the kit
 // (the usual one, /tmp/mysql.sock, may be another program's).

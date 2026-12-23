@@ -42,24 +42,43 @@ jobs:
           name: window
           path: pics
           if-no-files-found: ignore
-      # Real installs from the makers' sites, checked against their pins,
-      # in a portable folder; the services on their own ports.
+      # The one-line install, in the PowerShell every Windows has and in the
+      # newest: the latest release, from GitHub.
+      - name: The installer, in Windows PowerShell
+        shell: powershell
+        run: tools/wintest/installer.ps1
+      - name: The installer, in PowerShell 7
+        shell: pwsh
+        run: tools/wintest/installer.ps1
+      # Real installs from the makers' sites, checked against their pins, in a
+      # portable folder with a name that cmd.exe finds difficult; the services
+      # on their own ports.
       - name: Real installs and services
         shell: bash
         run: |
           set -ex
-          mkdir t && cp dist/*.exe t/ && touch t/portable.txt && cd t
+          kit='own-devkit (1) R&D'
+          mkdir "$kit" && cp dist/*.exe "$kit/" && touch "$kit/portable.txt" && cd "$kit"
           ./own.exe add php 8.4
           ./current/php/php.exe -r 'foreach (["curl","mbstring","openssl","pdo_mysql","pdo_sqlite","intl","zip","exif"] as $e) if (!extension_loaded($e)) { echo "missing $e\n"; exit(1); } echo PHP_VERSION, " with its extensions\n";'
           ./current/php/php.exe -r '$c = curl_init("https://getcomposer.org/versions"); curl_setopt($c, CURLOPT_RETURNTRANSFER, true); if (!curl_exec($c)) { echo curl_error($c); exit(1); } echo "HTTPS from PHP works\n";'
           ./own.exe add composer
           ./current/php/php.exe ./current/composer/composer.phar --version
+          ./own.exe run composer --version | grep "Composer version"
           ./own.exe add node 22
           ./current/node/node.exe -v
+          ./own.exe run npm --version
+          mkdir n && (cd n && echo '{}' > package.json && ../own.exe run npm pkg set 'x=a&b (c) %PATH% "d"' && cat package.json && grep -F '"x": "a&b (c) %PATH% \"d\""' package.json)
           ./own.exe add mariadb 11.8
           ./own.exe port mariadb 3307
           ./own.exe start mariadb
-          ./current/mariadb/bin/mariadb.exe -u root -h 127.0.0.1 -P 3307 -e "select version()"
+          ./current/mariadb/bin/mariadb.exe -u root -h 127.0.0.1 -P 3307 -e "select version(); create database shop; create table shop.t (a int)"
+          # on another port the projects that use it follow, someone's other server's don't
+          mkdir -p www/shop www/other
+          printf 'DB_HOST=127.0.0.1\nDB_PORT=3307\nDB_DATABASE=shop\n' > www/shop/.env
+          printf 'DB_HOST=127.0.0.1\nDB_PORT=3307\nDB_DATABASE=elsewhere\n' > www/other/.env
+          ./own.exe stop mariadb && ./own.exe port mariadb 3309 && ./own.exe start mariadb | grep "shop (.env)"
+          grep DB_PORT=3309 www/shop/.env && grep DB_PORT=3307 www/other/.env
           ./own.exe stop mariadb
           ./own.exe add caddy
           mkdir -p www/hello/.git && echo '<?php echo "hello from " . PHP_VERSION;' > www/hello/index.php
@@ -76,7 +95,17 @@ jobs:
           get / -f | grep "hello from $(./current/php/php.exe -r 'echo PHP_VERSION;')"
           ./own.exe use php 8.3 && ./own.exe remove php 8.3 && get / -f | grep "hello from 8.4"
           test "$(ls tools/php | grep -c '^8[.]3')" = 0
+          # one of PHP's four workers dies: every page still comes
+          taskkill //F //PID "$(head -1 run/php-cgi-*-1.pid)"
+          for i in $(seq 1 12); do get / -f | grep "hello from 8.4"; done
+          # by a public link: the page knows that it's HTTPS, and says the link's address, not its own
+          echo '<?php header("Location: http://hello.localhost:8088/next"); echo $_SERVER["HTTPS"] ?? "", " http://hello.localhost:8088/x";' > www/hello/link.php
+          node -e 'const f = "settings.json", s = JSON.parse(fs.readFileSync(f)); s.shares = { hello: { port: 18102, public: true } }; fs.writeFileSync(f, JSON.stringify(s))'
+          ./own.exe restart caddy
+          curl -si -H 'Host: abc.example.com' -H 'X-Forwarded-Proto: https' http://127.0.0.1:18102/link.php | tee link.txt
+          grep "^on https://abc.example.com/x" link.txt && grep -i "^location: https://abc.example.com/next" link.txt
           ./own.exe stop caddy
+          test "$(tasklist | grep -ci 'php-cgi\|caddy')" = 0
           # .htaccess through Apache, with the login header, and a page that sends its output bit by bit
           ./own.exe add apache
           node -e 'const f = "settings.json", s = JSON.parse(fs.readFileSync(f)); s.phpServer = "apache"; fs.writeFileSync(f, JSON.stringify(s))'

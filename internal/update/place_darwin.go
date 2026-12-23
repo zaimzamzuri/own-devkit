@@ -40,10 +40,15 @@ func unpack(archive, dir string) error {
 	if _, err := os.Stat(filepath.Join(app, "Contents", "Info.plist")); err != nil {
 		return errors.New("the release's zip has no " + appName)
 	}
-	if err := run("/usr/bin/codesign", "--verify", "--deep", "--strict", app); err != nil {
+	if err := whole(app); err != nil {
 		return fmt.Errorf("the new app's signature doesn't check out: %w", err)
 	}
 	return nil
+}
+
+// whole says that all of an app is there, as it was signed.
+func whole(app string) error {
+	return run("/usr/bin/codesign", "--verify", "--deep", "--strict", app)
 }
 
 func run(program string, args ...string) error {
@@ -72,6 +77,9 @@ func Swap(from, app string) error {
 	defer os.RemoveAll(next)
 	if err := run("/usr/bin/ditto", filepath.Join(from, appName), next); err != nil {
 		return fmt.Errorf("couldn't put the new app beside the old one: %w", err)
+	}
+	if whole(next) != nil { // on a full disk, ditto leaves out what doesn't fit and says all is well
+		return errors.New("the new app didn't fit beside the old one: make some room on that disk, then try again")
 	}
 	if err := os.Rename(app, old); err != nil {
 		return fmt.Errorf("couldn't move the old app aside: %w", err)

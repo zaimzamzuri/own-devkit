@@ -1,5 +1,5 @@
 name: On an older macOS (for a moment)
-# One try of finished builds on macOS 15, on branch mac only. Goes away before the release.
+# One try on macOS 14, 15 and 26, on branch mac only: a portable kit on a drive formatted exFAT or FAT32. Goes away before the release.
 on:
   push:
     branches: [mac]
@@ -9,47 +9,37 @@ permissions:
   actions: read
 jobs:
   try:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with: {go-version-file: go.mod}
       - uses: actions/download-artifact@v7
         with: {name: php-8.4, run-id: 51174067328, github-token: '${{ github.token }}', path: php}
       - uses: actions/download-artifact@v7
-        with: {name: own-devkit-mac, run-id: 51204022218, github-token: '${{ github.token }}', path: app}
-      - uses: actions/download-artifact@v7
         with: {name: mariadb-12.3.4, run-id: 51172114677, github-token: '${{ github.token }}', path: maria}
-      - name: PHP
-        run: sw_vers; bash mac/php/try.sh php/php-8.4*-mac-arm64.tar.gz
-      - name: The app and a kit
+      - name: The tests
+        run: sw_vers; go test ./internal/stack ./internal/files ./internal/update
+      - name: A kit on exFAT and FAT32
         run: |
           set -x
-          mkdir -p t/app t/kit t/home pics; T=$PWD/t; ditto -x -k "$(ls app/*.zip app/*/*.zip 2>/dev/null | head -1)" t/app
-          A="$T/app/OWN DevKit.app"; codesign --verify --deep --strict "$A"
-          export OWN_DEVKIT_HOME=$T/kit HOME=$T/home; own() { "$A/Contents/Helpers/own" "$@"; }
-          say() { rm -f "$T/kit/did"; printf '%s\n' "$1" > "$T/kit/do.new"; mv "$T/kit/do.new" "$T/kit/do"; for i in $(seq 1 100); do [ -f "$T/kit/did" ] && break; sleep 0.1; done; cat "$T/kit/did" || echo "(no answer)"; echo; }
-          own add-local php 8.4.29 "$PWD/$(ls php/php-8.4*-mac-arm64.tar.gz)"; own use php 8.4.29
-          own add-local mariadb 12.3.4 "$PWD/$(ls maria/mariadb-12*-mac-arm64.tar.gz)"; own use mariadb 12.3.4
-          own add caddy; own add mailpit; own add node 24; own add postgresql 18; own add python 3.14; own add sqlite
-          own run php -v; own run node -v; own run python3 --version
-          mkdir -p t/kit/www/hello; echo '<?php echo "hello from ", PHP_VERSION, " ", extension_loaded("intl") ? idn_to_ascii("bücher.example") : "";' > t/kit/www/hello/index.php
-          open -n -g -a "$A" --env OWN_DEVKIT_TEST=1 --env "OWN_DEVKIT_HOME=$T/kit" --env "HOME=$T/home"; sleep 6
-          say state; say show; say "size 1280 800"
-          own start caddy mailpit postgresql; own status
-          test "$(curl -s -m 10 http://hello.localhost/)" = "hello from 8.4.29 xn--bcher-kva.example"
-          own start mariadb; own run mariadb --default-character-set=utf8mb4 -u root -h 127.0.0.1 -e "CREATE DATABASE shop; CREATE TABLE shop.t (name VARCHAR(50)); INSERT INTO shop.t VALUES ('Größe 电脑')"
-          echo '<?php echo (new PDO("mysql:host=127.0.0.1;dbname=shop;charset=utf8mb4", "root", ""))->query("SELECT name FROM t")->fetchColumn();' > t/kit/www/hello/db.php
-          test "$(curl -s -m 10 http://hello.localhost/db.php)" = "Größe 电脑"
-          # the Mac's own Apache behind it, for .htaccess
-          printf 'RewriteEngine On\nRewriteRule ^item/([0-9]+)$ item.php?n=$1 [L]\n' > t/kit/www/hello/.htaccess; echo '<?php echo "item ", $_GET["n"];' > t/kit/www/hello/item.php
-          perl -0pi -e 's/^\{/{"phpServer":"apache",/' t/kit/settings.json; own restart caddy
-          test "$(curl -s -m 10 http://hello.localhost/item/42)" = "item 42"; test "$(curl -s -o /dev/null -w '%{http_code}' http://hello.localhost/.htaccess)" = 404
-          say "js go('projects'); return document.title"; sleep 1; say "shot $PWD/pics/macos15.png"
-          own stop caddy mailpit postgresql mariadb; say quit; sleep 2; ps axo command | grep "$T/" | grep -v grep || echo "nothing left running"
-      - name: The one-line install
-        run: |
-          set -x
-          mkdir -p r i ih; cp "$(ls app/*.zip app/*/*.zip 2>/dev/null | head -1)" r/OWN-DevKit-0.0.1-mac-arm64.zip; (cd r && shasum -a 256 OWN-DevKit-0.0.1-mac-arm64.zip > SHA256SUMS)
-          export HOME=$PWD/ih; sh docs/mac --from="$PWD/r" --version=0.0.1 --to="$PWD/i" --no-open; ls i; "i/OWN DevKit.app/Contents/Helpers/own" version
-      - uses: actions/upload-artifact@v7
-        with: {name: pics, path: pics, if-no-files-found: ignore}
+          go build -o own ./cmd/own; T=$PWD; bad=0
+          for fs in ExFAT MS-DOS; do
+            mkdir -p stick; hdiutil create -size 2500m -fs "$fs" -volname OWNSTICK stick.dmg; hdiutil attach stick.dmg -nobrowse -mountpoint "$T/stick"; mount | grep "$T/stick"
+            ln -s nowhere stick/link; ls -l stick/link || true; test -L stick/link || { echo "NO LINKS on $fs"; bad=1; }
+            K="$T/stick/Tom's (2) & co"; mkdir -p "$K/www/hello"; cp own "$K/own"; touch "$K/portable.txt"; export HOME="$T/home"; mkdir -p "$HOME"
+            "$K/own" add-local php 8.4.29 "$PWD/$(ls php/php-8.4*-mac-arm64.tar.gz)" && "$K/own" add-local mariadb 12.3.4 "$PWD/$(ls maria/mariadb-12*-mac-arm64.tar.gz)" || bad=1
+            for t in caddy "node 24" "postgresql 18" "python 3.14" composer; do "$K/own" add $t || bad=1; done
+            echo '<?php echo PHP_VERSION, " ", (new PDO("mysql:host=localhost", "root", ""))->query("SELECT 1+1")->fetchColumn(), " ", (new PDO("pgsql:host=127.0.0.1;user=postgres;dbname=postgres"))->query("SELECT 2+3")->fetchColumn();' > "$K/www/hello/index.php"
+            "$K/own" port caddy 8088; "$K/own" start mariadb postgresql caddy; "$K/own" status
+            r=$(curl -s -m 20 http://hello.localhost:8088/); echo "$r"; test "$r" = "8.4.29 2 5" || bad=1
+            (cd "$K/www/hello" && "$K/own" run npm install --no-fund --no-audit is-odd && "$K/own" run npx --yes cowsay hello && "$K/own" run python3 -m venv .venv && .venv/bin/python -c 'print("venv ok")' && "$K/own" run composer require --no-interaction psr/log) || bad=1
+            "$K/own" stop caddy mariadb postgresql; sleep 1; ps axo command | grep "$T/stick" | grep -v grep || echo "nothing left running"
+            hdiutil detach "$T/stick" || { sleep 5; hdiutil detach "$T/stick" -force; }; rm stick.dmg
+          done
+          exit $bad
