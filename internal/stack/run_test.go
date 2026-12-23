@@ -2,6 +2,7 @@ package stack
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -138,5 +139,27 @@ func TestNoProjectPage(t *testing.T) {
 	}
 	if !strings.Contains(none, "<h1>No project at this address</h1>") || strings.Contains(index, "No project") {
 		t.Errorf("the pages say:\n%s\n%s", none, index)
+	}
+}
+
+// A Laravel project just made says http://localhost:8000: its uploads and
+// the links in its emails would go there.
+func TestNewLaravel(t *testing.T) {
+	s, err := OpenAt(t.TempDir(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := s.ProjectDir("My Shop")
+	os.MkdirAll(dir, 0o755)
+	if err := s.NewLaravel(dir); err != nil || fileExists(filepath.Join(dir, ".env")) {
+		t.Errorf("with no .env: %v", err)
+	}
+	os.WriteFile(filepath.Join(dir, "composer.json"), []byte(`{"require":{"laravel/framework":"^13.0"}}`), 0o644)
+	os.WriteFile(filepath.Join(dir, ".env"), []byte("APP_NAME=Laravel\nAPP_KEY=base64:x\nAPP_URL=http://localhost:8000\n\nDB_CONNECTION=sqlite\n# DB_HOST=127.0.0.1\n# DB_PORT=3306\nMAIL_MAILER=log\n"), 0o644)
+	if err := s.NewLaravel(dir); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := readFile(filepath.Join(dir, ".env")), "APP_NAME=Laravel\nAPP_KEY=base64:x\nAPP_URL=http://my-shop.localhost\n\nDB_CONNECTION=sqlite\n# DB_HOST=127.0.0.1\n# DB_PORT=3306\nMAIL_MAILER=log\n"; got != want {
+		t.Errorf("%q\nnot\n%q", got, want)
 	}
 }

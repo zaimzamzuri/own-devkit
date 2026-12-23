@@ -48,6 +48,11 @@ func (s *Stack) NewWordPress(ctx context.Context, dir, dbTool, db string, progre
 	if len(want) != 40 {
 		return errors.New("wordpress.org gave no checksum for its download")
 	}
+	done, err := s.alone(ctx, "wordpress", nil) // another new site may be getting it
+	if err != nil {
+		return err
+	}
+	defer done()
 	zip := filepath.Join(s.Root, "downloads", "wordpress-"+vc.Offers[0].Current+".zip")
 	if err := fetchSHA1(ctx, url, zip, want, progress); err != nil {
 		return err
@@ -208,16 +213,12 @@ func (s *Stack) ImportSQL(ctx context.Context, dbTool, db, file string) error {
 	if dbTool == "postgresql" {
 		cmd = exec.CommandContext(ctx, filepath.Join(bin, "psql"+exeSuffix), "-U", "postgres", "-h", "127.0.0.1", "-p", port, "-d", db, "-v", "ON_ERROR_STOP=1", "-q", "-f", file)
 	} else {
-		client := filepath.Join(bin, "mariadb"+exeSuffix)
-		if !fileExists(client) {
-			client = filepath.Join(bin, "mysql"+exeSuffix)
-		}
 		in, err := os.Open(file)
 		if err != nil {
 			return err
 		}
 		defer in.Close()
-		cmd = exec.CommandContext(ctx, client, "-u", "root", "-h", "127.0.0.1", "-P", port, "--default-character-set=utf8mb4", db)
+		cmd = exec.CommandContext(ctx, s.sqlClient(dbTool), "-u", "root", "-h", "127.0.0.1", "-P", port, "--default-character-set=utf8mb4", db)
 		cmd.Stdin = in
 	}
 	hide(cmd)

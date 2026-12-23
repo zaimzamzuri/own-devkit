@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-22T23:02:38Z",
+  "generated": "2026-12-23T00:54:23Z",
   "platform": "mac-arm64",
   "tools": [
     {
@@ -14,13 +14,13 @@
       ],
       "versions": [
         {
-          "version": "8.6.0",
+          "version": "8.6.1",
           "line": "8.6",
-          "url": "https://github.com/zaimzamzuri/own-devkit/releases/download/php-mac/php-8.6.0-b0-mac-arm64.tar.gz",
-          "sha256": "eb0b0336acbb177cfb21f58cda3735755b58fc8f0fc83f533aa6f149a8f26e66",
+          "url": "https://github.com/zaimzamzuri/own-devkit/releases/download/php-mac/php-8.6.1-b5-mac-arm64.tar.gz",
+          "sha256": "3332914f3a006463ebd88e1d596ef494e441916fa8972841201a5feb49817f82",
           "format": "tar.gz",
           "strip": 1,
-          "size": 10
+          "size": 66412000
         },
         {
           "version": "8.5.14",

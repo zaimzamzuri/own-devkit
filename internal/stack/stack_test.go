@@ -223,6 +223,26 @@ func TestCaddyfile(t *testing.T) {
 			t.Errorf("Caddyfile lacks %q:\n%s", want, c)
 		}
 	}
+	// a public link's tunnel says how a visit came; PHP is told the site's own
+	// address where it's shared, and only there
+	if !strings.Contains(c, "trusted_proxies static 127.0.0.1/32 ::1/128") {
+		t.Errorf("the tunnel isn't believed:\n%s", c)
+	}
+	if n := strings.Count(c, "header_up X-OWN-DevKit-Site my-shop.localhost\n"); n != 1 || strings.Count(c, siteHeader) != 1 {
+		t.Errorf("PHP is told its site's address %d times:\n%s", n, c)
+	}
+	// with several workers, a page goes on to the next when one is gone
+	if several := strings.Count(c, "lb_try_duration"); (several > 0) != (phpWorkers > 1) {
+		t.Errorf("%d workers, and trying the next: %d times", phpWorkers, several)
+	}
+	for _, a := range []struct {
+		port, https int
+		want        string
+	}{{80, 0, "x.localhost"}, {8080, 0, "x.localhost:8080"}, {80, 443, "x.localhost"}, {8080, 8443, "x.localhost:8080,x.localhost:8443"}, {80, 8443, "x.localhost,x.localhost:8443"}} {
+		if got := ownAddresses("x.localhost", a.port, a.https); got != a.want {
+			t.Errorf("own addresses on %d and %d: %s, not %s", a.port, a.https, got, a.want)
+		}
+	}
 	// hidden files: nobody's to read, in the three it serves itself (one is
 	// shared too), but a dev server answers for its own
 	if n := strings.Count(c, "respond @hidden 404\n\t@inside path_regexp ^/\\.well-known/(.*/)?\\.\n\trespond @inside 404"); n != 4 {
@@ -418,6 +438,14 @@ func TestApache(t *testing.T) {
 		if !strings.Contains(conf, want) {
 			t.Errorf("httpd.conf lacks %q:\n%s", want, conf)
 		}
+	}
+	// with no .htaccess, a site's own addresses go to its index.php
+	if strings.Contains(conf, "FallbackResource") {
+		t.Errorf("blog's .htaccess doesn't decide alone:\n%s", conf)
+	}
+	sites[0].Front = true
+	if conf := apacheConf(build, "/dk/data/apache", "/dk/logs", sites, php, func(m string) bool { return true }); !strings.Contains(conf, "FallbackResource /index.php") {
+		t.Errorf("blog has no .htaccess, and its own addresses go nowhere:\n%s", conf)
 	}
 	if strings.Contains(conf, "mpm_event") || strings.Contains(conf, "DefaultRuntimeDir") {
 		t.Errorf("Windows' httpd.conf has the Mac's lines:\n%s", conf)

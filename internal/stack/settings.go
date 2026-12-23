@@ -6,6 +6,7 @@ package stack
 // time, so none undoes what another did.
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
@@ -34,7 +35,7 @@ func (s *Stack) Settings() Settings {
 	s.readSettings(false)
 	c := s.settings
 	c.Active, c.Path, c.Autostart, c.Ports = copyMap(c.Active), copyMap(c.Path), copyMap(c.Autostart), copyMap(c.Ports)
-	c.ProjectPorts, c.Shares, c.Publish = copyMap(c.ProjectPorts), copyMap(c.Shares), copyMap(c.Publish)
+	c.ProjectPorts, c.Shares, c.Publish, c.Moved = copyMap(c.ProjectPorts), copyMap(c.Shares), copyMap(c.Publish), copyMap(c.Moved)
 	c.Servers = append([]PublishServer(nil), c.Servers...)
 	pins := map[string]map[string]string{}
 	for k, v := range c.Pins {
@@ -137,10 +138,42 @@ func (s *Stack) lock(name string, wait time.Duration) (unlock func()) {
 	if err != nil {
 		return func() {}
 	}
-	for end := time.Now().Add(wait); !lockFile(f) && time.Now().Before(end); {
+	for end := time.Now().Add(wait); lockFile(f) && time.Now().Before(end); {
 		time.Sleep(10 * time.Millisecond)
 	}
 	return func() { unlockFile(f); f.Close() }
+}
+
+// alone waits for its turn at what only one job, in one of the kit's
+// programs, may be at: getting a version of a tool, say, which two projects
+// need at once. It waits as long as the other one is at it, or until ctx
+// ends; waiting (or nil) is called now and then meanwhile.
+func (s *Stack) alone(ctx context.Context, name string, waiting func()) (done func(), err error) {
+	path := filepath.Join(s.Root, "run", name+".lock")
+	for {
+		f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o644)
+		if err != nil {
+			return func() {}, nil
+		}
+		for lockFile(f) {
+			if waiting != nil {
+				waiting()
+			}
+			select {
+			case <-ctx.Done():
+				f.Close()
+				return nil, ctx.Err()
+			case <-time.After(200 * time.Millisecond):
+			}
+		}
+		// the one before deletes the file when it's done
+		if a, err := f.Stat(); err == nil {
+			if b, err := os.Stat(path); err == nil && os.SameFile(a, b) {
+				return func() { dropLock(f, path) }, nil
+			}
+		}
+		f.Close()
+	}
 }
 
 func copyMap[V any](m map[string]V) map[string]V {

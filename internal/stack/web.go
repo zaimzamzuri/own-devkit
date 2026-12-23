@@ -37,6 +37,9 @@ type webSite struct {
 	// Apache is the port Apache serves it on, behind Caddy, when Apache
 	// serves PHP projects (0 otherwise).
 	Apache int
+	// Front says it has no .htaccess of its own: then Apache hands addresses
+	// that aren't files to its index.php, as Caddy does (WordPress' own).
+	Front bool
 	// Unseen says its drive leaves out letters nobody sees when it compares
 	// names, as older Macs' drives do.
 	Unseen bool
@@ -60,6 +63,7 @@ func (s *Stack) webPlan() []webSite {
 				w.Serve, w.NoPHP = "static", true
 			} else if apache {
 				w.Apache = s.ProjectPort(in.Name)
+				w.Front = !fileExists(filepath.Join(w.Root, ".htaccess")) && fileExists(filepath.Join(w.Root, "index.php"))
 			}
 		case "proxy":
 			w.Proxy = s.ProjectPort(in.Name)
@@ -102,6 +106,8 @@ func (s *Stack) startWeb(dir string, port int) error {
 	}
 	sort.Strings(versions)
 	workers := phpWorkerPorts(versions)
+	s.writePHPFirst()
+	s.stopPIDs(phpProgram) // left by a web server that ended by itself: they'd keep the ports, and the old PHP
 	for _, v := range versions {
 		dir := s.ToolDir("php", v)
 		// A PHP put in while its list of trusted certificates couldn't be
@@ -247,7 +253,11 @@ func caddyfile(data string, port, https int, sites []webSite, php map[string][]s
 		bind, here = "", "\t@away not remote_ip 127.0.0.0/8 ::1\n\tabort @away\n"
 	}
 	logTo := fmt.Sprintf("\tlog {\n\t\toutput file %s {\n\t\t\troll_size 10MiB\n\t\t\troll_keep 2\n\t\t}\n\t\tformat json\n\t}\n", q(filepath.Join(data, "access.log")))
-	handle := func(b *strings.Builder, w webSite) {
+	handle := func(b *strings.Builder, w webSite, shared bool) {
+		site := "" // at a shared address, PHP is told the project's own
+		if shared {
+			site = "\t\theader_up " + siteHeader + " " + ownAddresses(w.Host, port, https) + "\n"
+		}
 		runs := w.Serve == "php" && len(php[w.PHP]) > 0
 		if w.Serve != "proxy" {
 			b.WriteString(guard(w, runs))
@@ -255,7 +265,7 @@ func caddyfile(data string, port, https int, sites []webSite, php map[string][]s
 		if w.Apache > 0 {
 			// Apache serves it (its .htaccess rules work), told by the
 			// X-Forwarded headers Caddy adds how the visit came
-			fmt.Fprintf(b, "\tencode gzip\n\treverse_proxy 127.0.0.1:%d\n", w.Apache)
+			fmt.Fprintf(b, "\tencode gzip\n\treverse_proxy 127.0.0.1:%d%s\n", w.Apache, block(site))
 			return
 		}
 		switch w.Serve {
@@ -266,7 +276,7 @@ func caddyfile(data string, port, https int, sites []webSite, php map[string][]s
 		default:
 			fmt.Fprintf(b, "\troot * %s\n\tencode gzip\n", q(w.Root))
 			if runs {
-				fmt.Fprintf(b, "\tphp_fastcgi %s\n", strings.Join(php[w.PHP], " "))
+				b.WriteString(fastCGI(php[w.PHP], site))
 			}
 			b.WriteString("\tfile_server\n")
 		}
@@ -276,7 +286,9 @@ func caddyfile(data string, port, https int, sites []webSite, php map[string][]s
 	if https > 0 {
 		tls = "\tauto_https disable_redirects\n\tlocal_certs\n\tskip_install_trust\n"
 	}
-	fmt.Fprintf(&b, "# Written by OWN DevKit each time the web server starts.\n{\n\tadmin off\n%s\tpersist_config off\n%s\tgrace_period 1s\n\tstorage file_system %s\n}\n\n", tls, bind, q(filepath.Join(data, "storage")))
+	fmt.Fprintf(&b, "# Written by OWN DevKit each time the web server starts.\n{\n\tadmin off\n%s\tpersist_config off\n%s\tgrace_period 1s\n\tstorage file_system %s\n"+
+		// a public link's tunnel, on this computer, says how a visit came
+		"\tservers {\n\t\ttrusted_proxies static 127.0.0.1/32 ::1/128\n\t}\n}\n\n", tls, bind, q(filepath.Join(data, "storage")))
 	index := q(filepath.Join(data, "index"))
 	fmt.Fprintf(&b, "%s {\n%s\troot * %s\n\tfile_server\n}\n", addr("localhost"), here, index)
 	fmt.Fprintf(&b, "\n# an address with no project\nhttp://:%d {\n%s\troot * %s\n\trewrite * /none.html\n\tfile_server {\n\t\tstatus 404\n\t}\n}\n", port, here, index)
@@ -287,11 +299,11 @@ func caddyfile(data string, port, https int, sites []webSite, php map[string][]s
 		if len(w.Deny) > 0 {
 			fmt.Fprintf(&b, "\t@deny path %s\n\trespond @deny 404\n", strings.Join(w.Deny, " "))
 		}
-		fmt.Fprintf(&b, "\troot * %s\n\tencode gzip\n\tphp_fastcgi %s\n\tfile_server\n}\n", q(w.Root), strings.Join(php[w.PHP], " "))
+		fmt.Fprintf(&b, "\troot * %s\n\tencode gzip\n%s\tfile_server\n}\n", q(w.Root), fastCGI(php[w.PHP], ""))
 	}
 	for _, w := range sites {
 		fmt.Fprintf(&b, "\n%s {\n%s%s", addr(w.Host), here, logTo)
-		handle(&b, w)
+		handle(&b, w, false)
 		b.WriteString("}\n")
 		if w.Share > 0 {
 			bind := "127.0.0.1" // for its tunnel only
@@ -299,11 +311,30 @@ func caddyfile(data string, port, https int, sites []webSite, php map[string][]s
 				bind = "0.0.0.0"
 			}
 			fmt.Fprintf(&b, "\n# %s, shared\nhttp://:%d {\n\tbind %s\n%s", w.Name, w.Share, bind, logTo)
-			handle(&b, w)
+			handle(&b, w, true)
 			b.WriteString("}\n")
 		}
 	}
 	return b.String()
+}
+
+// fastCGI passes PHP pages to a version's workers. What a page prints bit by
+// bit (a long job's progress) shows as it comes. With several workers
+// (Windows), one that has crashed is passed over: the next one takes the page.
+func fastCGI(workers []string, more string) string {
+	more += "\t\tflush_interval -1\n"
+	if len(workers) > 1 {
+		more += "\t\tlb_try_duration 3s\n"
+	}
+	return "\tphp_fastcgi " + strings.Join(workers, " ") + block(more) + "\n"
+}
+
+// block is a directive's settings in the Caddyfile, if it has any.
+func block(settings string) string {
+	if settings == "" {
+		return ""
+	}
+	return " {\n" + settings + "\t}"
 }
 
 // siteName is a project folder's name as a host name: my_App 2 → my-app-2.

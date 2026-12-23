@@ -123,9 +123,3 @@ func (s *Stack) Shell(dir string, env []string) *exec.Cmd {
 	cmd.Dir, cmd.Env = dir, env
 	return cmd
 }
-
-func writeIfNew(path, text string) {
-	if readFile(path) != text {
-		os.WriteFile(path, []byte(text), 0o644)
-	}
-}

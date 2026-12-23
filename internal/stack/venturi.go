@@ -41,6 +41,11 @@ func (s *Stack) NewVenturi(ctx context.Context, dir string, progress Progress) e
 	if want == "" {
 		return errors.New("venturi's release has no checksum for venturi.zip")
 	}
+	done, err := s.alone(ctx, "venturi", nil) // another new shop may be getting it
+	if err != nil {
+		return err
+	}
+	defer done()
 	zip := filepath.Join(s.Root, "downloads", want[:12]+"-venturi.zip")
 	if sum, _ := fileSHA256(zip); sum != want {
 		if err := fetch(ctx, venturiRelease+"venturi.zip", zip, want, 0, progress); err != nil {
@@ -115,11 +120,7 @@ func (s *Stack) venturiInstall(ctx context.Context, in project.Info) error {
 // earlier shop's data is never touched; Venturi's installer only takes an
 // empty database.
 func (s *Stack) venturiFreeDatabase(ctx context.Context, in project.Info, t catalog.Tool) (string, error) {
-	bin := filepath.Join(s.ToolDir(in.DBTool, s.Active(in.DBTool)), "bin")
-	client := filepath.Join(bin, "mariadb"+exeSuffix)
-	if !fileExists(client) {
-		client = filepath.Join(bin, "mysql"+exeSuffix)
-	}
+	client := s.sqlClient(in.DBTool)
 	tables := func(db string) (int, error) {
 		cmd := exec.CommandContext(ctx, client, "-u", "root", "-h", "127.0.0.1", "-P", strconv.Itoa(s.portOf(t)), "-N", "-e",
 			"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '"+db+"'")

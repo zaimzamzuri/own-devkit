@@ -60,6 +60,8 @@ type job struct {
 	Result any    `json:"result,omitempty"`
 	// Taken: it failed because another program has a service's port.
 	Taken *stack.PortTaken `json:"taken,omitempty"`
+	// Note is something to tell about what was done.
+	Note string `json:"note,omitempty"`
 }
 
 func randomHex(n int) string {
@@ -304,6 +306,7 @@ func (s *Server) startJob(tool, title string, work func(j *job, progress stack.P
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		delete(s.busy, tool)
+		j.Note = strings.Join(s.stack.TakeNotes(), " ")
 		if err != nil {
 			j.Status, j.Error = "failed", explained(err.Error())
 			errors.As(err, &j.Taken)
@@ -579,9 +582,6 @@ func (s *Server) settings(r *http.Request) (any, error) {
 	if err := decode(r, &a); err != nil {
 		return nil, err
 	}
-	if a.WebPort != 0 && (a.WebPort < 80 || a.WebPort > 65535) {
-		return nil, errors.New("pick a port from 80 to 65535")
-	}
 	if a.Editor != "" && !slices.ContainsFunc(s.stack.Editors(), func(t catalog.Tool) bool { return t.Name == a.Editor }) {
 		return nil, errors.New("pick an installed editor")
 	}
@@ -593,12 +593,15 @@ func (s *Server) settings(r *http.Request) (any, error) {
 			return nil, err
 		}
 	}
-	return nil, s.stack.Update(func(st *stack.Settings) {
+	now := s.stack.Settings()
+	if a.WebPort != 0 {
+		if err := s.stack.SetWebPort(a.WebPort); err != nil {
+			return nil, err
+		}
+	}
+	err := s.stack.Update(func(st *stack.Settings) {
 		if a.Projects != "" {
 			st.Projects = a.Projects
-		}
-		if a.WebPort != 0 {
-			st.WebPort = a.WebPort
 		}
 		if a.Editor != "" {
 			st.Editor = a.Editor
@@ -607,6 +610,10 @@ func (s *Server) settings(r *http.Request) (any, error) {
 			st.NoUpdateCheck = !*a.UpdateCheck
 		}
 	})
+	if set := s.stack.Settings(); err == nil && (set.WebPort != now.WebPort || set.Projects != now.Projects) {
+		err = s.restartWeb(context.Background())
+	}
+	return map[string]string{"note": strings.Join(s.stack.TakeNotes(), " ")}, err
 }
 
 // openEditor opens a folder in the editor projects open in, with the kit's

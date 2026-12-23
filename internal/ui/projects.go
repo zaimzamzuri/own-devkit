@@ -308,6 +308,11 @@ func (s *Server) templateProject(r *http.Request) (any, error) {
 					return err
 				}
 			}
+			if a.Template == "laravel" {
+				if err := s.stack.NewLaravel(dir); err != nil {
+					return err
+				}
+			}
 		}
 		return s.prepareAndRun(j, s.stack.DetectProject(dir), progress)
 	})

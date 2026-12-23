@@ -143,6 +143,34 @@ func TestListsNameTheirSystem(t *testing.T) {
 	}
 }
 
+// The Mac's PHP and MariaDB are made by this project's own workflows: a
+// stand-in from a try must never be released in their place.
+func TestMacBuildsAreReal(t *testing.T) {
+	b, err := os.ReadFile("catalog-mac.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var c Catalog
+	if err := json.Unmarshal(b, &c); err != nil {
+		t.Fatal(err)
+	}
+	seen := 0
+	for _, tool := range c.Tools {
+		for _, v := range tool.Versions {
+			if !strings.Contains(v.URL, "/own-devkit/releases/download/") {
+				continue
+			}
+			seen++
+			if v.Size < 30<<20 || !strings.Contains(v.URL, "/"+tool.Name+"-"+v.Version+"-b") || strings.HasSuffix(v.Version, ".0-b0") || strings.Contains(v.URL, "-b0-") {
+				t.Errorf("%s %s isn't a real build: %d bytes at %s", tool.Title, v.Version, v.Size, v.URL)
+			}
+		}
+	}
+	if seen < 6 {
+		t.Errorf("only %d of our own builds are in the Mac's list", seen)
+	}
+}
+
 func TestRollbackRefused(t *testing.T) {
 	sign := withKey(t)
 	newer, newerSig := sign(newerList(later(2 * time.Hour)))

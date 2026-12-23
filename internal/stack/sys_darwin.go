@@ -148,6 +148,18 @@ func basePath(path string) string {
 
 const pathMark = "# OWN DevKit"
 
+// pathFirst puts a folder first on PATH, also when it's on it already: a
+// shell started in another one (an editor's terminal, tmux) has it from
+// there, but behind the Mac's own folders, which macOS puts first again.
+const pathFirst = `own_devkit_add() {
+  own_devkit_path=":$PATH:"
+  case "$own_devkit_path" in *":$1:"*) own_devkit_path="${own_devkit_path%%":$1:"*}:${own_devkit_path#*":$1:"}" ;; esac
+  own_devkit_path="${own_devkit_path#:}"
+  own_devkit_path="${own_devkit_path%:}"
+  PATH="$1${own_devkit_path:+:$own_devkit_path}"
+}
+`
+
 var pathLine = regexp.MustCompile(`(?m)^own_devkit_add '((?:[^']|'\\'')*)'$`)
 
 // setUserPath puts folders on this user's PATH, first, so they win over
@@ -171,12 +183,11 @@ func setUserPath(root string, dirs []string, on bool) error {
 		return shellReads(file, false)
 	}
 	var b strings.Builder
-	b.WriteString("# Written by OWN DevKit: what you put on PATH there, for new terminals.\n" +
-		"own_devkit_add() { case \":$PATH:\" in *\":$1:\"*) ;; *) PATH=\"$1:$PATH\" ;; esac; }\n")
+	b.WriteString("# Written by OWN DevKit: what you put on PATH there, for new terminals.\n" + pathFirst)
 	for _, d := range list {
 		b.WriteString("own_devkit_add " + ShellQuote(d) + "\n")
 	}
-	b.WriteString("export PATH\nunset -f own_devkit_add\n")
+	b.WriteString("export PATH\nunset -f own_devkit_add\nunset own_devkit_path\n")
 	if err := os.WriteFile(file, []byte(b.String()), 0o644); err != nil {
 		return err
 	}

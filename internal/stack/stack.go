@@ -58,6 +58,9 @@ type Stack struct {
 	// fails on the port, yet its PID file is the one kept, and the kit no
 	// longer knows the copy that runs as its own.
 	svcMu sync.Mutex
+
+	notesMu sync.Mutex
+	notes   []string // what's to tell about what was done (see note)
 }
 
 // Settings are what the owner chose; they're saved in settings.json.
@@ -68,6 +71,7 @@ type Settings struct {
 	Projects  string            `json:"projects,omitempty"`  // the projects folder
 	WebPort   int               `json:"webPort,omitempty"`   // Caddy's port (80)
 	Ports     map[string]int    `json:"ports,omitempty"`     // other services' ports, if not their usual one
+	Moved     map[string]int    `json:"moved,omitempty"`     // the port projects still know, of a service just given another one
 	Installed time.Time         `json:"installed,omitempty"` // first run
 	// CLIOffered: the own command was put on PATH once, at the first start;
 	// after that, whatever the owner chose stays.
@@ -177,8 +181,7 @@ func OpenAt(root string, portable bool) (*Stack, error) {
 			}
 		})
 	}
-	removed, _ := filepath.Glob(filepath.Join(root, "run", "removed-*"))
-	for _, d := range removed { // what couldn't be deleted yet when a version was removed
+	for _, d := range files.In(filepath.Join(root, "run"), "removed-*") { // what couldn't be deleted yet when a version was removed
 		os.RemoveAll(d)
 	}
 	return s, nil
@@ -291,6 +294,17 @@ func (s *Stack) installNeeds(ctx context.Context, t catalog.Tool, b catalog.Buil
 }
 
 func (s *Stack) installBuild(ctx context.Context, t catalog.Tool, b catalog.Build, progress Progress) error {
+	// another project, or own in a terminal, may be getting it just now:
+	// then this waits, and has it too
+	done, err := s.alone(ctx, "install-"+t.Name+"-"+b.Version, func() {
+		if st, err := os.Stat(s.archive(b) + ".part"); err == nil && progress != nil {
+			progress(st.Size(), b.Size)
+		}
+	})
+	if err != nil {
+		return err
+	}
+	defer done()
 	dest := s.ToolDir(t.Name, b.Version)
 	if fileExists(filepath.Join(dest, ".own-build")) {
 		return s.useIfNone(t, b.Version)
@@ -343,9 +357,19 @@ func (s *Stack) useIfNone(t catalog.Tool, version string) error {
 	return nil
 }
 
+// archive is where a build's download goes.
+func (s *Stack) archive(b catalog.Build) string {
+	return filepath.Join(s.Root, "downloads", b.SHA256[:12]+"-"+filepath.Base(strings.Split(b.URL, "?")[0]))
+}
+
 // download fetches a build (from its URL or a mirror) and checks its SHA-256.
 func (s *Stack) download(ctx context.Context, b catalog.Build, progress Progress) (string, error) {
-	path := filepath.Join(s.Root, "downloads", b.SHA256[:12]+"-"+filepath.Base(strings.Split(b.URL, "?")[0]))
+	path := s.archive(b)
+	done, err := s.alone(ctx, "download-"+b.SHA256[:12], nil) // (two PHP versions share a file)
+	if err != nil {
+		return "", err
+	}
+	defer done()
 	if sum, _ := fileSHA256(path); sum == b.SHA256 {
 		return path, nil
 	}
@@ -697,7 +721,7 @@ func (s *Stack) Env(dir string) ([]string, []string, error) {
 			env[i] = k + "=" + strings.Join(append(paths, basePath(v)), string(os.PathListSeparator))
 		}
 	}
-	return withEnv(env, s.kitEnv()), notes, nil
+	return withEnv(env, s.kitEnv(dir)), notes, nil
 }
 
 // Match is the newest installed version of a tool that a request such as

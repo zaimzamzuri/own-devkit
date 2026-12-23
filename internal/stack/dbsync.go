@@ -19,7 +19,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -218,8 +217,7 @@ func (s *Stack) syncDir() string {
 
 // pruneSaves keeps the newest few saved databases of one kind.
 func pruneSaves(dir, prefix string) {
-	m, _ := filepath.Glob(filepath.Join(dir, prefix+"*.sql"))
-	sort.Strings(m)
+	m := files.In(dir, prefix+"*.sql")
 	for len(m) > keepLocalSaves {
 		os.Remove(m[0])
 		m = m[1:]

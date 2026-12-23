@@ -5,6 +5,7 @@ package stack
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -34,8 +35,7 @@ func afterInstall(ctx context.Context, t catalog.Tool, dir string) error {
 		return nil
 	case "restic":
 		// the release names it after its version: restic_0.20.0_windows_amd64.exe
-		found, _ := filepath.Glob(filepath.Join(dir, "restic_*"))
-		for _, f := range found {
+		for _, f := range files.In(dir, "restic_*") {
 			if strings.HasSuffix(strings.ToLower(f), ".exe") || !strings.Contains(filepath.Base(f), ".") {
 				return files.Move(f, filepath.Join(dir, "restic"+exeSuffix))
 			}
@@ -206,7 +206,7 @@ func (s *Stack) PHPIni(dir string) error {
 		for k, v := range phpSettings {
 			set(k, v)
 		}
-		for k, v := range s.phpMail(1025) {
+		for k, v := range s.phpServices() {
 			set(k, v)
 		}
 	}
@@ -219,6 +219,24 @@ func (s *Stack) PHPIni(dir string) error {
 		return nil
 	}
 	return os.WriteFile(ini, []byte(out), 0o644)
+}
+
+// phpServices are a new PHP's settings for the kit's services as they are now:
+// the port Mailpit has, and the socket of the database that runs. (When one
+// of them starts, every PHP is told again.)
+func (s *Stack) phpServices() map[string]string {
+	mail := 1025
+	if t, err := catalog.Get("mailpit"); err == nil {
+		mail = s.portOf(t)
+	}
+	kv := s.phpMail(mail)
+	for _, name := range []string{"mariadb", "mysql"} {
+		if t, err := catalog.Get(name); err == nil && s.ours(t) {
+			maps.Copy(kv, s.phpSocket(name))
+			break
+		}
+	}
+	return kv
 }
 
 // Repair puts back what a moved portable folder breaks: the junctions to

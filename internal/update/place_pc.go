@@ -138,7 +138,7 @@ func copyFile(from, to string) error {
 // Clean removes what the last update left in the program's folder: the old
 // program files, which can go once the old program has quit.
 func Clean(dir string) {
-	old, _ := filepath.Glob(filepath.Join(dir, "*.old"))
+	old := files.In(dir, "*.old")
 	for i := 0; i < 20 && len(old) > 0; i++ {
 		var left []string
 		for _, f := range old {

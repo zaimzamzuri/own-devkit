@@ -78,7 +78,7 @@ func (s *Stack) SetShare(ctx context.Context, name string, network, public *bool
 		return err
 	}
 	if public != nil {
-		s.stopPIDs("tunnel-" + siteName(name))
+		s.stopPID("tunnel-" + siteName(name)) // (not another project's: shop's name starts shop-admin's too)
 		if *public {
 			return s.startTunnel(ctx, name, port, progress)
 		}

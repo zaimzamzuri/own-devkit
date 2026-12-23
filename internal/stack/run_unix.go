@@ -45,16 +45,17 @@ func (s *Stack) servePHP(version, dir string, _ int, addr string) error {
 	if err := os.WriteFile(conf, []byte(fpmConf(s.logFile("php-fpm-"+version), addr)), 0o644); err != nil {
 		return err
 	}
+	args := append([]string{"-F", "-y", conf, "-c", filepath.Join(dir, "php.ini")}, s.phpFirstArgs(dir)...)
 	return s.spawn("php-fpm-"+version, []string{
 		// two of the Mac's own libraries stop a program that forks, as
 		// PHP-FPM's workers do, unless they're told it's fine
 		"OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES", "PGGSSENCMODE=disable",
-	}, filepath.Join(dir, "php-fpm"), "-F", "-y", conf, "-c", filepath.Join(dir, "php.ini"))
+	}, filepath.Join(dir, "php-fpm"), args...)
 }
 
 func fpmConf(log, addr string) string {
 	return "; Written by OWN DevKit each time the web server starts.\n" +
-		"[global]\nerror_log = " + log + "\n" +
+		"[global]\nerror_log = \"" + log + "\"\n" + // (its folder may be Tom's, or have a bracket in it)
 		"[www]\nlisten = " + addr + "\nlisten.allowed_clients = 127.0.0.1\n" +
 		// four are ready for the next pages (2.5 MB each), up to 32 work at
 		// once; not "ondemand", where a page can wait for a long one to end

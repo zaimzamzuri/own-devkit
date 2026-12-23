@@ -97,7 +97,7 @@ func TestDetect(t *testing.T) {
 	if in.Kind != "next" || in.Title != "Next.js 16" || in.Serve != "proxy" || needs(in) != "node>=20.9" {
 		t.Errorf("next: %+v", in)
 	}
-	if strings.Join(in.Dev[0].Args, " ") != "pnpm run dev -- --port {port} --hostname 127.0.0.1" || !in.Dev[0].Serves {
+	if strings.Join(in.Dev[0].Args, " ") != "pnpm run dev --port {port} --hostname 127.0.0.1" || !in.Dev[0].Serves {
 		t.Errorf("next dev: %+v", in.Dev[0])
 	}
 	if shows(in.Setup) != "pnpm install" {

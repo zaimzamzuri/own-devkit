@@ -3,6 +3,7 @@
 package stack
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -56,13 +57,23 @@ func unlink(link string) {
 	os.Remove(link)
 }
 
-// lockFile takes a file's lock, if no other program has it.
-func lockFile(f *os.File) bool {
-	return windows.LockFileEx(windows.Handle(f.Fd()), windows.LOCKFILE_EXCLUSIVE_LOCK|windows.LOCKFILE_FAIL_IMMEDIATELY, 0, 1, 0, new(windows.Overlapped)) == nil
+// lockFile takes a file's lock, unless someone else has it: then it's taken.
+// (A drive that has no locks takes nothing.)
+func lockFile(f *os.File) (taken bool) {
+	err := windows.LockFileEx(windows.Handle(f.Fd()), windows.LOCKFILE_EXCLUSIVE_LOCK|windows.LOCKFILE_FAIL_IMMEDIATELY, 0, 1, 0, new(windows.Overlapped))
+	return errors.Is(err, windows.ERROR_LOCK_VIOLATION) || errors.Is(err, windows.ERROR_IO_PENDING)
 }
 
 func unlockFile(f *os.File) {
 	windows.UnlockFileEx(windows.Handle(f.Fd()), 0, 1, 0, new(windows.Overlapped))
+}
+
+// dropLock gives a lock back, with its file. (Windows deletes it only when
+// nobody has it open, so never one the next has.)
+func dropLock(f *os.File, path string) {
+	unlockFile(f)
+	f.Close()
+	os.Remove(path)
 }
 
 // setUserPath adds folders to this user's PATH (HKCU\Environment), or
@@ -143,9 +154,19 @@ func NetworkHint(said string) string { return "" }
 // detach lets a started program run by itself.
 func detach(cmd *exec.Cmd) { cmd.Process.Release() }
 
-// startedAt would be when a process started; Windows' PID files are only
-// checked for a process that's alive.
-func startedAt(pid int) time.Time { return time.Time{} }
+// startedAt is when a process started.
+func startedAt(pid int) time.Time {
+	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid))
+	if err != nil {
+		return time.Time{}
+	}
+	defer windows.CloseHandle(h)
+	var began, ended, kernel, user windows.Filetime
+	if windows.GetProcessTimes(h, &began, &ended, &kernel, &user) != nil {
+		return time.Time{}
+	}
+	return time.Unix(0, began.Nanoseconds())
+}
 
 // alive says whether a process is still running.
 func alive(pid int) bool {

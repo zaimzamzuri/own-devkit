@@ -96,7 +96,12 @@ main() {
     esac
     touch "$dir/portable.txt"
   fi
-  app="$dir/$NAME.app"
+  app="$dir/$NAME.app" next="$dir/.$NAME.new" last="$dir/.$NAME.old"
+
+  # Beside the one you have first, so that's only replaced by a whole one.
+  trap 'rm -rf "$tmp" "$next"' EXIT
+  rm -rf "$next"
+  ditto "$tmp/new/$NAME.app" "$next" 2>/dev/null || stop "couldn't write in $dir (is the disk full?), so nothing was changed."
 
   # An open one is asked to quit. Its services and projects run on.
   # shellcheck disable=SC2016 # a pattern's own characters, not a variable
@@ -114,8 +119,16 @@ main() {
     done
   fi
   new=1
-  if [ -e "$app" ]; then new=0; mv "$app" "$tmp/old"; fi
-  mv "$tmp/new/$NAME.app" "$app"
+  if [ -e "$app" ]; then
+    new=0
+    rm -rf "$last"
+    mv "$app" "$last" || stop "couldn't replace the one in $dir, so it's still there as it was."
+  fi
+  if ! mv "$next" "$app"; then
+    [ $new = 1 ] || mv "$last" "$app"
+    stop "couldn't put it in $dir, so nothing was changed."
+  fi
+  rm -rf "$last"
   ok "In $dir"
 
   if [ $open = 1 ]; then open "$app"; ok "Opened"; fi

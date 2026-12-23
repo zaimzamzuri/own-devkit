@@ -62,6 +62,11 @@ func run(args []string) error {
 		return err
 	}
 	st.FreshList = update.FreshList(st.KeepCatalog)
+	defer func() {
+		for _, n := range st.TakeNotes() {
+			fmt.Println(n)
+		}
+	}()
 	ctx := context.Background()
 	tool := func() (catalog.Tool, error) {
 		if len(args) < 2 {

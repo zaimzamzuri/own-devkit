@@ -70,7 +70,7 @@ function toast(msg) {
 function problem(e, again) {
   hush();
   const p = e.taken, move = p && p.free && again;
-  document.body.append(h('div', { class: 'toast bad', role: 'alert' }, h('span', {}, e.message),
+  document.body.append(h('div', { class: 'toast bad', role: e.fine ? 'status' : 'alert' }, h('span', {}, e.message),
     move ? h('button', { onclick: async () => {
       hush();
       try { await (p.https ? api('POST', '/api/https', { on: true, port: p.free }) : api('POST', '/api/service', { tool: p.tool, action: 'port', port: p.free })); } catch (x) { problem(x); return; }
@@ -78,6 +78,9 @@ function problem(e, again) {
     } }, `Use port ${p.free}`) : null,
     h('button', { class: 'x', 'aria-label': 'Close', onclick: hush }, '✕')));
 }
+
+// tell says something worth reading, until it's closed.
+const tell = (message) => problem({ message, fine: true });
 
 function modal(kids, cls) {
   const bg = h('div', { class: 'modal-bg' }, h('div', { class: cls ? 'modal ' + cls : 'modal', role: 'dialog', 'aria-modal': 'true' }, kids));
@@ -106,7 +109,9 @@ function follow(promise, title) {
         else { barBox.className = 'bar indet'; step.textContent = j.step || 'Working…'; }
         if (j.status === 'running') { setTimeout(poll, 500); return; }
         close();
-        if (j.status === 'done') resolve(j); else reject(Object.assign(new Error(j.error || 'It failed'), { taken: j.taken }));
+        if (j.status !== 'done') { reject(Object.assign(new Error([j.error || 'It failed', j.note].filter(Boolean).join('. ')), { taken: j.taken })); return; }
+        resolve(j);
+        if (j.note) setTimeout(() => tell(j.note)); // in place of a short "done"
       };
       poll();
     }).catch(reject);
@@ -122,7 +127,7 @@ async function task(what, title, done) {
 }
 
 function act(promise, done) {
-  return promise.then((r) => { if (done) toast(done); refresh(); return r; }).catch((e) => { problem(e); refresh(); });
+  return promise.then((r) => { if (r && r.note) tell(r.note); else if (done) toast(done); refresh(); return r; }).catch((e) => { problem(e); refresh(); });
 }
 
 // actOrTask is for what may take a moment: the web server starts again when

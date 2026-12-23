@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"runtime"
 	"syscall"
 	"time"
@@ -24,6 +25,20 @@ func Move(from, to string) error {
 		err = os.Rename(from, to)
 	}
 	return err
+}
+
+// In lists what's in a folder, by a pattern for the names, in order.
+// (filepath.Glob takes the folder's own name for a pattern too: in one called
+// "Kits [old]" it finds nothing.)
+func In(dir, pattern string) []string {
+	entries, _ := os.ReadDir(dir)
+	var out []string
+	for _, e := range entries {
+		if ok, _ := filepath.Match(pattern, e.Name()); ok {
+			out = append(out, filepath.Join(dir, e.Name()))
+		}
+	}
+	return out
 }
 
 // busy says an error may be another program's doing, over in a moment.

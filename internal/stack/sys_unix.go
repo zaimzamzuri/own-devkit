@@ -5,6 +5,7 @@ package stack
 // Programs and links on the Mac (and on Linux, where the tests run too).
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"syscall"
@@ -19,12 +20,20 @@ func relink(link, target string) error {
 // unlink removes a link (not what it points at).
 func unlink(link string) { os.Remove(link) }
 
-// lockFile takes a file's lock, if no other program has it.
-func lockFile(f *os.File) bool {
-	return syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) == nil
+// lockFile takes a file's lock, unless someone else has it: then it's taken.
+// (A drive that has no locks takes nothing.)
+func lockFile(f *os.File) (taken bool) {
+	return errors.Is(syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB), syscall.EWOULDBLOCK)
 }
 
 func unlockFile(f *os.File) { syscall.Flock(int(f.Fd()), syscall.LOCK_UN) }
+
+// dropLock gives a lock back, with its file.
+func dropLock(f *os.File, path string) {
+	os.Remove(path) // while it's still ours: after that, it may be the next one's
+	unlockFile(f)
+	f.Close()
+}
 
 // hide runs a program in a session of its own: no terminal, so it carries
 // on when the app or the terminal it was started from closes, and a group

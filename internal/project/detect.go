@@ -368,11 +368,12 @@ func packageManager(dir string, p packageFile) string {
 	return "npm"
 }
 
-// runScript runs a package.json script with extra arguments: npm and pnpm
-// need "--" before them, yarn and bun don't.
+// runScript runs a package.json script with extra arguments. npm needs "--"
+// before them; the others would hand that to the script too, and Next.js,
+// say, wouldn't start with it.
 func runScript(pm, script string, extra ...string) []string {
 	args := []string{pm, "run", script}
-	if len(extra) > 0 && (pm == "npm" || pm == "pnpm") {
+	if len(extra) > 0 && pm == "npm" {
 		args = append(args, "--")
 	}
 	return append(args, extra...)

@@ -148,7 +148,7 @@ html.mica .sheet { background: #0f1114; } html.mica[data-theme="light"] .sheet {
 .proc .what { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .proc .what code { font-size: 12.5px; }
 .log { font: 12px/1.65 var(--mono); color: var(--ink-2); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; white-space: pre-wrap; word-break: break-word; max-height: 300px; overflow: auto; }
-html.mica .log { background: rgba(0, 0, 0, .3); }
+html.mica:not([data-theme="light"]) .log { background: rgba(0, 0, 0, .3); }
 .kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; font-size: 13px; }
 .kv dt { color: var(--muted); white-space: nowrap; } .kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font-family: var(--mono); font-size: 12.5px; text-align: right; }
 .field select, .field input { width: 100%; min-width: 0; }
@@ -195,10 +195,10 @@ html.mica .log { background: rgba(0, 0, 0, .3); }
 .trow .nm b { display: block; font-size: 14px; font-weight: 600; } .trow .nm span { font-size: 12px; color: var(--muted); }
 .trow .ctl { display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
 .mark { width: 36px; height: 36px; border-radius: 9px; display: grid; place-items: center; font: 600 11px var(--mono); background: var(--panel-2); color: var(--ink-2); }
-.mark.k-editor { background: color-mix(in srgb, var(--violet) 18%, transparent); color: var(--violet); }
+.mark.k-editor { background: color-mix(in srgb, var(--violet) 18%, transparent); color: color-mix(in srgb, var(--violet) 80%, var(--ink)); }
 .mark.k-language { background: var(--accent-soft); color: var(--accent-text); }
-.mark.k-database { background: color-mix(in srgb, var(--info) 16%, transparent); color: var(--info); }
-.mark.k-server { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); }
+.mark.k-database { background: color-mix(in srgb, var(--info) 16%, transparent); color: color-mix(in srgb, var(--info) 80%, var(--ink)); }
+.mark.k-server { background: color-mix(in srgb, var(--ok) 15%, transparent); color: color-mix(in srgb, var(--ok) 80%, var(--ink)); }
 .addgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
 .acard { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 12px; display: grid; gap: 8px; align-content: start; }
 .acard .h { display: flex; align-items: center; gap: 10px; }
@@ -217,7 +217,7 @@ html.mica .pal { background: #121418; } html.mica[data-theme="light"] .pal { bac
 .cmd { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 12px; border: 0; border-radius: 10px; background: none; text-align: left; min-height: 42px; font-size: 14px; }
 .cmd .g { width: 64px; flex: none; font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; }
 .cmd .l { flex: 1; } .cmd .h { font: 11px var(--mono); color: var(--dim); }
-.cmd.on, .cmd:hover { background: var(--panel-2); }
+.cmd.on, .cmd:hover { background: var(--panel-2); } .cmd.on .g, .cmd.on .h, .cmd:hover .g, .cmd:hover .h { color: var(--muted); }
 .modal-bg { position: fixed; inset: 0; background: rgba(5, 6, 8, .55); z-index: 40; display: grid; place-items: center; padding: 16px; }
 .modal { width: min(520px, 100%); background: var(--bar); border: 1px solid var(--line-2); border-radius: 16px; padding: 20px; box-shadow: var(--shadow); }
 html.mica .modal { background: #121418; } html.mica[data-theme="light"] .modal { background: #fff; }

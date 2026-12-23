@@ -202,6 +202,13 @@ func (s *Stack) stepDone(in project.Info, c project.Command) bool {
 	return fileExists(filepath.Join(in.Dir, filepath.FromSlash(c.Unless)))
 }
 
+// writeIfNew writes a text file, unless it says that already.
+func writeIfNew(path, text string) {
+	if readFile(path) != text {
+		os.WriteFile(path, []byte(text), 0o644)
+	}
+}
+
 func readFile(p string) string {
 	b, _ := os.ReadFile(p)
 	return string(b)
@@ -215,7 +222,8 @@ func (s *Stack) ProjectEnv(in project.Info) ([]string, error) {
 		return nil, err
 	}
 	port := s.ProjectPort(in.Name)
-	extra := []string{"PORT=" + strconv.Itoa(port), "BROWSER=none"}
+	extra := []string{"PORT=" + strconv.Itoa(port), "BROWSER=none",
+		"COREPACK_ENABLE_AUTO_PIN=0", "COREPACK_ENABLE_DOWNLOAD_PROMPT=0"} // package.json stays as it is, and nothing asks
 	dbhost := ""
 	if t, err := catalog.Get(in.DBTool); err == nil && t.Service != nil {
 		dbhost = "127.0.0.1:" + strconv.Itoa(s.portOf(t))
@@ -281,27 +289,65 @@ func (s *Stack) command(ctx context.Context, in project.Info, args []string) (*e
 	args = s.expand(in, args)
 	prog, err := lookPathIn(env, args[0])
 	if err != nil && (args[0] == "pnpm" || args[0] == "yarn") {
-		// Node.js brings them through Corepack.
-		if cp, cerr := lookPathIn(env, "corepack"); cerr == nil {
-			c := exec.CommandContext(ctx, cp, "enable")
-			c.Env = env
-			hide(c)
-			c.Run()
-			prog, err = lookPathIn(env, args[0])
+		if cerr := s.enableCorepack(ctx, in, env); cerr != nil {
+			return nil, fmt.Errorf("%s couldn't be added: %w", args[0], cerr)
 		}
+		prog, err = lookPathIn(env, args[0])
 	}
 	if err != nil {
 		return nil, err
 	}
-	var cmd *exec.Cmd
-	if ctx != nil {
-		cmd = exec.CommandContext(ctx, prog, args[1:]...)
-	} else {
-		cmd = exec.Command(prog, args[1:]...)
-	}
+	cmd := exec.CommandContext(ctx, prog, args[1:]...)
 	cmd.Dir, cmd.Env = in.Dir, env
 	hide(cmd)
 	return cmd, nil
+}
+
+// enableCorepack puts pnpm and yarn beside the kit's Node.js that a project
+// uses. They're Corepack's, which gets the version the project's
+// package.json asks for, or else the newest. Node.js itself brought Corepack
+// up to version 24; a newer one gets it with npm, the first time.
+func (s *Stack) enableCorepack(ctx context.Context, in project.Info, env []string) error {
+	node, err := lookPathIn(env, "node")
+	if err != nil {
+		return err
+	}
+	dir := filepath.Dir(node)
+	if exeSuffix == "" {
+		dir = filepath.Dir(dir) // it's in bin there
+	}
+	if !strings.HasPrefix(dir, filepath.Join(s.Root, "tools")) {
+		return errors.New("add Node.js to your kit first") // not into someone's own
+	}
+	done, err := s.alone(ctx, "corepack", nil)
+	if err != nil {
+		return err
+	}
+	defer done()
+	run := func(name string, args ...string) error {
+		prog, err := lookPathIn(env, name)
+		if err != nil {
+			return err
+		}
+		cmd := exec.CommandContext(ctx, prog, args...)
+		cmd.Dir, cmd.Env = in.Dir, env
+		hide(cmd)
+		out, err := cmd.CombinedOutput()
+		if log, e := os.OpenFile(s.projectLog(in.Name, ""), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); e == nil {
+			fmt.Fprintf(log, "\n$ %s %s\n%s", name, strings.Join(args, " "), out)
+			log.Close()
+		}
+		if err != nil {
+			return fmt.Errorf("%v: %s", err, lastLines(string(out), 3))
+		}
+		return nil
+	}
+	if _, err := lookPathIn(env, "corepack"); err != nil {
+		if err := run("npm", "install", "--global", "--prefix", dir, "corepack"); err != nil {
+			return err
+		}
+	}
+	return run("corepack", "enable")
 }
 
 // projectLog is the log of a project's setup, or of one of its commands.
@@ -369,7 +415,21 @@ func tail(path string, n int64) string {
 // copyEnv makes .env from .env.example, pointed at OWN DevKit's database,
 // mail catcher and the project's own address.
 func (s *Stack) copyEnv(in project.Info) error {
-	text := readFile(filepath.Join(in.Dir, ".env.example"))
+	return s.kitsEnv(in, readFile(filepath.Join(in.Dir, ".env.example")))
+}
+
+// NewLaravel does the same for a Laravel project just made, whose .env is
+// Laravel's own: its address would be http://localhost:8000, and uploads and
+// links in emails are named after that.
+func (s *Stack) NewLaravel(dir string) error {
+	text := readFile(filepath.Join(dir, ".env"))
+	if text == "" {
+		return nil
+	}
+	return s.kitsEnv(s.DetectProject(dir), text)
+}
+
+func (s *Stack) kitsEnv(in project.Info, text string) error {
 	set := map[string]string{"APP_URL": s.SiteURL(in.Name)}
 	if t, err := catalog.Get(in.DBTool); err == nil && t.Service != nil {
 		user := "root"
@@ -427,11 +487,7 @@ func (s *Stack) createDatabase(ctx context.Context, tool, name string) error {
 	port := strconv.Itoa(s.portOf(t))
 	switch tool {
 	case "mariadb", "mysql":
-		client := filepath.Join(bin, "mariadb"+exeSuffix)
-		if !fileExists(client) {
-			client = filepath.Join(bin, "mysql"+exeSuffix)
-		}
-		return s.run(ctx, tool, client, "-u", "root", "-h", "127.0.0.1", "-P", port, "-e",
+		return s.run(ctx, tool, s.sqlClient(tool), "-u", "root", "-h", "127.0.0.1", "-P", port, "-e",
 			"CREATE DATABASE IF NOT EXISTS `"+name+"` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci")
 	case "postgresql":
 		out, _ := exec.CommandContext(ctx, filepath.Join(bin, "psql"+exeSuffix), "-U", "postgres", "-h", "127.0.0.1", "-p", port, "-d", "postgres", "-tAc",
@@ -452,7 +508,7 @@ func procPrefix(name string) string { return "proj-" + siteName(name) + "--" }
 func (s *Stack) RunProject(ctx context.Context, in project.Info) error {
 	s.StopProject(in.Name)
 	for _, c := range in.Dev {
-		cmd, err := s.command(nil, in, c.Args)
+		cmd, err := s.command(context.Background(), in, c.Args) // (it goes on when ctx ends)
 		if err != nil {
 			return err
 		}
@@ -527,9 +583,8 @@ func (s *Stack) spawnCmd(name, logPath string, cmd *exec.Cmd, show string) error
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	pid := cmd.Process.Pid
-	detach(cmd)
-	return os.WriteFile(filepath.Join(s.Root, "run", name+".pid"), []byte(strconv.Itoa(pid)), 0o644)
+	defer detach(cmd)
+	return s.keepPID(name, cmd.Process.Pid)
 }
 
 // ProjectLog is the end of a project's logs: its setup, then each command.

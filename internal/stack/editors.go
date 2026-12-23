@@ -180,10 +180,12 @@ func withEnv(env, set []string) []string {
 	return env
 }
 
-// kitEnv is what a portable kit's terminals and editors are told, so the
-// rest of your setup travels too: Git's settings (your name and email),
-// and Neovim's (and other XDG programs') settings and plugins.
-func (s *Stack) kitEnv() []string {
+// kitEnv is what a portable kit's terminals and editors are told, for a
+// folder, so the rest of your setup travels too, and nothing stays on the
+// computer: Git's settings (your name and email), Neovim's (and other XDG
+// programs') settings and plugins, and what the package managers download
+// and remember.
+func (s *Stack) kitEnv(dir string) []string {
 	var env []string
 	// with HTTPS on, Node.js trusts the web server's authority too, so a
 	// project can call https://NAME.localhost (Node doesn't read Windows'
@@ -199,11 +201,35 @@ func (s *Stack) kitEnv() []string {
 	home := filepath.Join(s.Root, "data", "home")
 	git := filepath.Join(s.Root, "data", "git")
 	os.MkdirAll(git, 0o755)
-	return append(env,
+	at := func(name ...string) string { return filepath.Join(append([]string{home}, name...)...) }
+	env = append(env,
 		"GIT_CONFIG_GLOBAL="+filepath.Join(git, "gitconfig"),
-		"XDG_CONFIG_HOME="+filepath.Join(home, "config"),
-		"XDG_DATA_HOME="+filepath.Join(home, "share"),
-		"XDG_STATE_HOME="+filepath.Join(home, "state"),
-		"XDG_CACHE_HOME="+filepath.Join(home, "cache"),
+		"XDG_CONFIG_HOME="+at("config"),
+		"XDG_DATA_HOME="+at("share"),
+		"XDG_STATE_HOME="+at("state"),
+		"XDG_CACHE_HOME="+at("cache"),
+		"npm_config_cache="+at("cache", "npm"),
+		"COREPACK_HOME="+at("cache", "corepack"),
+		"YARN_GLOBAL_FOLDER="+at("cache", "yarn"),
+		"BUN_INSTALL="+at("bun"),
+		"DENO_DIR="+at("cache", "deno"),
+		"COMPOSER_HOME="+at("composer"),
+		"WP_CLI_CACHE_DIR="+at("cache", "wp-cli"),
+		"WP_CLI_PACKAGES_DIR="+at("wp-cli", "packages"),
+		"PIP_CACHE_DIR="+at("cache", "pip"),
+		"GOPATH="+at("go"),
+		"GOCACHE="+at("cache", "go-build"),
+		"BUNDLE_USER_HOME="+at("bundle"),
+		"GRADLE_USER_HOME="+at("gradle"),
+		"MAVEN_USER_HOME="+at("maven"),
 	)
+	if repo := at("maven", "repository"); !strings.ContainsAny(repo, " \t") {
+		env = append(env, "MAVEN_ARGS=-Dmaven.repo.local="+repo) // (it can't take a space)
+	}
+	// Yarn 1 has only this; a newer Yarn would take it over a project's own
+	// setting, and look for the packages kept in the project elsewhere
+	if strings.Contains(readFile(filepath.Join(dir, "yarn.lock")), "# yarn lockfile v1") {
+		env = append(env, "YARN_CACHE_FOLDER="+at("cache", "yarn1"))
+	}
+	return env
 }

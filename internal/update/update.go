@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
+	"github.com/zaimzamzuri/own-devkit/internal/files"
 )
 
 // Repo is where OWN DevKit is released.
@@ -162,8 +163,7 @@ func Fetch(ctx context.Context, rel Release, dir string, get Download, progress 
 		return "", err
 	}
 	// earlier versions of OWN DevKit left each release's zip here
-	earlier, _ := filepath.Glob(filepath.Join(dir, "*-OWN-DevKit-*.zip"))
-	for _, f := range earlier {
+	for _, f := range files.In(dir, "*-OWN-DevKit-*.zip") {
 		os.Remove(f)
 	}
 	zipPath := filepath.Join(dir, want[:12]+"-"+name)

@@ -118,7 +118,11 @@ func apacheConf(a apacheBuild, data, logs string, sites []webSite, workers map[s
 		}
 		fmt.Fprintf(&b, "\n# %s\nListen 127.0.0.1:%d\n<VirtualHost 127.0.0.1:%d>\n\tServerName %s\n\tDocumentRoot %s\n", w.Name, w.Apache, w.Apache, w.Host, q(w.Root))
 		// PHP sees a login header (Authorization) too, as from Caddy
-		fmt.Fprintf(&b, "\t<Directory %s>\n\t\tOptions FollowSymLinks\n\t\tAllowOverride All\n\t\tCGIPassAuth On\n\t\tRequire all granted\n\t</Directory>\n", q(w.Root))
+		front := ""
+		if w.Front {
+			front = "\t\tFallbackResource /index.php\n"
+		}
+		fmt.Fprintf(&b, "\t<Directory %s>\n\t\tOptions FollowSymLinks\n\t\tAllowOverride All\n\t\tCGIPassAuth On\n%s\t\tRequire all granted\n\t</Directory>\n", q(w.Root), front)
 		// hidden names and PHP's source, by whatever name they're asked for:
 		// Apache looks up the real one (.env may also be ENV~1 on Windows),
 		// though not on a Mac, where wp-config.php is WP-CONFIG.PHP too

@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
+	"github.com/zaimzamzuri/own-devkit/internal/files"
 )
 
 // ServiceState is how a service is.
@@ -172,24 +173,60 @@ func (s *Stack) ours(t catalog.Tool) bool {
 	return livePID(pidFile) != 0
 }
 
-// livePID is the process a PID file names, or 0 when it's gone. One that
-// started after the file was written isn't it: the number was given out
-// again (after a restart of the computer, say).
-func livePID(file string) int {
+// pidIn is the process number in a PID file, and when that process started
+// by the file's own word (the zero time when it doesn't say), give or take
+// about.
+func pidIn(file string) (pid int, began time.Time, about time.Duration) {
 	b, err := os.ReadFile(file)
 	if err != nil {
+		return 0, began, 0
+	}
+	lines := strings.Split(string(b), "\n")
+	number := func(i int) int64 {
+		if i >= len(lines) {
+			return 0
+		}
+		n, _ := strconv.ParseInt(strings.TrimSpace(lines[i]), 10, 64)
+		return max(n, 0)
+	}
+	if ms := number(1); ms > 0 { // ours (see keepPID)
+		began, about = time.UnixMilli(ms), time.Second
+	} else if sec := number(2); sec > 0 { // PostgreSQL's, from a moment into its start
+		began, about = time.Unix(sec, 0), time.Minute
+	}
+	return int(number(0)), began, about
+}
+
+// livePID is the process a PID file names, or 0 when it's gone. Another one
+// may have its number by now: numbers are given out again, after a restart
+// of the computer say, and a portable kit's files come along to the next
+// computer. When it started tells them apart.
+func livePID(file string) int {
+	pid, began, about := pidIn(file)
+	if pid == 0 || !alive(pid) {
 		return 0
 	}
-	pid, err := strconv.Atoi(strings.TrimSpace(strings.SplitN(string(b), "\n", 2)[0]))
-	if err != nil || pid <= 0 || !alive(pid) {
-		return 0
-	}
-	if at := startedAt(pid); !at.IsZero() {
+	at := startedAt(pid)
+	switch {
+	case at.IsZero():
+	case began.IsZero(): // a file from v0.21.1 or older: written right after the start
 		if st, err := os.Stat(file); err != nil || at.After(st.ModTime().Add(2*time.Second)) {
 			return 0
 		}
+	case at.Sub(began).Abs() > about:
+		return 0
 	}
 	return pid
+}
+
+// keepPID writes the PID file of a program just started: its number, and
+// when it started.
+func (s *Stack) keepPID(name string, pid int) error {
+	text := strconv.Itoa(pid)
+	if at := startedAt(pid); !at.IsZero() {
+		text += "\n" + strconv.FormatInt(at.UnixMilli(), 10)
+	}
+	return os.WriteFile(filepath.Join(s.Root, "run", name+".pid"), []byte(text), 0o644)
 }
 
 func (s *Stack) portOf(t catalog.Tool) int {
@@ -222,13 +259,27 @@ func (s *Stack) SetPort(t catalog.Tool, port int) error {
 	if s.State(t).Running {
 		return fmt.Errorf("stop %s first", t.Title)
 	}
-	return s.Update(func(st *Settings) {
-		if t.Name == "caddy" {
-			st.WebPort = port
-			return
-		}
-		st.Ports[t.Name] = port
-	})
+	was := s.portOf(t)
+	return s.Update(func(st *Settings) { st.moveTo(t.Name, was, port) })
+}
+
+// SetWebPort gives the web server another port. When it runs, it's there
+// after RefreshWeb.
+func (s *Stack) SetWebPort(port int) error {
+	if port < 80 || port > 65535 {
+		return errors.New("pick a port from 80 to 65535")
+	}
+	was := s.Settings().WebPort
+	if port == was {
+		return nil
+	}
+	if port == s.HTTPSPort() {
+		return errors.New("that's the port for HTTPS: pick another, such as 8080")
+	}
+	if listening(port) {
+		return errors.New(inUse(port, "", "another web server"+likeIIS) + ": pick another port")
+	}
+	return s.Update(func(st *Settings) { st.moveTo("caddy", was, port) })
 }
 
 func listening(port int) bool {
@@ -276,9 +327,8 @@ func (s *Stack) spawn(name string, env []string, prog string, args ...string) er
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	pid := cmd.Process.Pid
-	detach(cmd)
-	return os.WriteFile(filepath.Join(s.Root, "run", name+".pid"), []byte(strconv.Itoa(pid)), 0o644)
+	defer detach(cmd)
+	return s.keepPID(name, cmd.Process.Pid)
 }
 
 // run runs a program to completion (setting a database up), hidden.
@@ -298,14 +348,20 @@ func (s *Stack) run(ctx context.Context, name, prog string, args ...string) erro
 	return nil
 }
 
+// stopPIDs ends every program whose PID file's name starts with prefix.
 func (s *Stack) stopPIDs(prefix string) {
-	files, _ := filepath.Glob(filepath.Join(s.Root, "run", prefix+"*.pid"))
-	for _, f := range files {
-		if pid := livePID(f); pid != 0 {
-			kill(pid)
-		}
-		os.Remove(f)
+	for _, f := range files.In(filepath.Join(s.Root, "run"), prefix+"*.pid") {
+		s.stopPID(strings.TrimSuffix(filepath.Base(f), ".pid"))
 	}
+}
+
+// stopPID ends the program a PID file names, and what it started.
+func (s *Stack) stopPID(name string) {
+	f := filepath.Join(s.Root, "run", name+".pid")
+	if pid := livePID(f); pid != 0 {
+		kill(pid)
+	}
+	os.Remove(f)
 }
 
 func (s *Stack) lineOf(t catalog.Tool, version string) string {
@@ -402,6 +458,13 @@ func (s *Stack) start(ctx context.Context, t catalog.Tool) error {
 				return fmt.Errorf("couldn't set PostgreSQL's data folder up: %w", err)
 			}
 		}
+		// It wouldn't start while any program has the number in its old PID
+		// file, taking that for itself (after a restart of the computer).
+		if old := filepath.Join(data, "postmaster.pid"); fileExists(old) {
+			if pid, _, _ := pidIn(old); pid > 0 && alive(pid) {
+				os.Remove(old)
+			}
+		}
 		// pg_ctl starts the server in the background and returns.
 		if err := s.run(ctx, "postgresql", filepath.Join(dir, "bin", "pg_ctl"+exeSuffix), "-D", data, "-l", s.logFile("postgresql-server"),
 			"-o", fmt.Sprintf("-p %d -h 127.0.0.1", port), "start"); err != nil {
@@ -437,6 +500,7 @@ func (s *Stack) start(ctx context.Context, t catalog.Tool) error {
 	if !waitPort(ctx, port, 30*time.Second) {
 		return fmt.Errorf("%s started but isn't answering on port %d: see its log in %s", t.Title, port, s.logFile(t.Name))
 	}
+	s.follow(ctx, t, port)
 	return nil
 }
 

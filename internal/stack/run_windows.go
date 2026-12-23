@@ -33,10 +33,11 @@ const phpWorkers = 4
 const phpProgram = "php-cgi"
 
 func (s *Stack) servePHP(version, dir string, worker int, addr string) error {
+	args := append([]string{"-b", addr}, s.phpFirstArgs(dir)...)
 	// PHP_FCGI_MAX_REQUESTS=0: a worker would otherwise quit after 500
 	// requests, with nothing to start it again.
 	return s.spawn(fmt.Sprintf("php-cgi-%s-%d", version, worker), []string{"PHP_FCGI_MAX_REQUESTS=0", "PHPRC=" + dir},
-		filepath.Join(dir, "php-cgi.exe"), "-b", addr)
+		filepath.Join(dir, "php-cgi.exe"), args...)
 }
 
 // phpMail sends PHP's mail() to Mailpit, where you see every email an app

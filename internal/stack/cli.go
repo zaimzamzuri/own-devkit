@@ -1,8 +1,10 @@
 package stack
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/zaimzamzuri/own-devkit/internal/files"
 )
@@ -23,10 +25,15 @@ func (s *Stack) SetupCLI(src string) error {
 				return err
 			}
 			os.Chmod(dst+".new", 0o755)
-			os.Remove(dst)
+			// one that's running (own shell, in an open terminal) can't be
+			// deleted on Windows, but it can be moved out of the way
+			os.Rename(dst, fmt.Sprintf("%s-%d.old", dst, time.Now().UnixNano()))
 			if err := files.Move(dst+".new", dst); err != nil {
 				return err
 			}
+		}
+		for _, f := range files.In(bin, "own*.old") {
+			os.Remove(f)
 		}
 	}
 	// A portable copy leaves the PC as it found it: PATH only changes when

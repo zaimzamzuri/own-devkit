@@ -4,6 +4,7 @@ package stack
 // your own builds, and PHP's extensions.
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -96,6 +97,11 @@ func (s *Stack) AddLocal(t catalog.Tool, version, src string) error {
 	if !versionText.MatchString(version) {
 		return errors.New("give it a version such as 8.4.14-custom")
 	}
+	done, err := s.alone(context.Background(), "install-"+t.Name+"-"+version, nil)
+	if err != nil {
+		return err
+	}
+	defer done()
 	dest := s.ToolDir(t.Name, version)
 	if fileExists(dest) {
 		return fmt.Errorf("%s %s is already installed", t.Title, version)
@@ -247,10 +253,9 @@ func (s *Stack) Extensions(version string) ([]Extension, error) {
 	if err != nil {
 		return nil, errors.New("that PHP has no php.ini")
 	}
-	files, _ := filepath.Glob(filepath.Join(dir, "ext", extFile("*")))
 	before, after, _ := strings.Cut(extFile("*"), "*")
 	var out []Extension
-	for _, f := range files {
+	for _, f := range files.In(filepath.Join(dir, "ext"), extFile("*")) {
 		name := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(f), before), after)
 		on := regexp.MustCompile(`(?m)^\s*` + extKey(name) + `\s*=\s*` + iniExt(name) + `\s*(;.*)?$`).Match(ini)
 		out = append(out, Extension{Name: name, On: on})
