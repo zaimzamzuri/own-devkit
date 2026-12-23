@@ -2,11 +2,14 @@ package stack
 
 import (
 	"context"
+	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/zaimzamzuri/own-devkit/internal/project"
 )
@@ -161,5 +164,91 @@ func TestNewLaravel(t *testing.T) {
 	}
 	if got, want := readFile(filepath.Join(dir, ".env")), "APP_NAME=Laravel\nAPP_KEY=base64:x\nAPP_URL=http://my-shop.localhost\n\nDB_CONNECTION=sqlite\n# DB_HOST=127.0.0.1\n# DB_PORT=3306\nMAIL_MAILER=log\n"; got != want {
 		t.Errorf("%q\nnot\n%q", got, want)
+	}
+}
+
+// A project's own server, in the ways one can be: this test's own program.
+func TestHelperServe(t *testing.T) {
+	how := os.Getenv("OWN_TEST_SERVE")
+	switch how {
+	case "":
+		return
+	case "ends":
+		fmt.Println("Cannot find module 'left-pad'")
+		os.Exit(1)
+	case "late":
+		time.Sleep(700 * time.Millisecond)
+		l, err := net.Listen("tcp", "127.0.0.1:"+os.Getenv("PORT"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer l.Close()
+	}
+	time.Sleep(time.Minute)
+}
+
+// "It's running" is said when a project's server answers, not when it was
+// started: one that ends again is an error, one that answers nowhere is told.
+func TestRunProjectAnswers(t *testing.T) {
+	s, err := OpenAt(t.TempDir(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := project.Info{Name: "shop", Dir: t.TempDir(), Dev: []project.Command{
+		{Name: "web", Args: []string{self, "-test.run=^TestHelperServe$"}, Show: "npm run dev", Serves: true},
+	}}
+	port := s.ProjectPort("shop")
+	t.Cleanup(func() { s.StopProject("shop") })
+
+	t.Setenv("OWN_TEST_SERVE", "ends")
+	if err := s.RunProject(t.Context(), in); err == nil || err.Error() != "npm run dev started, but ended again: its log says why" {
+		t.Errorf("a server that ended: %v", err)
+	}
+	if said := s.ProjectLog(in)["web"]; !strings.Contains(said, "left-pad") {
+		t.Errorf("its log says %q", said)
+	}
+
+	t.Setenv("OWN_TEST_SERVE", "late")
+	if err := s.RunProject(t.Context(), in); err != nil || !listening(port) {
+		t.Errorf("one that takes a moment: %v, and port %d answers: %v", err, port, listening(port))
+	}
+	if n := s.TakeNotes(); len(n) > 0 {
+		t.Errorf("there's nothing to tell about it: %q", n)
+	}
+	s.StopProject("shop")
+
+	// one that only starts the server, and ends itself
+	l, err := net.Listen("tcp", fmt.Sprint("127.0.0.1:", port))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.answers(t.Context(), in, time.Second); err != nil {
+		t.Errorf("a server that something else started: %v", err)
+	}
+	l.Close()
+
+	// one that uses a port of its own
+	t.Setenv("OWN_TEST_SERVE", "never")
+	cmd, err := s.command(t.Context(), in, in.Dev[0].Args)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.spawnCmd(procPrefix("shop")+"web", s.projectLog("shop", "web"), cmd, "npm start"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.answers(t.Context(), in, 500*time.Millisecond); err != nil {
+		t.Errorf("a server on a port of its own: %v", err)
+	}
+	if n := strings.Join(s.TakeNotes(), " "); !strings.Contains(n, fmt.Sprintf("nothing answers on port %d yet", port)) || !strings.Contains(n, "in PORT") {
+		t.Errorf("told about it: %q", n)
+	}
+	in.Dev[0].Args = append(in.Dev[0].Args, "--port={port}")
+	s.answers(t.Context(), in, 100*time.Millisecond)
+	if n := strings.Join(s.TakeNotes(), " "); !strings.HasSuffix(n, "yet.") {
+		t.Errorf("one that's told its port, too: %q", n)
 	}
 }

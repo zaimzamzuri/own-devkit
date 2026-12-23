@@ -122,8 +122,15 @@ function follow(promise, title) {
 // done again after what was in its way is gone.
 async function task(what, title, done) {
   const again = typeof what === 'function' ? () => task(what, title, done) : null;
-  try { await follow(again ? what() : what, title); if (done) toast(done); } catch (e) { problem(e, again); }
+  let fine = true;
+  try { await follow(again ? what() : what, title); if (done) toast(done); } catch (e) { fine = false; problem(e, again); }
   refresh();
+  return fine;
+}
+
+// run starts a project; when that didn't work out, its log is there to read.
+async function run(p) {
+  if (!await task(() => api('POST', '/api/projects/run', { name: p.name }), `Running ${p.name}`, `${p.name} is running`)) openSheet(p.name);
 }
 
 function act(promise, done) {
@@ -414,7 +421,7 @@ function drawSheet() {
   const ready = p.state.running && !p.state.procs.length;
   const runBtn = ready ? null : p.state.procs.length || p.serve || (p.dev && p.dev.length)
     ? (running ? h('button',{ class: 'btn', onclick: () => act(api('POST', '/api/projects/stop', { name: p.name }), `${p.name} stopped`) }, ico('stop', 15), 'Stop')
-      : h('button', { class: 'btn primary', disabled: p.busy, onclick: () => task(() => api('POST', '/api/projects/run', { name: p.name }), `Running ${p.name}`, `${p.name} is running`) }, ico('play', 15), p.state.pending && p.state.pending.length ? 'Set up and run' : 'Run'))
+      : h('button', { class: 'btn primary', disabled: p.busy, onclick: () => run(p) }, ico('play', 15), p.state.pending && p.state.pending.length ? 'Set up and run' : 'Run'))
     : null;
   const sheet = h('aside', { class: 'sheet', 'aria-label': p.name },
     h('div', { class: 'sheet-head' },
@@ -857,7 +864,7 @@ function commands() {
   const add = (group, label, hint, run) => out.push({ group, label, hint, run });
   for (const p of S.projects) {
     if (p.state.running && p.state.procs.length) add('Stop', `Stop ${p.name}`, p.title, () => act(api('POST', '/api/projects/stop', { name: p.name }), `${p.name} stopped`));
-    else if (p.serve || p.state.procs.length) add('Run', `Run ${p.name}`, p.title, () => task(() => api('POST', '/api/projects/run', { name: p.name }), `Running ${p.name}`, `${p.name} is running`));
+    else if (p.serve || p.state.procs.length) add('Run', `Run ${p.name}`, p.title, () => run(p));
     if (p.url) add('Open', `Open ${p.name} in the browser`, p.url.replace(/^https?:\/\//, ''), () => act(api('POST', '/api/open', { what: 'browser', name: p.name })));
     if (p.database && ['mariadb', 'mysql', 'postgresql'].includes(p.dbTool)) for (const name of DBTOOLS) {
       const t = tool(name);

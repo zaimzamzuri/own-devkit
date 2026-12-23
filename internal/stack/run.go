@@ -16,8 +16,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
 	"github.com/zaimzamzuri/own-devkit/internal/project"
@@ -538,8 +540,37 @@ func (s *Stack) RunProject(ctx context.Context, in project.Info) error {
 		}
 	}
 	if in.Serve != "" {
-		return s.RefreshWeb(ctx)
+		if err := s.RefreshWeb(ctx); err != nil {
+			return err
+		}
 	}
+	return s.answers(ctx, in, 30*time.Second)
+}
+
+// answers waits until a project's own server does, for wait at most, so that
+// it's only said to run when it does. One that ended instead is an error.
+func (s *Stack) answers(ctx context.Context, in project.Info, wait time.Duration) error {
+	i := slices.IndexFunc(in.Dev, func(c project.Command) bool { return c.Serves })
+	if i < 0 {
+		return nil
+	}
+	c, port := in.Dev[i], s.ProjectPort(in.Name)
+	seen := time.Now() // when it was last there
+	for end := seen.Add(wait); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+		if ctx.Err() != nil || listening(port) {
+			return nil
+		}
+		if s.pidAlive(procPrefix(in.Name) + c.Name) {
+			seen = time.Now()
+		} else if time.Since(seen) > time.Second { // (one that only starts a server ends just before that answers)
+			return fmt.Errorf("%s started, but ended again: its log says why", c.Show)
+		}
+	}
+	say := fmt.Sprintf("%s runs, but nothing answers on port %d yet.", c.Show, port)
+	if !strings.Contains(strings.Join(c.Args, " "), "{port}") {
+		say += " It's given that port in PORT: a server that uses another one can't open at its .localhost address."
+	}
+	s.note(say)
 	return nil
 }
 
