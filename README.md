@@ -111,7 +111,7 @@ PS> own start mariadb
 MariaDB: running. Host 127.0.0.1, port 3317, user root, no password
 ```
 
-The same commands work in a Mac's Terminal. Nothing goes on your PATH until you ask: `own add` says how (`own path php on`), and `own path php off` puts PATH back exactly as it was. And a service never fights for a port: started where something else already listens, it stops and says so instead, `own: something else on this PC already uses port 3306 (another MySQL or MariaDB server, perhaps one that came with another program): stop it, or give MariaDB another port`.
+The same commands work in a Mac's Terminal. Nothing goes on your PATH until you ask: `own add` says how (`own path php on`), and `own path php off` puts PATH back exactly as it was. And a service never fights for a port: started where another program already listens, it stops and says which one instead, `own: mysqld.exe on this PC already uses port 3306: stop it, or give MariaDB another port`.
 
 And per project: an `own.toml` puts that project's versions first in its terminal (`own shell`, or the window's **Terminal** button).
 
@@ -188,7 +188,7 @@ See what your projects are doing, do anything by typing, and show your work to a
 
 ### <kbd>F7</kbd> Services, databases and debugging
 
-Databases, mail, a cache and a debugger that run quietly on this computer only, and say why when a port is taken.
+Databases, mail, a cache and a debugger that run quietly on this computer only, and say which program has a port they need.
 
 | | |
 |---|---|

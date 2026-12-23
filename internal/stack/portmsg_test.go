@@ -5,14 +5,16 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
 )
 
-// A service whose port something else holds says so in plain words, and
-// names no other product.
+// A service whose port something else holds says in plain words what that is,
+// or, when that can't be told, what it usually is, naming no other product.
 func TestPortTakenSaysWhat(t *testing.T) {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -30,10 +32,22 @@ func TestPortTakenSaysWhat(t *testing.T) {
 		st.Ports["mariadb"] = port
 	})
 	err = s.Start(context.Background(), maria)
-	want := "something else on " + thisPC + " already uses port " + strconv.Itoa(port) +
-		" (another MySQL or MariaDB server, perhaps one that came with another program): stop it, or give MariaDB another port"
-	if err == nil || err.Error() != want {
+	// this test itself has the port: a PC and a Mac can tell
+	who, more := "something else", "another MySQL or MariaDB server, perhaps one that came with another program"
+	if runtime.GOOS != "linux" {
+		more, _ = os.Executable()
+		who = filepath.Base(more)
+	}
+	more = " (" + more + ")"
+	if runtime.GOOS == "darwin" && !filepath.IsAbs(os.Args[0]) {
+		more = "" // started as ./stack.test, a Mac says no more than that
+	}
+	want := who + " on " + thisPC + " already uses port " + strconv.Itoa(port) + more + ": stop it, or give MariaDB another port"
+	if err == nil || !strings.EqualFold(err.Error(), want) {
 		t.Errorf("got  %v\nwant %s", err, want)
+	}
+	if name, _ := listener(1); name != "" {
+		t.Errorf("nothing listens on port 1, yet: %s", name)
 	}
 	pg, _ := catalog.Get("postgresql")
 	if got := portHolder(pg); got != "another PostgreSQL, perhaps one that came with another program" {

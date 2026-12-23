@@ -21,6 +21,7 @@
 
 - **Switch PHP and your running projects go on with it**, from the window or with `own use php 8.3`. Before, they kept the old version until the web server started again.
 - **The window and `own` in a terminal share one set of settings.** Before, an open window didn't see what a terminal changed, and undid it the next time it saved something itself. Services start and stop one at a time across both, too.
+- **When a port is taken, you're told by which program.** Before, OWN DevKit only guessed ("another MySQL or MariaDB server, perhaps…"); now it says `mysqld.exe on this PC already uses port 3306: stop it, or give MariaDB another port`, with the program's file when Windows or macOS tells.
 - **Removing a version takes all of it.** Removing a PHP that was serving projects stopped halfway on Windows ("Access is denied"); now the web server lets go of it first and goes on with the version in use.
 - **The first page after Run no longer shows an error.** The web server waits until PHP answers. A PHP that doesn't start is said so, and the other projects run.
 - **With Apache on,** PHP gets the `Authorization` header (REST APIs, WordPress application passwords), and a page that sends its output bit by bit arrives bit by bit.

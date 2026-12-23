@@ -1173,7 +1173,7 @@ footer a { color: var(--ink); }
 <section class="s" id="services" aria-labelledby="services-h" data-k="F7">
   <div class="wrap">
     <div class="sh rv"><span class="key big">F7</span><div><p class="path"><span class="on-win">E:\OWN DevKit\data\mariadb</span><span class="on-mac">~/.own-devkit/data/mariadb</span></p><h2 id="services-h">Services that stay quiet, <em>and say why.</em></h2>
-      <p class="intro">MariaDB, MySQL, PostgreSQL, Garnet, Mailpit and Caddy run with no window, on 127.0.0.1 only. Before one starts, its port is checked: if another program holds it, you're told which port and what to do, and that program is left alone. Start MariaDB on a computer that already runs another database, and see.</p></div></div>
+      <p class="intro">MariaDB, MySQL, PostgreSQL, Garnet, Mailpit and Caddy run with no window, on 127.0.0.1 only. Before one starts, its port is checked: if another program holds it, you're told which one and what to do, and that program is left alone. Start MariaDB on a computer that already runs another database, and see.</p></div></div>
     <div class="sv rv">
       <div class="w11 sv-w">
         <div class="w11-t"><img src="devkit-mark.svg" alt=""><span>My kit · Services</span><em class="try">Try it</em><span class="w11-c" aria-hidden="true"><i></i><i></i><i></i></span></div>
@@ -2025,7 +2025,7 @@ const SV = [
   { id: 'garnet', t: 'Garnet', port: 6379, note: (p) => `Host 127.0.0.1, port ${p}, no password (Redis' protocol)` },
 ];
 const svT = Term($('#svTerm'));
-const svTaken = () => `own: something else on ${here()} already uses port 3306 (another MySQL or MariaDB server, perhaps one that came with another program): stop it, or give MariaDB another port`;
+const svTaken = () => `own: ${onMac() ? 'mysqld on this Mac already uses port 3306 (/usr/local/mysql/bin/mysqld)' : 'mysqld.exe on this PC already uses port 3306'}: stop it, or give MariaDB another port`;
 function svDraw() {
   $('#svList').innerHTML = SV.map((s, i) => `<li><span><b>${s.t}</b><small>${ver(s.id, s.line)} · port ${s.port}</small></span>${s.on ? '<span class="pill ok">running</span>' : s.blocked ? '<span class="pill wait">port taken</span>' : '<span class="pill dim">stopped</span>'}<button class="btn ${s.on ? 'ghost' : 'lime'} sm" type="button" data-i="${i}">${s.on ? 'Stop' : 'Start'}</button></li>`).join('');
 }

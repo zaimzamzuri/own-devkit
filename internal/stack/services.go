@@ -52,14 +52,28 @@ func (s *Stack) ports(t catalog.Tool, port int) []int {
 	return []int{port}
 }
 
-// portHolder says, in general terms, what usually holds a service's port. It
-// names no other product: a database server often comes inside another program.
+// portHolder says, in general terms, what usually holds a service's port, for
+// when the program itself can't be told. It names no other product: a database
+// server often comes inside another program.
 func portHolder(t catalog.Tool) string {
 	switch t.Name {
 	case "mariadb", "mysql":
 		return "another MySQL or MariaDB server, perhaps one that came with another program"
 	}
 	return "another " + t.Title + ", perhaps one that came with another program"
+}
+
+// inUse says what has a port: the program itself, when that can be told, or
+// else what it usually is.
+func inUse(port int, what, usually string) string {
+	name, more := listener(port)
+	if name == "" {
+		name, more = "something else", usually
+	}
+	if more != "" {
+		more = " (" + more + ")"
+	}
+	return fmt.Sprintf("%s on %s already uses port %d%s%s", name, thisPC, port, what, more)
 }
 
 // takenPort is the first of a service's ports that something else has.
@@ -281,12 +295,12 @@ func (s *Stack) start(ctx context.Context, t catalog.Tool) error {
 	}
 	if p := s.takenPort(t, port); p != 0 {
 		if p != port && t.Name == "caddy" {
-			return fmt.Errorf("something else on %s already uses port %d, where projects would answer over HTTPS (another web server%s): stop it, or give HTTPS another port in Settings (8443, say)", thisPC, p, likeIIS)
+			return errors.New(inUse(p, ", where projects would answer over HTTPS", "another web server"+likeIIS) + ": stop it, or give HTTPS another port in Settings (8443, say)")
 		}
 		if p != port { // Mailpit's inbox
-			return fmt.Errorf("something else on %s already uses port %d, where %s's inbox would be (another %s, say): stop it, or give %s another port (the inbox moves with it)", thisPC, p, t.Title, t.Title, t.Title)
+			return fmt.Errorf("%s: stop it, or give %s another port (the inbox moves with it)", inUse(p, ", where "+t.Title+"'s inbox would be", "another "+t.Title+", say"), t.Title)
 		}
-		return fmt.Errorf("something else on %s already uses port %d (%s): stop it, or give %s another port", thisPC, port, portHolder(t), t.Title)
+		return fmt.Errorf("%s: stop it, or give %s another port", inUse(port, "", portHolder(t)), t.Title)
 	}
 	dir := s.ToolDir(t.Name, v)
 	switch t.Name {
