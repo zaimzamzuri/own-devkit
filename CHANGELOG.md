@@ -21,7 +21,10 @@
 
 Projects:
 
-- **A shared WordPress works.** Opened on a phone, by a public link, on another port, or as the copy of a live site, its pages and links name the address you opened. Before, WordPress sent the visitor to the address in its database; that stays as it is. Other PHP projects' links follow as well, and know when a visitor came over HTTPS.
+- **A shared WordPress works.** Opened on a phone, by a public link, on another port, or as the copy of a live site, its pages and links name the address you opened, with Yoast, Elementor or a page cache in it too. Before, WordPress sent the visitor to the address in its database; that stays as it is. Other PHP projects' links follow as well, and know when a visitor came over HTTPS.
+- **A PHP page can always ask its own site for something.** On Windows, about one such page in four waited until it gave up, because it was sent back to the very PHP it was running in. WordPress does this for its scheduled jobs and its Site Health, and so does an app that calls its own API. Now whichever PHP is free takes the next page, and six pages run at once, not four.
+- **A page that crashes PHP takes nothing else along.** On Windows, each visit to it ended one of the four PHPs that serve pages: after the first, other pages failed now and then, and after the fourth all of them, until the web server started again. Now another takes its place at once.
+- **A project's folder can have any name.** `Café`, `shop (1)` and `商店` couldn't be run or opened from the window; they work now, and a name with no letter an address can have gets an address made for it. Two folders whose names make the same address (`My Shop` and `my-shop`) stopped the web server for every project: now one has the address, and the other says so.
 - **A project that isn't running says so** at its address, and opens there by itself once you press Run. Before, that was the browser's error page.
 - **The first page after Run no longer shows an error.** Pages wait until PHP is there. A PHP that doesn't start is said so, and the other projects run.
 - **Switch PHP and your running projects go on with it**, from the window or with `own use php 8.3`. Before, they kept the old version until the web server started again.
@@ -31,7 +34,8 @@ Projects:
 - **With Apache on,** PHP gets the `Authorization` header (REST APIs, WordPress application passwords), and a WordPress without a `.htaccess` has its permalinks.
 - **A plain website in `public/`** (only an `index.html` there) is a project too.
 - **An address with no project** (`typo.localhost`) says so and lists your projects, instead of an empty page.
-- **Ending one project's public link** no longer ends another's whose name begins the same.
+- **A public link only ever leads to its own project.** It ends when you stop the web server, and starts again with it. Before, it went on leading to the same port, whatever answered there next. Ending one project's link no longer ends another's whose name begins the same.
+- **A WordPress database sent to a server can't give the live site a wrong address.** The copy is checked before it goes, and a phone's or a link's address that a plugin kept is changed along with the project's own. Before, a PHP warning ahead of WordPress's answer, or an address set in `wp-config.php`, could lead it astray.
 
 Ports and services:
 
@@ -61,7 +65,7 @@ Editors:
 Portable kits:
 
 - **A drive with a kit on it can be taken out without a thought.** Quitting stops everything that runs from it (databases end properly), and there's a button for that in the window. On a Mac, ejecting the drive is enough: OWN DevKit does the rest. Before, Quit left the databases and the web server running from the drive, so it couldn't be ejected.
-- **A kit works in a folder called `own-devkit (1)`**, as a second download is, or `R&D`. npm, Composer and WP-CLI didn't start there.
+- **A kit works in a folder called `own-devkit (1)`**, as a second download is, or `R&D`. npm, Composer and WP-CLI didn't start there. In one with `{braces}`, the web server didn't.
 - **What npm, Composer, pip, Go and the others download stays in the kit,** not on the computer.
 - **`npx` and `npm create` work on a stick formatted FAT32.** They stopped with "Lock compromised".
 - **Its terminals know `own`**, and the `own` in its `bin` folder works on that kit, not on an installed one.
@@ -69,7 +73,7 @@ Portable kits:
 The window:
 
 - **A message about a problem stays until you've read it.** It was gone after four seconds, whatever its length. In a light window on Windows 11, those messages were dark on dark, too.
-- **An update leaves nothing behind.** Its download is deleted once it's in, and so are those of earlier updates.
+- **An update leaves nothing behind.** Its download is deleted once it's in, and so are those of earlier updates. It goes in while an `own` still runs in a terminal, too, also the second time.
 
 **Tested**
 

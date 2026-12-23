@@ -107,7 +107,7 @@ func main() {
 	again := false
 	defer func() {
 		if st.OnDrive && !again {
-			ui.StopEverything()
+			ui.Leave()
 		}
 	}()
 	// After an update: the new program starts, and this one quits.

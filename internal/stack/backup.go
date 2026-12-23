@@ -410,6 +410,9 @@ func (s *Stack) backupPaths(ctx context.Context, at time.Time, tags []string, pa
 // BackupNow backs every project up, then the kit's databases and settings.
 func (s *Stack) BackupNow(ctx context.Context, step func(string), progress Progress) (res BackupResult, err error) {
 	defer func() {
+		if err != nil && ctx.Err() != nil {
+			err = errors.New("OWN DevKit was quit before it was done")
+		}
 		s.Update(func(st *Settings) {
 			if err != nil {
 				st.Backup.Error = err.Error()

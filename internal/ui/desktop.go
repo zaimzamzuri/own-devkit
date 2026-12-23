@@ -170,12 +170,41 @@ func (s *Server) stopAll(r *http.Request) (any, error) {
 		return nil, errors.New("only OWN DevKit's own window can quit")
 	}
 	return s.startJob("everything", "Stopping everything", func(*job, stack.Progress) error {
+		if a.Quit {
+			s.endJobs()
+		}
 		s.stack.StopEverything(context.Background())
 		if a.Quit {
 			time.AfterFunc(700*time.Millisecond, Quit) // the page hears that it's done first
 		}
 		return nil
 	})
+}
+
+// Leave ends everything there is, before a drive with a kit on it goes:
+// what's being done (a backup, a download), then what runs.
+func Leave() {
+	if s := current; s != nil {
+		s.endJobs()
+		s.stack.StopEverything(context.Background())
+	}
+}
+
+// endJobs has the jobs stop where they are, and gives them a moment for it.
+func (s *Server) endJobs() {
+	s.endWork()
+	for i := 0; i < 50; i++ {
+		s.mu.Lock()
+		busy := len(s.busy)
+		if s.busy["everything"] {
+			busy-- // the one that asks
+		}
+		s.mu.Unlock()
+		if busy == 0 {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 }
 
 // StopEverything stops every project, its shares, and every service.

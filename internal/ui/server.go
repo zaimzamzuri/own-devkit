@@ -45,6 +45,9 @@ type Server struct {
 	mu   sync.Mutex
 	jobs map[string]*job
 	busy map[string]bool // tools with a job running
+	// work is what jobs run under: it ends when OWN DevKit leaves a drive.
+	work    context.Context
+	endWork context.CancelFunc
 
 	upd updateState
 }
@@ -78,6 +81,7 @@ func Start(ctx context.Context, st *stack.Stack, version string) (string, error)
 		return "", err
 	}
 	s := &Server{stack: st, token: randomHex(24), addr: ln.Addr().String(), version: version, jobs: map[string]*job{}, busy: map[string]bool{}}
+	s.work, s.endWork = context.WithCancel(context.Background())
 	st.FreshList = update.FreshList(st.KeepCatalog)
 	srv := &http.Server{Handler: s.routes(), ReadHeaderTimeout: 10 * time.Second}
 	current = s
@@ -345,7 +349,7 @@ func (s *Server) install(r *http.Request) (any, error) {
 	}
 	return s.startJob(t.Name, "Installing "+t.Title+" "+b.Version, func(j *job, progress stack.Progress) error {
 		j.Step = "Downloading from " + hostOf(b.URL)
-		_, err := s.stack.Install(context.Background(), t, b, progress)
+		_, err := s.stack.Install(s.work, t, b, progress)
 		return err
 	})
 }
@@ -365,7 +369,7 @@ func (s *Server) use(r *http.Request) (any, error) {
 	}
 	if s.stack.WebServes(t.Name) { // projects go on with it: that takes a moment
 		return s.startJob(t.Name, "Switching to "+t.Title+" "+a.Version, func(j *job, _ stack.Progress) error {
-			return s.stack.Switch(context.Background(), t, a.Version)
+			return s.stack.Switch(s.work, t, a.Version)
 		})
 	}
 	return nil, s.stack.Switch(r.Context(), t, a.Version)
@@ -400,14 +404,11 @@ func (s *Server) service(r *http.Request) (any, error) {
 	}
 	switch a.Action {
 	case "start":
-		return s.startJob(t.Name, "Starting "+t.Title, func(j *job, _ stack.Progress) error { return s.stack.Start(context.Background(), t) })
+		return s.startJob(t.Name, "Starting "+t.Title, func(j *job, _ stack.Progress) error { return s.stack.Start(s.work, t) })
 	case "stop":
 		return s.startJob(t.Name, "Stopping "+t.Title, func(j *job, _ stack.Progress) error { return s.stack.Stop(context.Background(), t) })
 	case "restart":
-		return s.startJob(t.Name, "Restarting "+t.Title, func(j *job, _ stack.Progress) error {
-			s.stack.Stop(context.Background(), t)
-			return s.stack.Start(context.Background(), t)
-		})
+		return s.startJob(t.Name, "Restarting "+t.Title, func(j *job, _ stack.Progress) error { return s.stack.Restart(s.work, t) })
 	case "autostart":
 		return nil, s.stack.Update(func(st *stack.Settings) { st.Autostart[t.Name] = a.On })
 	case "port":
@@ -503,13 +504,31 @@ func (s *Server) open(r *http.Request) (any, error) {
 	return nil, openPath(target)
 }
 
+// projectDir is the folder of a project that's there, whatever it's called.
+func (s *Server) projectDir(name string) (string, error) {
+	if !slices.Contains(s.stack.Projects(), name) {
+		return "", fmt.Errorf("there's no project called %s", name)
+	}
+	return s.stack.ProjectDir(name), nil
+}
+
 var projectName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ._-]{0,60}$`)
 
-func (s *Server) projectDir(name string) (string, error) {
+// newProjectDir is the folder for a new project: with a name that every
+// tool can take, and an address that's still free.
+func (s *Server) newProjectDir(name string) (string, error) {
+	name = strings.TrimRight(strings.TrimSpace(name), ".") // (Windows leaves dots out at the end)
 	if !projectName.MatchString(name) || strings.Contains(name, "..") {
-		return "", errors.New("that isn't a project name")
+		return "", errors.New("a new project's name has letters from a to z, digits, spaces, dots, _ and -, and begins with a letter or a digit")
 	}
-	return filepath.Join(s.stack.Settings().Projects, name), nil
+	dir := s.stack.ProjectDir(name)
+	if _, err := os.Stat(dir); err == nil {
+		return "", fmt.Errorf("there's already a project called %s", name)
+	}
+	if o := s.stack.Twin(name); o != "" {
+		return "", fmt.Errorf("%s has the address %s already: take another name", o, strings.TrimPrefix(s.stack.SiteURL(name), "http://"))
+	}
+	return dir, nil
 }
 
 // terminal opens a terminal with the stack on PATH (the versions a
@@ -543,13 +562,11 @@ func (s *Server) newProject(r *http.Request) (any, error) {
 	if err := decode(r, &a); err != nil {
 		return nil, err
 	}
-	dir, err := s.projectDir(strings.TrimSpace(a.Name))
+	dir, err := s.newProjectDir(a.Name)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := os.Stat(dir); err == nil {
-		return nil, errors.New("there's already a project called " + a.Name)
-	}
+	a.Name = filepath.Base(dir)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
 	}
@@ -611,7 +628,7 @@ func (s *Server) settings(r *http.Request) (any, error) {
 		}
 	})
 	if set := s.stack.Settings(); err == nil && (set.WebPort != now.WebPort || set.Projects != now.Projects) {
-		err = s.restartWeb(context.Background())
+		err = s.restartWeb(s.work)
 	}
 	return map[string]string{"note": strings.Join(s.stack.TakeNotes(), " ")}, err
 }

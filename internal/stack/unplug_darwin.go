@@ -27,27 +27,35 @@ func ownDrive(dir string) bool {
 //
 // $0 is the kit, $1 where its drive is and $2 the drive's number, $3 the
 // program that asked (its process ID and when it started, as in PID files).
+// A program counts as long as it, or one it started, runs: PHP's workers
+// outlive the one that started them.
 const driveWatch = `cd /
+ours=
 while [ -e "$0/portable.txt" ] || [ "$(stat -f %d "$1" 2>/dev/null)" = "$2" ]; do
-	all=$3
+	all=$3 now=
 	for f in "$0"/run/*.pid; do
 		n= at=
 		{ read -r n; read -r at; } < "$f"
 		[ -n "$at" ] && all="$all $n:$at"
 	done 2>/dev/null
-	now=
-	for p in $all; do kill -0 "${p%:*}" 2>/dev/null && now="$now $p"; done
+	for p in $all; do
+		n=${p%:*}
+		case " $ours " in
+		*" $p "*) ;;
+		*) # new: is it that one, or has another program its number by now?
+			began=$(date -j -f '%a %b %d %T %Y' "$(LC_ALL=C ps -o lstart= -p "$n")" +%s 2>/dev/null) || continue
+			off=$((began - ${p#*:} / 1000))
+			[ "${off#-}" -le 3 ] || continue ;;
+		esac
+		{ kill -0 "$n" || kill -0 "-$n"; } 2>/dev/null && now="$now $p"
+	done
 	[ -n "$now" ] || exit 0
-	was=$now
+	ours=$now
 	sleep 3
 done
-for p in $was; do
-	n=${p%:*}
-	began=$(date -j -f '%a %b %d %T %Y' "$(LC_ALL=C ps -o lstart= -p "$n")" +%s 2>/dev/null) || continue
-	off=$((began - ${p#*:} / 1000))
-	[ "${off#-}" -le 3 ] || continue # another program has its number by now
-	kill -9 "-$n" 2>/dev/null
-	kill -9 "$n" 2>/dev/null
+for p in $ours; do
+	kill -9 "-${p%:*}" 2>/dev/null
+	kill -9 "${p%:*}" 2>/dev/null
 done
 ps -axo pid=,command= | while read -r n what; do
 	case $what in "$0"/*) kill -9 "$n" ;; esac

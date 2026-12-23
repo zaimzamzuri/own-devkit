@@ -40,12 +40,10 @@ Get-Process 'OWN DevKit' -ErrorAction SilentlyContinue | Where-Object { $_.Path 
 Start-Sleep -Milliseconds 500
 foreach ($new in Get-ChildItem -LiteralPath "$tmp\new" -File) {
   # Windows won't replace a program that runs (own, in a terminal), but it
-  # will rename it; OWN DevKit deletes the .old ones when it starts
+  # will rename it, each time to a name of its own; OWN DevKit deletes the
+  # .old ones when it starts
   $at = Join-Path $dest $new.Name
-  if (Test-Path -LiteralPath $at) {
-    Remove-Item -LiteralPath "$at.old" -Force -ErrorAction SilentlyContinue
-    Move-Item -LiteralPath $at "$at.old" -Force
-  }
+  if (Test-Path -LiteralPath $at) { Move-Item -LiteralPath $at "$at-$([DateTime]::UtcNow.Ticks).old" }
   Copy-Item -LiteralPath $new.FullName $at
 }
 Remove-Item $tmp -Recurse -Force

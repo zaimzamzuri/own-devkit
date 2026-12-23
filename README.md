@@ -264,7 +264,7 @@ The list is made by `tools/catalog-gen` from each project's own release list. Ea
 | MariaDB | its own data folder per version line; user root, no password, 127.0.0.1 only |
 | PostgreSQL | its own data folder per major version; user postgres, no password, 127.0.0.1 only |
 | Mailpit | SMTP on 127.0.0.1:1025, the inbox at http://127.0.0.1:8025 (given another port, the inbox moves with it: 1035 and 8035) |
-| Caddy | `http://NAME.localhost` for each project, with 4 PHP workers |
+| Caddy | `http://NAME.localhost` for each project; six PHP pages at once on Windows (`PHP_FCGI_CHILDREN` in the environment gives another number), up to 32 on a Mac |
 | VS Code, VSCodium (on Windows) | portable mode: a `data` folder inside the version, moved to the new version when you switch |
 | Sublime Text | its portable `Data` folder, moved along the same way |
 | JetBrains IDEs | `bin\idea.properties` points settings, plugins, caches and logs at `data\NAME` in the kit |

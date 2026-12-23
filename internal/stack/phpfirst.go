@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -25,40 +26,53 @@ const phpFirst = `<?php
 // - Shared with a phone or by a public link, pages name the address they're
 //   opened at, where they'd name the project's own one, NAME.localhost.
 // - A WordPress site answers at any address, also when its database has
-//   another: another port's, or a live site's whose copy this is. WordPress
-//   alone would send the visitor there. The database stays as it is.
+//   another: another port's, a folder's it was in before, or a live site's
+//   whose copy this is. WordPress alone would send the visitor there. The
+//   database stays as it is.
 (static function () {
 	if (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') {
 		$_SERVER['HTTPS'] = 'on';
 	}
 	$host = $_SERVER['HTTP_HOST'] ?? '';
 	$own = $_SERVER['HTTP_X_OWN_DEVKIT_SITE'] ?? ''; // at a shared address: the project's own
-	$root = $_SERVER['DOCUMENT_ROOT'] ?? '';
-	$wp = is_file($root . '/wp-includes/version.php') || is_file($root . '/wp/wp-includes/version.php');
+	$root = rtrim(strtr($_SERVER['DOCUMENT_ROOT'] ?? '', '\\', '/'), '/');
+	// WordPress: where its index.php is, '' or /blog, and its own files below
+	// that, '' or the folder index.php names (/wp)
+	$wp = null;
+	$at = '';
+	foreach (explode('/', rtrim('.' . strtr(dirname($_SERVER['SCRIPT_NAME'] ?? ''), '\\', '/'), '/')) as $i => $folder) {
+		$at .= $i ? '/' . $folder : '';
+		if (is_file("$root$at/wp-includes/version.php")) {
+			$wp = $wp && $wp[0] . $wp[1] === $at ? $wp : [$at, ''];
+		} elseif (is_file("$root$at/index.php") && preg_match('~[\'"][./]*([\w./-]+)/wp-blog-header\.php~', (string) file_get_contents("$root$at/index.php", false, null, 0, 4096), $m) && is_file("$root$at/$m[1]/wp-includes/version.php")) {
+			$wp = [$at, '/' . $m[1]];
+		}
+	}
 	if (!$wp && $own === '' || !preg_match('~^([a-z0-9.-]+|\[[0-9a-f:]+\])(:\d+)?$~iD', $host)) {
 		return;
 	}
 	$_SERVER['SERVER_NAME'] = preg_replace('~:\d+$~D', '', $host);
 	$here = (($_SERVER['HTTPS'] ?? '') === 'on' ? 'https://' : 'http://') . $host;
-	$was = []; // the addresses that aren't this one: shop.localhost => http://shop.localhost
+	$was = []; // the addresses that aren't this one, and what they are here: shop.localhost => http://192.168.1.5:8101
+	$db = [];  // and back: 192.168.1.5:8101 => http://shop.localhost
 
-	// $was's addresses in a text => this one, also as JSON has them
+	// $these addresses in a text => what they are now, also as JSON has them
 	// (http:\/\/); // before a name, with no http, only where $any says so
-	$change = static function ($text, $names, $to, $any) {
-		if (!$names || !is_string($text)) {
+	$change = static function ($text, $these, $any) {
+		if (!$these || !is_string($text)) {
 			return $text;
 		}
-		$names = implode('|', array_map(static function ($n) { return preg_quote($n, '~'); }, $names));
-		$new = preg_replace_callback('~' . ($any ? '(?:https?:)?' : 'https?:') . '(\\\\*/)\1(?:' . $names . ')(?![\w:-]|\.\w)~i', static function ($m) use ($to) {
-			return str_replace('/', $m[1], $to);
+		krsort($these, SORT_STRING); // localhost/shop before localhost
+		$names = implode('|', array_map(static function ($n) { return str_replace('/', '\g{1}', preg_quote($n, '~')); }, array_keys($these)));
+		$new = preg_replace_callback('~' . ($any ? '(?:https?:)?' : 'https?:') . '(\\\\*/)\g{1}(' . $names . ')(?![\w:-]|\.\w)~i', static function ($m) use ($these) {
+			return str_replace('/', $m[1], $these[strtolower(str_replace($m[1], '/', $m[2]))]);
 		}, $text);
 		return is_string($new) ? $new : $text;
 	};
-	$page = static function ($out) use ($wp, $here, &$was, $change) {
-		$names = array_map('strval', array_keys($was));
+	$page = static function ($out) use ($wp, &$was, $change) {
 		$type = 'text/html';
 		foreach (headers_list() as $h) {
-			if (stripos($h, 'Location:') === 0 && !headers_sent() && ($to = $change($h, $names, $here, true)) !== $h) {
+			if (stripos($h, 'Location:') === 0 && !headers_sent() && ($to = $change($h, $was, true)) !== $h) {
 				header($to);
 			} elseif (stripos($h, 'Content-Type:') === 0) {
 				$type = $h;
@@ -74,12 +88,21 @@ const phpFirst = `<?php
 		}
 		if ($wp && function_exists('is_admin') && is_admin()) {
 			// WordPress's own screens show what's in the database as it is, to be
-			// worked on; but what they load and link to is at this address
-			return preg_replace_callback('~<(?:script|link|img|iframe|form|a)\b[^>]*>~i', static function ($m) use ($change, $names, $here) {
-				return $change($m[0], $names, $here, true);
+			// worked on; but what they load and link to is at this address. (In a
+			// script, the block editor has a post's text: only its tag, then.)
+			return preg_replace_callback('~(<script\b[^>]*+>)([^<]*+(?:<(?!/script\b)[^<]*+)*+)|<(?:link|img|iframe|form|a)\b[^>]*+>~i', static function ($m) use ($change, &$was) {
+				return isset($m[1]) ? $change($m[1], $was, true) . $m[2] : $change($m[0], $was, true);
 			}, $out) ?? $out;
 		}
-		return $change($out, $names, $here, true);
+		if (!$wp && strpos($out, 'snapshot') !== false) {
+			// Livewire knows by a checksum what it sent a page: that stays
+			$parts = preg_split('~(\bwire:snapshot="[^"]*+"|"snapshot":"(?:[^"\\\\]++|\\\\.)*+")~s', $out, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$out];
+			foreach ($parts as $i => $part) {
+				$parts[$i] = $i % 2 ? $part : $change($part, $was, true);
+			}
+			return implode('', $parts);
+		}
+		return $change($out, $was, true);
 	};
 	$begun = false;
 	$begin = static function () use ($page, &$begun) {
@@ -92,33 +115,63 @@ const phpFirst = `<?php
 		}
 	};
 
+	foreach ($own === '' ? [] : explode(',', $own) as $n) {
+		$was[$n] = $here;
+	}
 	if (!$wp) {
-		foreach (explode(',', $own) as $name) {
-			$was[$name] = 'http://' . $name;
-		}
 		$begin();
 		return;
 	}
-	$move = static function ($url) use ($here, &$was, $begin) {
-		if (!is_string($url) || !preg_match('~^https?://([^/]+)~i', $url, $m) || strcasecmp($m[0], $here) === 0 || defined('MULTISITE') && MULTISITE) {
+	$is = ['home' => $here . $wp[0], 'siteurl' => $here . $wp[0] . $wp[1]];
+	$has = []; // what the database, or wp-config.php, has
+	$name = static function ($url) { return strtolower(preg_replace('~^(?:https?://)?([^/:]+).*$~i', '$1', $url)); };
+	$mine = $name($own === '' ? $host : $own);
+	$move = static function ($url, $which) use ($is, $name, $mine, $begin, &$has, &$was, &$db) {
+		if (!is_string($url) || !preg_match('~^https?://[^/\s]~i', $url) || defined('MULTISITE') && MULTISITE) {
 			return $url;
 		}
-		$was[strtolower($m[1])] = $m[0];
+		$has[$which] = $url;
+		if (strcasecmp($url, $is[$which]) === 0) {
+			return $url;
+		}
+		if ($which === 'home' && $name($url) !== $mine && preg_match('~(^|\.)localhost$|^127\.~', $name($url)) && get_option('siteurl') && $name($url) !== $name($has['siteurl'] ?? $url)) {
+			return $url; // a front of its own on this computer (http://localhost:3000), and WordPress behind it
+		}
+		// http://localhost/shop/wp is http://shop.localhost/wp now: so
+		// http://localhost/shop is http://shop.localhost
+		$from = $url;
+		$to = $is[$which];
+		while (preg_match('~^https?://[^/]+.*(/[^/]+)$~i', $to, $m) && strcasecmp(substr($from, -strlen($m[1])), $m[1]) === 0 && substr_count($from, '/') > 2) {
+			$from = substr($from, 0, -strlen($m[1]));
+			$to = substr($to, 0, -strlen($m[1]));
+		}
+		$bare = static function ($u) { return strtolower(substr($u, strpos($u, '//') + 2)); };
+		$was[$bare($from)] = $to;
+		$db = $db ?: [$bare($to) => $from];
+		// a page cache would keep the page as it is before it's changed here
+		defined('DONOTCACHEPAGE') || define('DONOTCACHEPAGE', true);
 		$begin();
-		return $here . substr($url, strlen($m[0]));
+		return $is[$which];
 	};
 	// what's written here (posts, uploads, settings) names the site's own
 	// address, as the rest of its database does
-	$back = static function ($v) use ($host, &$was, $change) {
-		if (!$was) {
-			return $v;
+	$back = static function ($v) use (&$db, $change) {
+		$one = static function (&$s) use (&$one, &$db, $change) {
+			$new = $change($s, $db, false);
+			if ($new !== $s && preg_match('~^[aOs]:\d+:~', $s) && ($in = @unserialize($s, ['allowed_classes' => false])) !== false) {
+				// packed by a plugin itself: with the length of each text in it
+				is_array($in) ? array_walk_recursive($in, $one) : $one($in);
+				$new = serialize($in);
+			}
+			$s = $new;
+		};
+		if ($db) {
+			is_array($v) ? array_walk_recursive($v, $one) : $one($v);
 		}
-		$one = static function (&$s) use ($host, &$was, $change) { $s = $change($s, [$host], reset($was), false); };
-		is_array($v) ? array_walk_recursive($v, $one) : $one($v);
 		return $v;
 	};
-	$guid = static function ($id) use (&$was, $back) {
-		if ($was) {
+	$guid = static function ($id) use (&$db, $back) {
+		if ($db) {
 			global $wpdb;
 			$now = $wpdb->get_var($wpdb->prepare("SELECT guid FROM {$wpdb->posts} WHERE ID = %d", $id));
 			if ($back($now) !== $now) {
@@ -128,27 +181,41 @@ const phpFirst = `<?php
 	};
 	$meta = static function ($done, $id, $key, $value, $more) use ($back) {
 		$new = $done === null ? $back($value) : $value;
-		$save = current_filter() === 'add_post_metadata' ? 'add_metadata' : 'update_metadata';
-		return $new === $value ? $done : $save('post', $id, wp_slash($key), wp_slash($new), $more);
+		if ($new === $value || !preg_match('~^(add|update)_(\w+)_metadata$~D', current_filter(), $m)) {
+			return $done;
+		}
+		return ($m[1] === 'add' ? 'add_metadata' : 'update_metadata')($m[2], $id, wp_slash($key), wp_slash($new), $more);
 	};
 	$hook = static function ($f, $takes = 1) {
 		return [99 => [['function' => $f, 'accepted_args' => $takes]]];
 	};
 	$GLOBALS['wp_filter'] = [
-		'option_home' => $hook($move), 'option_siteurl' => $hook($move),
+		'option_home' => $hook(static function ($url) use ($move) { return $move($url, 'home'); }),
+		'option_siteurl' => $hook(static function ($url) use ($move) { return $move($url, 'siteurl'); }),
 		'wp_insert_post_data' => $hook($back), 'wp_insert_attachment_data' => $hook($back), 'save_post' => $hook($guid),
-		'pre_update_option' => $hook($back), 'add_post_metadata' => $hook($meta, 5), 'update_post_metadata' => $hook($meta, 5),
+		'pre_update_option' => $hook($back),
+		// SEO tables and style files of a plugin's own would keep this address
+		'Yoast\WP\SEO\should_index_indexables' => $hook(static function ($yes) use (&$was) { return $yes && !$was; }),
+		'pre_option_elementor_css_print_method' => $hook(static function ($how) use (&$was) { return $was ? 'internal' : $how; }),
 	];
+	foreach (['post', 'term', 'user', 'comment'] as $of) {
+		$GLOBALS['wp_filter']["add_{$of}_metadata"] = $GLOBALS['wp_filter']["update_{$of}_metadata"] = $hook($meta, 5);
+	}
 })();
 `
 
 var ownPrepend = regexp.MustCompile(`(?m)^[ \t]*(auto_prepend_file|open_basedir)[ \t]*=[ \t]*"?[^"\s;]`)
 
-// needsFirst says that a site at root needs that file: WordPress, and what's
-// shared. The others' pages begin with their own code, as a debugger, say,
-// expects.
+// needsFirst says that a site at root needs that file: WordPress, there or in
+// a folder of it, and what's shared. The others' pages begin with their own
+// code, as a debugger, say, expects.
 func needsFirst(root string, shared bool) bool {
-	return shared || fileExists(filepath.Join(root, "wp-includes", "version.php")) || fileExists(filepath.Join(root, "wp", "wp-includes", "version.php"))
+	wp := func(dir string) bool { return fileExists(filepath.Join(dir, "wp-includes", "version.php")) }
+	if shared || wp(root) {
+		return true
+	}
+	in, _ := os.ReadDir(root)
+	return slices.ContainsFunc(in, func(e os.DirEntry) bool { return e.IsDir() && wp(filepath.Join(root, e.Name())) })
 }
 
 // phpFirstEnv has the PHP in dir read it for those sites: from a folder of

@@ -5,9 +5,7 @@ package ui
 // and Pulse.
 
 import (
-	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -51,7 +49,7 @@ func (s *Server) listProjects(r *http.Request) (any, error) {
 	for _, in := range s.stack.ScanProjects() {
 		c := projectCard{Info: in, State: s.stack.ProjectStatus(in), Git: s.stack.Git(in.Dir), Versions: map[string]string{},
 			Network: set.Shares[in.Name].Network, Public: set.Shares[in.Name].Public, Publish: set.Publish[in.Name].Domain}
-		if in.Serve != "" || in.Kind == "folder" {
+		if in.Twin == "" && (in.Serve != "" || in.Kind == "folder") {
 			c.URL = s.stack.SiteURL(in.Name)
 		}
 		env, _, _ := s.stack.Env(in.Dir)
@@ -89,9 +87,6 @@ func (s *Server) info(name string) (project.Info, error) {
 	if err != nil {
 		return project.Info{}, err
 	}
-	if _, err := os.Stat(dir); err != nil {
-		return project.Info{}, fmt.Errorf("there's no project called %s", name)
-	}
 	return s.stack.DetectProject(dir), nil
 }
 
@@ -116,7 +111,7 @@ func (s *Server) prepareAndRun(j *job, in project.Info, progress stack.Progress)
 		j.Step, j.Done, j.Total = t, 0, 0
 		s.mu.Unlock()
 	}
-	ctx := context.Background()
+	ctx := s.work
 	if err := s.stack.Prepare(ctx, in, step, progress); err != nil {
 		return err
 	}
@@ -171,7 +166,7 @@ func (s *Server) setShare(r *http.Request) (any, error) {
 		title = "Getting a public link for " + in.Name
 	}
 	return s.startJob("share:"+in.Name, title, func(j *job, progress stack.Progress) error {
-		return s.stack.SetShare(context.Background(), in.Name, a.Network, a.Public, progress)
+		return s.stack.SetShare(s.work, in.Name, a.Network, a.Public, progress)
 	})
 }
 
@@ -186,11 +181,11 @@ func (s *Server) cloneProject(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := os.Stat(s.stack.ProjectDir(name)); err == nil {
-		return nil, fmt.Errorf("there's already a project called %s", name)
+	if _, err := s.newProjectDir(name); err != nil {
+		return nil, err
 	}
 	return s.startJob("project:"+name, "Cloning "+name, func(j *job, progress stack.Progress) error {
-		ctx := context.Background()
+		ctx := s.work
 		if s.stack.Active("git") == "" {
 			if t, err := catalog.Get("git"); err == nil {
 				j.Step = "Getting Git"
@@ -244,16 +239,13 @@ func (s *Server) templateProject(r *http.Request) (any, error) {
 	if !ok {
 		return nil, errors.New("pick a template")
 	}
-	dir, err := s.projectDir(strings.TrimSpace(a.Name))
+	dir, err := s.newProjectDir(a.Name)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := os.Stat(dir); err == nil {
-		return nil, errors.New("there's already a project called " + filepath.Base(dir))
-	}
 	name := filepath.Base(dir)
 	return s.startJob("project:"+name, "Making "+name+" ("+tpl.title+")", func(j *job, progress stack.Progress) error {
-		ctx := context.Background()
+		ctx := s.work
 		root := s.stack.Settings().Projects
 		os.MkdirAll(root, 0o755)
 		// the tools it needs, in a stand-in project in the projects folder
@@ -337,7 +329,6 @@ func siteModule(name string) string {
 const goHello = `package main
 
 import (
-	"fmt"
 	"log"
 	"net/http"
 	"os"

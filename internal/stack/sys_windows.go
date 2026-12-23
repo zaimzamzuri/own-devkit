@@ -136,6 +136,12 @@ func broadcastEnvironment() {
 // so it carries on when the app closes.
 func hide(cmd *exec.Cmd) {
 	Batch(cmd)
+	if cmd.Cancel != nil { // what it started ends with it
+		cmd.Cancel = func() error {
+			kill(cmd.Process.Pid)
+			return nil
+		}
+	}
 	if cmd.SysProcAttr == nil {
 		cmd.SysProcAttr = &syscall.SysProcAttr{}
 	}

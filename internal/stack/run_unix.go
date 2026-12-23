@@ -33,24 +33,19 @@ const (
 // ExamplePath is what a full path looks like here.
 func ExamplePath(name string) string { return "/Volumes/Work/" + name }
 
-// One PHP-FPM serves each PHP version: it starts and ends its own workers
-// as pages are asked for.
-const phpWorkers = 1
-
+// phpProgram is what serves PHP pages: PHP-FPM, one for each PHP version. It
+// starts and ends its own workers as pages are asked for.
 const phpProgram = "php-fpm"
 
-// phpWorker is the name of what serves a PHP version: its log's and PID file's.
-func phpWorker(version string, _ int) string { return phpProgram + "-" + version }
-
-func (s *Stack) servePHP(version, dir string, _ int, addr string) error {
+func (s *Stack) servePHP(version, dir, addr string) error {
 	conf := filepath.Join(s.DataDir("php"), version+".conf")
 	if err := os.MkdirAll(filepath.Dir(conf), 0o755); err != nil {
 		return err
 	}
-	if err := os.WriteFile(conf, []byte(fpmConf(s.logFile(phpWorker(version, 0)), addr)), 0o644); err != nil {
+	if err := os.WriteFile(conf, []byte(fpmConf(s.logFile(phpServer(version)), addr)), 0o644); err != nil {
 		return err
 	}
-	return s.spawn(phpWorker(version, 0), append([]string{
+	return s.spawn(phpServer(version), append([]string{
 		// two of the Mac's own libraries stop a program that forks, as
 		// PHP-FPM's workers do, unless they're told it's fine
 		"OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES", "PGGSSENCMODE=disable",

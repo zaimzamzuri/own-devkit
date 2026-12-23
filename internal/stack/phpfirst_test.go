@@ -17,7 +17,7 @@ func TestPHPFirst(t *testing.T) {
 	php := s.ToolDir("php", "8.4.29")
 	os.MkdirAll(php, 0o755)
 	os.WriteFile(filepath.Join(php, ".own-build"), []byte("8.4.29"), 0o644)
-	for name, file := range map[string]string{"My Blog": "wp-includes/version.php", "bedrock": "wp/wp-includes/version.php", "shop": "index.php", "api": "index.php"} {
+	for name, file := range map[string]string{"My Blog": "wp-includes/version.php", "bedrock": "wp/wp-includes/version.php", "firm": "news/wp-includes/version.php", "shop": "index.php", "api": "index.php"} {
 		f := filepath.Join(s.ProjectDir(name), file)
 		os.MkdirAll(filepath.Dir(f), 0o755)
 		os.WriteFile(f, []byte("<?php\n$wp_version = '6.9.1';\n"), 0o644)
@@ -31,7 +31,7 @@ func TestPHPFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	ini := readFile(filepath.Join(s.DataDir("php"), "sites", "first.ini"))
-	for host, first := range map[string]bool{"my-blog": true, "bedrock": true, "shop": true, "api": false} {
+	for host, first := range map[string]bool{"my-blog": true, "bedrock": true, "firm": true, "shop": true, "api": false} {
 		if strings.Contains(ini, "[HOST="+host+".localhost]\nauto_prepend_file=\""+filepath.ToSlash(filepath.Join(s.DataDir("php"), "first.php"))+"\"\n") != first {
 			t.Errorf("%s: first %v is wrong in:\n%s", host, !first, ini)
 		}

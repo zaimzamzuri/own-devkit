@@ -167,14 +167,31 @@ func (s *Stack) withKitDB(in project.Info) project.Info {
 // ScanProjects reads every project, each pointed at the kit's databases.
 func (s *Stack) ScanProjects() []project.Info {
 	out := project.Scan(s.Settings().Projects)
+	mine := owners(s.Projects())
 	for i := range out {
-		out[i] = s.withKitDB(out[i])
+		out[i] = withTwin(s.withKitDB(out[i]), mine[siteName(out[i].Name)])
 	}
 	return out
 }
 
 // DetectProject reads one project, pointed at the kit's databases.
-func (s *Stack) DetectProject(dir string) project.Info { return s.withKitDB(project.Detect(dir)) }
+func (s *Stack) DetectProject(dir string) project.Info {
+	in := s.withKitDB(project.Detect(dir))
+	if filepath.Dir(dir) != filepath.Clean(s.Settings().Projects) {
+		return in
+	}
+	return withTwin(in, s.Twin(in.Name))
+}
+
+// withTwin has a project whose address is another one's say so: until one
+// of them has another name there's nothing of it to run or open.
+func withTwin(in project.Info, owner string) project.Info {
+	if owner != "" && owner != in.Name {
+		in.Twin, in.Serve, in.Dev, in.Setup = owner, "", nil, nil
+		in.Notes = []string{SameAddress(in.Name, owner).Error() + "."}
+	}
+	return in
+}
 
 // adminerPHP signs Adminer in to the kit's databases (theirs alone, as
 // their own users), then hands over to Adminer itself.

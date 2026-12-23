@@ -9,6 +9,7 @@ package stack
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -19,6 +20,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -148,11 +152,7 @@ func (s *Stack) PullDatabase(ctx context.Context, name string, step func(string)
 	if d.WordPress {
 		local := s.SiteURL(name)
 		step("Changing WordPress's address to " + local)
-		from, err := s.wp(ctx, name, "option", "get", "siteurl")
-		if err == nil && strings.TrimSpace(from) != "" && strings.TrimSpace(from) != local {
-			_, err = s.wp(ctx, name, "search-replace", strings.TrimSpace(from), local, "--all-tables-with-prefix", "--skip-columns=guid", "--quiet")
-		}
-		if err != nil {
+		if err := s.wpMove(ctx, name, local, ""); err != nil {
 			return "", fmt.Errorf("the database is here, but WordPress's address couldn't be changed: %w", err)
 		}
 	}
@@ -172,15 +172,14 @@ func (s *Stack) PushDatabase(ctx context.Context, name string, step func(string)
 	out := filepath.Join(dir, name+"-to-server-"+time.Now().Format("20060102-150405")+".sql")
 	defer os.Remove(out)
 	if d.WordPress {
-		live := "https://" + link.Domain
+		live := "https://" + strings.ToLower(link.Domain)
 		step("Exporting it with WordPress's address as " + live)
-		from, err := s.wp(ctx, name, "option", "get", "siteurl")
-		if err != nil {
+		if err := s.wpMove(ctx, name, live, out); err != nil {
 			return "", err
 		}
-		// --export writes the changed copy and leaves this database as it is
-		if _, err := s.wp(ctx, name, "search-replace", strings.TrimSpace(from), live, "--all-tables-with-prefix", "--skip-columns=guid", "--export="+out, "--quiet"); err != nil {
-			return "", err
+		// the live site would open at whatever this says: better look twice
+		if got := dumpedOption(out, "siteurl"); !strings.HasPrefix(strings.ToLower(got)+"/", live+"/") {
+			return "", fmt.Errorf("nothing was sent: the copy still has %q as WordPress's address, not %s", got, live)
 		}
 		if err := startWith(out, dumpStart); err != nil {
 			return "", err
@@ -386,7 +385,134 @@ func stripSandboxLine(file string) error {
 	return rewrite(file, r, f)
 }
 
-// wp runs WP-CLI in a WordPress project, with its PHP, added the first time.
+// wpAddresses are the addresses a WordPress site's database and its
+// wp-config.php give it (they differ when the config has its own).
+func (s *Stack) wpAddresses(ctx context.Context, name string) ([]string, error) {
+	const mark = "OWN DevKit: "
+	out, err := s.wp(ctx, name, "eval", `global $wpdb; echo "\n`+mark+`", json_encode(array_merge([get_option("home"), get_option("siteurl")], $wpdb->get_col("SELECT option_value FROM {$wpdb->options} WHERE option_name IN ('home', 'siteurl')"))), "\n";`)
+	if err != nil {
+		return nil, err
+	}
+	// (only that line: the site's own code may print something too)
+	var all []string
+	for _, line := range strings.Split(out, "\n") {
+		if rest, ok := strings.CutPrefix(strings.TrimSpace(line), mark); ok {
+			json.Unmarshal([]byte(rest), &all)
+		}
+	}
+	good := all[:0]
+	for _, a := range all {
+		if a = strings.TrimRight(strings.TrimSpace(a), "/"); siteAddress.MatchString(a) {
+			good = append(good, a)
+		}
+	}
+	if len(good) == 0 {
+		return nil, errors.New("WordPress doesn't say what its address is")
+	}
+	return good, nil
+}
+
+var siteAddress = regexp.MustCompile(`^(?i)https?://[^/\s"'<>\\]+(/[^\s"'<>\\]*)?$`)
+
+// wpMove gives a WordPress site another address, everywhere in its database
+// (guid aside, which is a post's name for good); or in a copy of it, an SQL
+// file, and the database stays as it is.
+func (s *Stack) wpMove(ctx context.Context, name, to, export string) error {
+	from, err := s.wpAddresses(ctx, name)
+	if err != nil {
+		return err
+	}
+	args := []string{"--regex", "--regex-flags=i", "--all-tables-with-prefix", "--skip-columns=guid", "--quiet"}
+	own := 0
+	if export != "" { // --export writes the changed copy and leaves this database as it is
+		args = append(args, "--export="+export)
+		from, own = append(from, s.SiteURL(name)), s.Settings().Shares[name].Port
+	}
+	find, with := movePattern(from, to, own)
+	if find == "" {
+		return nil
+	}
+	_, err = s.wp(ctx, name, append([]string{"search-replace", find, with}, args...)...)
+	return err
+}
+
+// movePattern is what WP-CLI is to look for, and to put there instead, to
+// change a site's addresses to another one: over HTTP and HTTPS, also as
+// JSON has them (http:\/\/). With share (the project's port when it's
+// shared) also the addresses other devices open it at, should a plugin have
+// kept one: a live site has no use for them.
+func movePattern(from []string, to string, share int) (find, with string) {
+	to = strings.ToLower(to)
+	scheme, here, _ := strings.Cut(to, "://")
+	under := func(a, b string) bool { return a == b || strings.HasPrefix(a, b+"/") }
+	var ats []string // without http://
+	for _, a := range from {
+		if a = strings.ToLower(a); under(a, to) {
+			continue // as it should be
+		}
+		_, at, _ := strings.Cut(a, "://")
+		if under(at, here) { // http://, where it's https:// now
+			at = here
+		}
+		ats = append(ats, at)
+	}
+	sort.Slice(ats, func(i, j int) bool { return len(ats[i]) < len(ats[j]) })
+	var all, seen []string
+	for _, at := range ats {
+		// (shop.localhost/wp is found with shop.localhost)
+		if slices.ContainsFunc(seen, func(b string) bool { return under(at, b) }) {
+			continue
+		}
+		seen = append(seen, at)
+		host, path, _ := strings.Cut(at, "/")
+		if name, _, _ := strings.Cut(host, ":"); strings.HasSuffix(name, ".localhost") {
+			host = regexp.QuoteMeta(name) + `(?::\d+)?` // the kit's web server may have had another port
+		} else {
+			host = regexp.QuoteMeta(host)
+		}
+		if path != "" {
+			host += `\g{1}` + strings.ReplaceAll(regexp.QuoteMeta(path), "/", `\g{1}`)
+		}
+		if !slices.Contains(all, host) {
+			all = append(all, host)
+		}
+	}
+	if share > 0 {
+		p := strconv.Itoa(share)
+		all = append(all, `\d+\.\d+\.\d+\.\d+:`+p, `[\w-]+\.[\w-]+\.ts\.net:`+p, `[\w-]+\.trycloudflare\.com`)
+	}
+	if len(all) == 0 {
+		return "", ""
+	}
+	return `https?:(\\*/)\g{1}(?:` + strings.Join(all, "|") + `)(?![\w-]|\.\w|:\d)`, scheme + ":${1}${1}" + strings.ReplaceAll(here, "/", "${1}")
+}
+
+// dumpedOption is a WordPress option's value in an SQL file WP-CLI wrote,
+// which has a line for each row.
+func dumpedOption(file, option string) string {
+	f, err := os.Open(file)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	r := bufio.NewReaderSize(f, 1<<20)
+	options := false
+	for {
+		line, err := r.ReadString('\n')
+		if strings.HasPrefix(line, "INSERT INTO ") {
+			options = strings.Contains(line, "options` (")
+		} else if _, after, ok := strings.Cut(line, ", '"+option+"', '"); ok && options {
+			value, _, _ := strings.Cut(after, "'")
+			return value
+		}
+		if err != nil {
+			return ""
+		}
+	}
+}
+
+// wp runs WP-CLI in a WordPress project, with its PHP, added the first time,
+// and gives what it answered: PHP's warnings go where errors go.
 func (s *Stack) wp(ctx context.Context, name string, args ...string) (string, error) {
 	t, err := catalog.Get("wpcli")
 	if err != nil {
@@ -405,15 +531,16 @@ func (s *Stack) wp(ctx context.Context, name string, args ...string) (string, er
 	if err != nil {
 		return "", errors.New("WordPress needs PHP in the kit")
 	}
-	full := append([]string{filepath.Join(s.ToolDir("wpcli", v), "wp-cli.phar"), "--path=" + in.Dir, "--skip-plugins", "--skip-themes"}, args...)
+	full := append([]string{"-d", "display_errors=stderr", filepath.Join(s.ToolDir("wpcli", v), "wp-cli.phar"), "--path=" + in.Dir, "--skip-plugins", "--skip-themes"}, args...)
 	cmd := exec.CommandContext(ctx, php, full...)
 	cmd.Dir, cmd.Env = in.Dir, env
 	hide(cmd)
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		return "", fmt.Errorf("WP-CLI: %s", lastLines(string(out), 2))
+	var out, said bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &said
+	if err := cmd.Run(); err != nil {
+		return "", fmt.Errorf("WP-CLI: %s", lastLines(out.String()+"\n"+said.String(), 2))
 	}
-	return string(out), nil
+	return out.String(), nil
 }
 
 // panelDownload saves a panel's file answer.

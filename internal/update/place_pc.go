@@ -4,7 +4,7 @@ package update
 
 // On Windows, OWN DevKit is a few files in a folder. Windows won't replace
 // a program that's running, but it will rename it, so each old file is
-// renamed to NAME.old first and removed at the next start.
+// renamed first (NAME-….old) and removed at the next start.
 
 import (
 	"archive/zip"
@@ -78,7 +78,7 @@ func unzip(archive, dir string) error {
 func Home(exe string) (string, error) { return filepath.Dir(exe), nil }
 
 // Swap puts each file from the unpacked release into the program's folder.
-// The old one is renamed to NAME.old first (Windows allows that while it
+// The old one is renamed first, NAME-….old (Windows allows that while it
 // runs); if anything fails, the old files come back as they were.
 func Swap(from, to string) error {
 	entries, err := os.ReadDir(from)
@@ -102,8 +102,8 @@ func Swap(from, to string) error {
 		dst := filepath.Join(to, e.Name())
 		m := moved{dst: dst}
 		if _, err := os.Stat(dst); err == nil {
-			m.old = dst + ".old"
-			os.Remove(m.old) // a previous update's
+			// (a name of its own: the last update's may still run, own in a terminal)
+			m.old = fmt.Sprintf("%s-%d.old", dst, time.Now().UnixNano())
 			if err := files.Move(dst, m.old); err != nil {
 				undo()
 				return fmt.Errorf("couldn't move the old %s aside (is the folder read-only?): %w", e.Name(), err)

@@ -466,6 +466,7 @@ function runTab(p) {
 
 function describe(p) {
   if (p.kind === 'empty') return 'An empty folder: put a project in it, or start one from a template.';
+  if (p.twin) return `${p.title}.`;
   if (p.kind === 'folder') return 'A folder OWN DevKit doesn\'t recognise: Caddy serves its files as they are.';
   const how = p.serve === 'proxy' ? `Its dev server runs in the background, and ${p.url} forwards to it.` : p.serve ? `Caddy serves it at ${p.url}.` : 'There\'s nothing to open: it has no dev server.';
   return `${p.title}, read from its own files. ${how}`;
@@ -486,7 +487,7 @@ function shareTab(p) {
   out.push(h('div', { class: 'box share' },
     h('div', { class: 'head' }, h('div', {}, h('b', {}, 'A public link'), h('span', { class: 'small muted' }, 'Anyone with the link, anywhere, through a Cloudflare tunnel: no account, no router settings.')),
       toggle(sh.public, '', (on) => set('public', on), 'A public link')),
-    sh.public ? (sh.publicUrl ? h('span', { class: 'addr' }, sh.publicUrl) : h('span', { class: 'small muted' }, sh.publicDown ? 'Not running: turn it off and on for a new link.' : 'Starting…')) : null));
+    sh.public ? (sh.publicUrl ? h('span', { class: 'addr' }, sh.publicUrl) : h('span', { class: 'small muted' }, sh.publicDown ? 'Not running. It starts again with the web server; or turn it off and on for a new link.' : 'Starting…')) : null));
   if (sh.qr) {
     const code = h('div', { class: 'code', role: 'img', 'aria-label': `QR code for ${sh.qrFor}` });
     code.innerHTML = sh.qr; // our own SVG, drawn from the address

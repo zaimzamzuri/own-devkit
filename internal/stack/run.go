@@ -506,6 +506,9 @@ func procPrefix(name string) string { return "proj-" + siteName(name) + "--" }
 // RunProject starts a project's dev servers (after Prepare), then has the
 // web server pick up its address.
 func (s *Stack) RunProject(ctx context.Context, in project.Info) error {
+	if in.Twin != "" {
+		return SameAddress(in.Name, in.Twin)
+	}
 	s.StopProject(in.Name)
 	if p := s.Settings().ProjectPorts[in.Name]; p > 0 && len(in.Dev) > 0 && !(freeNow(p) && freeNow(p+1)) {
 		s.Update(func(st *Settings) { delete(st.ProjectPorts, in.Name) }) // another program has it by now: the next one, then

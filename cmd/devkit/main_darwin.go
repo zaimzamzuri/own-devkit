@@ -116,7 +116,7 @@ func main() {
 		}
 	}
 	if st.OnDrive && !again.Load() { // the drive is about to be ejected
-		ui.StopEverything()
+		ui.Leave()
 	}
 	cancel()
 	time.Sleep(200 * time.Millisecond) // the page's server lets go

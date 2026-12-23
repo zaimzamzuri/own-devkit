@@ -82,6 +82,9 @@ func (s *Stack) moveShare(name string) int {
 
 // SetShare turns a project's sharing on or off (nil leaves it as it is).
 func (s *Stack) SetShare(ctx context.Context, name string, network, public *bool, progress Progress) error {
+	if o := s.Twin(name); o != "" && (network != nil && *network || public != nil && *public) {
+		return SameAddress(name, o)
+	}
 	port := s.sharePort(name)
 	if err := s.Update(func(st *Settings) {
 		if st.Shares == nil {
@@ -103,17 +106,29 @@ func (s *Stack) SetShare(ctx context.Context, name string, network, public *bool
 		return err
 	}
 	if public != nil {
+		done, err := s.oneLink(ctx, name)
+		if err != nil {
+			return err
+		}
+		defer done()
 		s.stopPID("tunnel-" + siteName(name)) // (not another project's: shop's name starts shop-admin's too)
 		if *public {
-			return s.startTunnel(ctx, name, port, progress)
+			return s.startTunnel(ctx, name, progress)
 		}
 	}
 	return nil
 }
 
+// oneLink has one job at a time start or end a project's public link.
+func (s *Stack) oneLink(ctx context.Context, name string) (done func(), err error) {
+	return s.alone(ctx, "link-"+siteName(name), nil)
+}
+
 // startTunnel opens a public link through a Cloudflare quick tunnel,
-// installing cloudflared first if need be.
-func (s *Stack) startTunnel(ctx context.Context, name string, port int, progress Progress) error {
+// installing cloudflared first if need be. It leads to the port the web
+// server, which runs, has for the project now: starting, it may have moved
+// it (see moveShare), and the old one is another program's.
+func (s *Stack) startTunnel(ctx context.Context, name string, progress Progress) error {
 	t, err := catalog.Get("cloudflared")
 	if err != nil {
 		return err
@@ -122,6 +137,7 @@ func (s *Stack) startTunnel(ctx context.Context, name string, port int, progress
 	if err != nil {
 		return err
 	}
+	port := s.Settings().Shares[name].Port
 	log := s.logFile("tunnel-" + siteName(name))
 	os.Remove(log) // the link is in it: start afresh
 	if err := s.spawn("tunnel-"+siteName(name), nil, filepath.Join(s.ToolDir("cloudflared", v), "cloudflared"+exeSuffix),
@@ -202,14 +218,37 @@ func (s *Stack) ShareStatus(name string) ShareState {
 	return st
 }
 
-// ResumeShares starts the public links that were on when OWN DevKit last
-// closed (their addresses change: Cloudflare gives a new one each time).
+// ResumeShares starts the public links that are on, whenever the web server
+// has started: until then, who knows what they'd lead to. (Their addresses
+// change: Cloudflare gives a new one each time.)
 func (s *Stack) ResumeShares(ctx context.Context) {
-	for name, sh := range s.Settings().Shares {
-		if sh.Public && !s.pidAlive("tunnel-"+siteName(name)) && fileExists(s.ProjectDir(name)) {
-			s.startTunnel(ctx, name, sh.Port, nil)
+	web := func() int { return livePID(filepath.Join(s.Root, "run", "caddy.pid")) }
+	for last := 0; ; {
+		if pid := web(); pid != 0 && pid != last {
+			s.oneService()() // (its start may not be over, or go wrong)
+			if web() == pid {
+				last = pid
+				for name := range s.Settings().Shares {
+					if done, err := s.oneLink(ctx, name); err == nil {
+						if s.linkDown(name) {
+							s.startTunnel(ctx, name, nil)
+						}
+						done()
+					}
+				}
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(2 * time.Second):
 		}
 	}
+}
+
+// linkDown says that a project's public link is on, and doesn't run.
+func (s *Stack) linkDown(name string) bool {
+	return s.Settings().Shares[name].Public && !s.pidAlive("tunnel-"+siteName(name)) && fileExists(s.ProjectDir(name))
 }
 
 // lanIPs are this PC's addresses on its real networks (Wi-Fi, Ethernet),

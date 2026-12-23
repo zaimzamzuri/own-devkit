@@ -38,7 +38,17 @@ func dropLock(f *os.File, path string) {
 // hide runs a program in a session of its own: no terminal, so it carries
 // on when the app or the terminal it was started from closes, and a group
 // of its own, so what it starts ends with it.
-func hide(cmd *exec.Cmd) { cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true} }
+func hide(cmd *exec.Cmd) {
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if cmd.Cancel != nil { // asked first, so restic takes its lock off the backups
+		cmd.Cancel = func() error {
+			all := -cmd.Process.Pid
+			time.AfterFunc(3*time.Second, func() { syscall.Kill(all, syscall.SIGKILL) })
+			syscall.Kill(all, syscall.SIGTERM)
+			return nil
+		}
+	}
+}
 
 func listening(port int) bool { return connects(port) }
 

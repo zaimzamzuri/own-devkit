@@ -67,8 +67,10 @@ var apacheModules = []string{
 
 // apacheConf is Apache's settings: one virtual host per PHP project, on its
 // own port, each version of PHP a balancer of the kit's PHP workers.
-func apacheConf(a apacheBuild, data, logs string, sites []webSite, workers map[string][]string, has func(module string) bool) string {
-	q := func(p string) string { return `"` + filepath.ToSlash(p) + `"` }
+func apacheConf(a apacheBuild, data, logs string, sites []webSite, php map[string]string, has func(module string) bool) string {
+	q := func(p string) string { return `"` + strings.ReplaceAll(filepath.ToSlash(p), `"`, `\"`) + `"` }
+	// in <Directory>, [client] is one of six letters: ? stands for any
+	glob := strings.NewReplacer("[", "?", "*", "?", `"`, "?")
 	var b strings.Builder
 	b.WriteString("# Written by OWN DevKit each time the web server starts: Apache, behind\n# Caddy, for PHP projects; it answers 127.0.0.1 only.\n")
 	fmt.Fprintf(&b, "ServerRoot %s\nServerName localhost\nPidFile %s\nErrorLog %s\nLogLevel warn\n", q(a.Root), q(filepath.Join(data, "httpd.pid")), q(filepath.Join(logs, "apache-error.log")))
@@ -100,17 +102,13 @@ func apacheConf(a apacheBuild, data, logs string, sites []webSite, workers map[s
 		b.WriteString("RemoteIPHeader X-Forwarded-For\nRemoteIPInternalProxy 127.0.0.1\n")
 	}
 	var versions []string
-	for v := range workers {
+	for v := range php {
 		versions = append(versions, v)
 	}
 	sort.Strings(versions)
 	for _, v := range versions {
-		fmt.Fprintf(&b, "\n<Proxy \"balancer://php-%s/\">\n", v)
-		for _, addr := range workers[v] {
-			// what a page sends bit by bit (live updates) goes on at once
-			fmt.Fprintf(&b, "\tBalancerMember \"fcgi://%s\" flushpackets=auto\n", addr)
-		}
-		b.WriteString("</Proxy>\n")
+		// what a page sends bit by bit (live updates) goes on at once
+		fmt.Fprintf(&b, "\n<Proxy \"balancer://php-%s/\">\n\tBalancerMember \"fcgi://%s\" flushpackets=auto\n</Proxy>\n", v, php[v])
 	}
 	for _, w := range sites {
 		if w.Apache == 0 {
@@ -125,11 +123,11 @@ func apacheConf(a apacheBuild, data, logs string, sites []webSite, workers map[s
 		if w.Front {
 			front = "\t\tFallbackResource /index.php\n"
 		}
-		fmt.Fprintf(&b, "\t<Directory %s>\n\t\tOptions FollowSymLinks\n\t\tAllowOverride All\n\t\tCGIPassAuth On\n%s\t\tRequire all granted\n\t</Directory>\n", q(w.Root), front)
+		fmt.Fprintf(&b, "\t<Directory %s>\n\t\tOptions FollowSymLinks\n\t\tAllowOverride All\n\t\tCGIPassAuth On\n%s\t\tRequire all granted\n\t</Directory>\n", q(glob.Replace(w.Root)), front)
 		// hidden names and PHP's source, by whatever name they're asked for:
 		// Apache looks up the real one (.env may also be ENV~1 on Windows),
 		// though not on a Mac, where wp-config.php is WP-CONFIG.PHP too
-		fmt.Fprintf(&b, "\t<DirectoryMatch \"(?i)^%s/(.*/)?\\.(?!well-known(/|$))\">\n\t\tRequire all denied\n\t</DirectoryMatch>\n", regexp.QuoteMeta(filepath.ToSlash(w.Root)))
+		fmt.Fprintf(&b, "\t<DirectoryMatch \"(?i)^%s/(.*/)?\\.(?!well-known(/|$))\">\n\t\tRequire all denied\n\t</DirectoryMatch>\n", strings.ReplaceAll(regexp.QuoteMeta(filepath.ToSlash(w.Root)), `"`, `\x22`))
 		b.WriteString("\t<FilesMatch \"^\\.(?!well-known$)|\\.(?i:phtml|pht)$\">\n\t\tRequire all denied\n\t</FilesMatch>\n")
 		fmt.Fprintf(&b, "\t<FilesMatch \"(?i:\\.php)$\">\n\t\tSetHandler \"proxy:balancer://php-%s/\"\n\t</FilesMatch>\n</VirtualHost>\n", w.PHP)
 	}
@@ -138,7 +136,7 @@ func apacheConf(a apacheBuild, data, logs string, sites []webSite, workers map[s
 
 // startApache (re)starts Apache for the PHP projects it serves, before
 // Caddy, which forwards to it.
-func (s *Stack) startApache(sites []webSite, workers map[string][]string) error {
+func (s *Stack) startApache(sites []webSite, php map[string]string) error {
 	n := 0
 	for _, w := range sites {
 		if w.Apache > 0 {
@@ -158,7 +156,7 @@ func (s *Stack) startApache(sites []webSite, workers map[string][]string) error 
 	data := s.DataDir("apache")
 	os.MkdirAll(data, 0o755)
 	conf := filepath.Join(data, "httpd.conf")
-	if err := os.WriteFile(conf, []byte(apacheConf(a, data, filepath.Join(s.Root, "logs"), sites, workers, a.has)), 0o644); err != nil {
+	if err := os.WriteFile(conf, []byte(apacheConf(a, data, filepath.Join(s.Root, "logs"), sites, php, a.has)), 0o644); err != nil {
 		return err
 	}
 	os.Remove(filepath.Join(data, "httpd.pid"))

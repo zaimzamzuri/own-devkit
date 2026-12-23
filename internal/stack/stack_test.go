@@ -199,8 +199,8 @@ func TestCaddyfile(t *testing.T) {
 		{Name: "site", Host: "site.localhost", Serve: "proxy", Proxy: 3102, Share: 8102},
 		{Name: "landing", Host: "landing.localhost", Serve: "static", Root: "/dk/www/landing"},
 	}
-	php := phpWorkerPorts([]string{"8.2.36", "8.4.28"}, []int{9100, 9101, 9102, 9103, 9110, 9111, 9112, 9113})
-	if old, new := php["8.2.36"], php["8.4.28"]; len(old) != phpWorkers || old[0] != "127.0.0.1:9100" || new[0] == old[0] || len(new) != phpWorkers {
+	php := phpAddresses([]string{"8.2.36", "8.4.28"}, []int{9100, 9103})
+	if php["8.2.36"] != "127.0.0.1:9100" || php["8.4.28"] != "127.0.0.1:9103" {
 		t.Errorf("PHP's addresses: %v", php)
 	}
 	c := caddyfile("/dk/data/caddy", 80, 0, sites, php, nil)
@@ -214,8 +214,8 @@ func TestCaddyfile(t *testing.T) {
 		t.Errorf("Caddyfile has %q:\n%s", not, c)
 	}
 	for _, want := range []string{"admin off", here, "http://localhost {", "http://:80 {", "rewrite * /none.html\n\tfile_server {\n\t\tstatus 404",
-		"http://my-shop.localhost {", `root * "/dk/www/My Shop/public"`, "php_fastcgi " + strings.Join(php["8.4.28"], " "),
-		"http://old.localhost {", "php_fastcgi " + strings.Join(php["8.2.36"], " "),
+		"http://my-shop.localhost {", `root * "/dk/www/My Shop/public"`, "php_fastcgi " + php["8.4.28"] + " {",
+		"http://old.localhost {", "php_fastcgi " + php["8.2.36"] + " {",
 		"http://:8101 {\n\tbind 0.0.0.0", "reverse_proxy 127.0.0.1:3102 {\n\t\theader_up Host {upstream_hostport}",
 		"http://:8102 {\n\tbind 127.0.0.1", "format json"} {
 		if !strings.Contains(c, want) {
@@ -232,8 +232,8 @@ func TestCaddyfile(t *testing.T) {
 	}
 	// a page waits for PHP that's just starting (and goes on to the next
 	// worker when one is gone): the shared one, twice, and old
-	if n := strings.Count(c, "lb_try_duration 3s"); n != 3 {
-		t.Errorf("a page waits for PHP %d times, not 3:\n%s", n, c)
+	if n := strings.Count(c, "lb_try_duration 3s\n\t\tlb_retry_match {\n\t\t\tmethod NONE\n\t\t}"); n != 3 {
+		t.Errorf("a page waits for PHP (and isn't asked for twice) %d times, not 3:\n%s", n, c)
 	}
 	// a dev server that isn't running: a page that says so, where the site is
 	// and where it's shared; its looks aren't in the log
@@ -276,8 +276,18 @@ func TestCaddyfile(t *testing.T) {
 	if c := caddyfile("/d", 80, 0, []webSite{{Name: "x", Host: "x.localhost", Serve: "static", NoPHP: true, Root: "/w/x"}}, nil, nil); !strings.Contains(c, "respond @php ") || !strings.Contains(c, "respond / ") {
 		t.Errorf("a PHP project with no PHP:\n%s", c)
 	}
-	if siteName("My_App 2!") != "my-app-2" {
-		t.Error(siteName("My_App 2!"))
+	for folder, want := range map[string]string{"My_App 2!": "my-app-2", "Café": "caf", "商店": "site-61f96c", "-": "site-3973e0"} {
+		if got := siteName(folder); got != want {
+			t.Errorf("%s is at %s, not %s", folder, got, want)
+		}
+	}
+	// a folder may be called anything: that's its files' place, and nothing
+	// of Caddy's own
+	c = caddyfile("/{k}", 80, 0, []webSite{{Name: "x", Host: "x.localhost", Serve: "static", Root: `/w/[a] {b} "c"`}}, nil, nil)
+	for _, want := range []string{`root * "/w/[a] \{b\} \"c\""`, `root * "/\{k\}/index"`, `output file "/\{k\}/access.log"`, `storage file_system "/{k}/storage"`} {
+		if !strings.Contains(c, want) {
+			t.Errorf("folders with quotes and braces: no %s in\n%s", want, c)
+		}
 	}
 	// HTTPS on 8443, and the database browsers
 	tools := []toolSite{{Name: "adminer", Host: "adminer.localhost", Root: "/dk/data/caddy/adminer", PHP: "8.4.28"},
@@ -286,7 +296,7 @@ func TestCaddyfile(t *testing.T) {
 	for _, want := range []string{"auto_https disable_redirects\n\tlocal_certs\n\tskip_install_trust", "http://localhost, https://localhost:8443 {",
 		"http://my-shop.localhost, https://my-shop.localhost:8443 {", "http://adminer.localhost, https://adminer.localhost:8443 {",
 		"header Sec-Fetch-Site cross-site\n\t\tnot method GET HEAD", `respond @foreign "Refused: a request from another site." 403`,
-		"@deny path /setup* /libraries*\n\trespond @deny 404", `root * "/dk/tools/phpmyadmin/5.2.3"`, "php_fastcgi " + strings.Join(php["8.2.36"], " ")} {
+		"@deny path /setup* /libraries*\n\trespond @deny 404", `root * "/dk/tools/phpmyadmin/5.2.3"`, "php_fastcgi " + php["8.2.36"] + " {"} {
 		if !strings.Contains(c, want) {
 			t.Errorf("HTTPS Caddyfile lacks %q:\n%s", want, c)
 		}
@@ -430,7 +440,7 @@ func TestApache(t *testing.T) {
 		{Name: "blog", Host: "blog.localhost", Serve: "php", Root: "/dk/www/blog", PHP: "8.4.28", Apache: 3104},
 		{Name: "landing", Host: "landing.localhost", Serve: "static", Root: "/dk/www/landing"},
 	}
-	php := phpWorkerPorts([]string{"8.4.28"}, []int{9100, 9101, 9102, 9103})
+	php := phpAddresses([]string{"8.4.28"}, []int{9100})
 	root := "/dk/tools/apache/2.4.71"
 	build := apacheBuild{Program: root + "/bin/httpd.exe", Root: root, Modules: root + "/modules", MimeTypes: root + "/conf/mime.types"}
 	conf := apacheConf(build, "/dk/data/apache", "/dk/logs", sites, php, func(m string) bool { return m != "remoteip" })
@@ -451,6 +461,10 @@ func TestApache(t *testing.T) {
 	sites[0].Front = true
 	if conf := apacheConf(build, "/dk/data/apache", "/dk/logs", sites, php, func(m string) bool { return true }); !strings.Contains(conf, "FallbackResource /index.php") {
 		t.Errorf("blog has no .htaccess, and its own addresses go nowhere:\n%s", conf)
+	}
+	odd := []webSite{{Name: "x", Host: "x.localhost", Serve: "php", Root: `/w/[a] "b"`, PHP: "8.4.28", Apache: 3105}}
+	if conf := apacheConf(build, "/d", "/l", odd, php, func(m string) bool { return true }); !strings.Contains(conf, `DocumentRoot "/w/[a] \"b\""`) || !strings.Contains(conf, `<Directory "/w/?a] ?b?">`) || !strings.Contains(conf, `<DirectoryMatch "(?i)^/w/\[a\] \x22b\x22/`) {
+		t.Errorf("a project's folder with quotes and brackets:\n%s", conf)
 	}
 	if strings.Contains(conf, "mpm_event") || strings.Contains(conf, "DefaultRuntimeDir") {
 		t.Errorf("Windows' httpd.conf has the Mac's lines:\n%s", conf)

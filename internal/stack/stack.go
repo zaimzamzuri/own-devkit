@@ -37,6 +37,7 @@ import (
 
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
 	"github.com/zaimzamzuri/own-devkit/internal/files"
+	"github.com/zaimzamzuri/own-devkit/internal/project"
 )
 
 // Stack is the tools in one root folder.
@@ -905,7 +906,7 @@ func (s *Stack) Projects() []string {
 	entries, _ := os.ReadDir(s.Settings().Projects)
 	var out []string
 	for _, e := range entries {
-		if e.IsDir() && !strings.HasPrefix(e.Name(), ".") {
+		if project.Folder(e) {
 			out = append(out, e.Name())
 		}
 	}

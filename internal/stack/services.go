@@ -566,10 +566,25 @@ func (s *Stack) setAllPHP(kv map[string]string) {
 	}
 }
 
-// Stop stops a service.
+// Stop stops a service. With the web server, the public links end: they'd
+// lead to a port that's anyone's.
 func (s *Stack) Stop(ctx context.Context, t catalog.Tool) error {
+	if t.Name == "caddy" {
+		s.stopPIDs("tunnel-")
+	}
+	return s.Pause(ctx, t)
+}
+
+// Pause stops one that's started again in a moment.
+func (s *Stack) Pause(ctx context.Context, t catalog.Tool) error {
 	defer s.oneService()()
 	return s.stop(ctx, t)
+}
+
+// Restart stops a service, if it runs, and starts it.
+func (s *Stack) Restart(ctx context.Context, t catalog.Tool) error {
+	defer s.oneService()()
+	return s.restart(ctx, t)
 }
 
 func (s *Stack) stop(ctx context.Context, t catalog.Tool) error {

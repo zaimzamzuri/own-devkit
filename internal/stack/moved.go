@@ -176,7 +176,7 @@ var envNames = map[string][][3]string{
 }
 
 // serverURL is a server on this computer in a URL: DATABASE_URL and such.
-var serverURL = regexp.MustCompile(`(?i)\b(mysql2?|mariadb|trilogy|postgres(?:ql)?|pgsql|smtp|redis)((?:\+\w+)?://(?:[^\s"'/@]*@)?(?:127\.0\.0\.1|localhost|\[::1\]))(?::(\d+))?(/[^\s"'?#]*)?`)
+var serverURL = regexp.MustCompile(`(?i)\b(mysql2?|mariadb|trilogy|postgres(?:ql)?|pgsql|smtp|redis)((?:\+\w+)?://(?:[^\s"'/@]*@)?(?:127\.0\.0\.1|localhost|\[::1\]))(?::(\d+))?(/[^\s"'?#]*)?([\w.-]?)`)
 
 // urlOf is the tool a URL's scheme is for ("mysql" for MariaDB too).
 var urlOf = map[string]string{"mysql": "mysql", "mysql2": "mysql", "mariadb": "mysql", "trilogy": "mysql", "postgres": "postgresql", "postgresql": "postgresql", "pgsql": "postgresql", "smtp": "mailpit", "redis": "garnet"}
@@ -199,6 +199,9 @@ func (m portMove) env(text string) string {
 	}
 	_, laravel := envSays(text, "APP_KEY")
 	for _, n := range envNames[kind] {
+		if n[0] == "DB_HOST" && !m.speaks(text) {
+			continue // its database is another kind of server's, which may have one of that name too
+		}
 		host, hasHost := envSays(text, n[0])
 		port, hasPort := envSays(text, n[1])
 		if !thisComputer(host) || (!hasHost && !hasPort) && n[2] == "" {
@@ -212,7 +215,7 @@ func (m portMove) env(text string) string {
 		switch {
 		case hasPort && port == strconv.Itoa(m.from):
 			text = setEnvSays(text, n[1], strconv.Itoa(m.to))
-		case !hasPort && m.from == m.usual && laravel: // it takes the usual one, unless it's told
+		case !hasPort && m.from == m.usual && laravel && (n[1] == "DB_PORT" || n[1] == "REDIS_PORT"): // it takes the usual one, unless it's told
 			end := "\n"
 			if strings.Contains(text, "\r\n") {
 				end = "\r\n"
@@ -228,7 +231,7 @@ func (m portMove) env(text string) string {
 		lines[i] = serverURL.ReplaceAllStringFunc(line, func(u string) string {
 			p := serverURL.FindStringSubmatch(u)
 			tool := urlOf[strings.ToLower(p[1])]
-			if tool != m.tool && !(tool == "mysql" && m.tool == "mariadb") {
+			if tool != m.tool && !(tool == "mysql" && m.tool == "mariadb") || p[5] != "" { // (127.0.0.10, localhost.example.com)
 				return u
 			}
 			if p[3] != strconv.Itoa(m.from) && !(p[3] == "" && m.from == m.usual) {
@@ -241,6 +244,27 @@ func (m portMove) env(text string) string {
 		})
 	}
 	return strings.Join(lines, "\n")
+}
+
+// speaks says whether the kind of database a .env names (pgsql, sqlsrv,
+// django.db.backends.mysql) is this server's. One that names none may be.
+func (m portMove) speaks(text string) bool {
+	for _, key := range []string{"DB_CONNECTION", "DB_DRIVER", "DB_ENGINE", "DB_ADAPTER", "DB_TYPE"} {
+		v, _ := envSays(text, key)
+		v = strings.ToLower(v)
+		has := func(words ...string) bool {
+			return slices.ContainsFunc(words, func(w string) bool { return strings.Contains(v, w) })
+		}
+		switch {
+		case has("pgsql", "postgres"):
+			return m.tool == "postgresql"
+		case has("mysql", "maria", "trilogy"):
+			return m.tool != "postgresql"
+		case has("sqlite", "sqlsrv", "mssql", "sqlserver", "oracle", "mongo"):
+			return false
+		}
+	}
+	return true
 }
 
 func envLine(key string) *regexp.Regexp {

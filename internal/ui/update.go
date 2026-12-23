@@ -197,7 +197,7 @@ func (s *Server) updateInstall(r *http.Request) (any, error) {
 	}
 	return s.startJob("own-devkit", "Updating OWN DevKit to "+rel.Version, func(j *job, progress stack.Progress) error {
 		j.Step = "Downloading OWN DevKit " + rel.Version + " from GitHub"
-		dir, err := update.Fetch(context.Background(), *rel, filepath.Join(s.stack.Root, "downloads"), s.stack.Download, progress)
+		dir, err := update.Fetch(s.work, *rel, filepath.Join(s.stack.Root, "downloads"), s.stack.Download, progress)
 		if err != nil {
 			return err
 		}

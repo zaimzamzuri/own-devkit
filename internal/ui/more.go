@@ -3,7 +3,6 @@ package ui
 // Presets, stack files, your own builds and PHP's extensions.
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -51,7 +50,7 @@ type want struct {
 // setUp installs what's missing, then starts the services, one by one,
 // reporting each step on the job.
 func (s *Server) setUp(j *job, progress stack.Progress, wants []want, start []string) error {
-	ctx := context.Background()
+	ctx := s.work
 	for _, w := range wants {
 		v := s.stack.Match(w.tool.Name, w.version)
 		if v == "" {

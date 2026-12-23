@@ -10,6 +10,8 @@ package stack
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -52,7 +54,11 @@ func (s *Stack) webPlan() []webSite {
 	var out []webSite
 	shares := s.Settings().Shares
 	apache := s.ApacheServesPHP()
+	mine := owners(s.Projects())
 	for _, in := range project.Scan(s.Settings().Projects) {
+		if mine[siteName(in.Name)] != in.Name {
+			continue // (two sites with one address, and the web server doesn't start)
+		}
 		w := webSite{Name: in.Name, Host: siteName(in.Name) + ".localhost", Serve: in.Serve, Root: in.Root}
 		switch in.Serve {
 		case "":
@@ -85,13 +91,15 @@ func (s *Stack) webPlan() []webSite {
 // are free from there on (another kit, or a monitoring program, has some).
 const firstInnerPort = 9100
 
-// phpWorkerPorts are the FastCGI addresses for each PHP version, in order.
-func phpWorkerPorts(versions []string, free []int) map[string][]string {
-	out := map[string][]string{}
+// phpServer is the name of what serves a PHP version: its log's and PID
+// file's.
+func phpServer(version string) string { return phpProgram + "-" + version }
+
+// phpAddresses is where each PHP version answers (FastCGI), in order.
+func phpAddresses(versions []string, free []int) map[string]string {
+	out := map[string]string{}
 	for i, v := range versions {
-		for j := 0; j < phpWorkers; j++ {
-			out[v] = append(out[v], fmt.Sprintf("127.0.0.1:%d", free[i*phpWorkers+j]))
-		}
+		out[v] = fmt.Sprintf("127.0.0.1:%d", free[i])
 	}
 	return out
 }
@@ -125,12 +133,12 @@ func (s *Stack) startWeb(dir string, port int) error {
 	if done, err := aloneAt(turn, filepath.Join(os.TempDir(), "own-devkit-ports.lock"), nil); err == nil {
 		defer done()
 	}
-	free := freePorts(firstInnerPort, len(versions)*phpWorkers+len(sites))
-	workers := phpWorkerPorts(versions, free)
+	free := freePorts(firstInnerPort, len(versions)+len(sites))
+	php := phpAddresses(versions, free)
 	for i := range sites {
 		w := &sites[i]
 		if w.ByApache {
-			w.Apache = free[len(versions)*phpWorkers+i]
+			w.Apache = free[len(versions)+i]
 		}
 		if w.Share > 0 && !freeNow(w.Share) {
 			w.Share = s.moveShare(w.Name)
@@ -149,13 +157,11 @@ func (s *Stack) startWeb(dir string, port int) error {
 		}
 		// PHP's warnings and errors go to one log, for Pulse.
 		SetPHPIni(dir, map[string]string{"log_errors": "On", "error_log": `"` + filepath.ToSlash(s.logFile("php-errors")) + `"`})
-		for j, addr := range workers[v] {
-			if err := s.servePHP(v, dir, j, addr); err != nil {
-				return fmt.Errorf("PHP %s's workers didn't start: %w", v, err)
-			}
+		if err := s.servePHP(v, dir, php[v]); err != nil {
+			return fmt.Errorf("PHP %s's workers didn't start: %w", v, err)
 		}
 	}
-	apache := s.startApache(sites, workers)
+	apache := s.startApache(sites, php)
 	https := s.HTTPSPort()
 	for name, page := range map[string]string{
 		"index.html": indexPage(sites, tools, s.toolURL, false), "none.html": indexPage(sites, tools, s.toolURL, true), "down.html": downPage(),
@@ -164,7 +170,7 @@ func (s *Stack) startWeb(dir string, port int) error {
 			return err
 		}
 	}
-	if err := os.WriteFile(filepath.Join(data, "Caddyfile"), []byte(caddyfile(data, port, https, sites, workers, tools)), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(data, "Caddyfile"), []byte(caddyfile(data, port, https, sites, php, tools)), 0o644); err != nil {
 		return err
 	}
 	// (it comes up beside PHP and Apache, and holds a page until they're there)
@@ -173,7 +179,7 @@ func (s *Stack) startWeb(dir string, port int) error {
 		return err
 	}
 	// If one of them never answers, the other projects run all the same.
-	if err := s.phpAnswers(versions, workers); err != nil {
+	if err := s.phpAnswers(versions, php); err != nil {
 		return err
 	}
 	if apache == nil {
@@ -185,14 +191,12 @@ func (s *Stack) startWeb(dir string, port int) error {
 // phpAnswers waits until every PHP's workers answer: a page asked for
 // sooner would only show an error, and a new PHP takes a few seconds the
 // first time, while the system looks it over.
-func (s *Stack) phpAnswers(versions []string, workers map[string][]string) error {
+func (s *Stack) phpAnswers(versions []string, php map[string]string) error {
 	for _, v := range versions {
-		for j, addr := range workers[v] {
-			port, _ := strconv.Atoi(addr[strings.LastIndex(addr, ":")+1:])
-			name := phpWorker(v, j)
-			if err := comesUp(context.Background(), "PHP "+v, port, func() bool { return s.pidAlive(name) }, 20*time.Second, s.logFile(name)); err != nil {
-				return fmt.Errorf("the projects that use PHP %s can't be shown: %w", v, err)
-			}
+		port, _ := strconv.Atoi(php[v][strings.LastIndex(php[v], ":")+1:])
+		name := phpServer(v)
+		if err := comesUp(context.Background(), "PHP "+v, port, func() bool { return s.pidAlive(name) }, 20*time.Second, s.logFile(name)); err != nil {
+			return fmt.Errorf("the projects that use PHP %s can't be shown: %w", v, err)
 		}
 	}
 	return nil
@@ -272,7 +276,7 @@ func phpOfTools(tools []toolSite) (v []string) {
 // caddyfile is the web server's settings. With HTTPS on (https is its
 // port), each site also answers over HTTPS, with a certificate from the
 // web server's own authority, which it never installs anywhere itself.
-func caddyfile(data string, port, https int, sites []webSite, php map[string][]string, tools []toolSite) string {
+func caddyfile(data string, port, https int, sites []webSite, php map[string]string, tools []toolSite) string {
 	addr := func(host string) string {
 		a := hostPort(host, port)
 		if https > 0 {
@@ -280,7 +284,10 @@ func caddyfile(data string, port, https int, sites []webSite, php map[string][]s
 		}
 		return a
 	}
-	q := func(p string) string { return `"` + filepath.ToSlash(p) + `"` }
+	// a folder may have any name: "quoted" on a Mac, or with {braces}, which
+	// Caddy would take for one of its own words (in all but its storage)
+	named := strings.NewReplacer(`"`, `\"`, `{`, `\{`, `}`, `\}`)
+	q := func(p string) string { return `"` + named.Replace(filepath.ToSlash(p)) + `"` }
 	// ports a Mac only gives on every address: other computers are turned
 	// away, so only this one gets an answer, as with 127.0.0.1
 	bind, here := "\tdefault_bind 127.0.0.1\n", ""
@@ -293,7 +300,7 @@ func caddyfile(data string, port, https int, sites []webSite, php map[string][]s
 		if shared {
 			site = "\t\theader_up " + siteHeader + " " + ownAddresses(w.Host, port, https) + "\n"
 		}
-		runs := w.Serve == "php" && len(php[w.PHP]) > 0
+		runs := w.Serve == "php" && php[w.PHP] != ""
 		if w.Serve != "proxy" {
 			b.WriteString(guard(w, runs))
 		}
@@ -328,9 +335,9 @@ func caddyfile(data string, port, https int, sites []webSite, php map[string][]s
 	if https > 0 {
 		tls = "\tauto_https disable_redirects\n\tlocal_certs\n\tskip_install_trust\n"
 	}
-	fmt.Fprintf(&b, "# Written by OWN DevKit each time the web server starts.\n{\n\tadmin off\n%s\tpersist_config off\n%s\tgrace_period 1s\n\tstorage file_system %s\n"+
+	fmt.Fprintf(&b, "# Written by OWN DevKit each time the web server starts.\n{\n\tadmin off\n%s\tpersist_config off\n%s\tgrace_period 1s\n\tstorage file_system \"%s\"\n"+
 		// a public link's tunnel, on this computer, says how a visit came
-		"\tservers {\n\t\ttrusted_proxies static 127.0.0.1/32 ::1/128\n\t}\n}\n\n", tls, bind, q(filepath.Join(data, "storage")))
+		"\tservers {\n\t\ttrusted_proxies static 127.0.0.1/32 ::1/128\n\t}\n}\n\n", tls, bind, strings.ReplaceAll(filepath.ToSlash(filepath.Join(data, "storage")), `"`, `\"`))
 	index := q(filepath.Join(data, "index"))
 	fmt.Fprintf(&b, "%s {\n%s\troot * %s\n\tfile_server\n}\n", addr("localhost"), here, index)
 	fmt.Fprintf(&b, "\n# an address with no project\nhttp://:%d {\n%s\troot * %s\n\trewrite * /none.html\n\tfile_server {\n\t\tstatus 404\n\t}\n}\n", port, here, index)
@@ -361,14 +368,14 @@ func caddyfile(data string, port, https int, sites []webSite, php map[string][]s
 }
 
 // holds has a page wait up to three seconds for PHP or Apache, which may
-// just be starting.
-const holds = "\t\tlb_try_duration 3s\n"
+// just be starting. A page they were already at is never asked for again,
+// as Caddy would: one that crashes PHP would end each worker in turn.
+const holds = "\t\tlb_try_duration 3s\n\t\tlb_retry_match {\n\t\t\tmethod NONE\n\t\t}\n"
 
 // fastCGI passes PHP pages to a version's workers. What a page prints bit by
-// bit (a long job's progress) shows as it comes. With several workers
-// (Windows), one that has crashed is passed over: the next one takes the page.
-func fastCGI(workers []string, more string) string {
-	return "\tphp_fastcgi " + strings.Join(workers, " ") + block(more+"\t\tflush_interval -1\n"+holds) + "\n"
+// bit (a long job's progress) shows as it comes.
+func fastCGI(php, more string) string {
+	return "\tphp_fastcgi " + php + block(more+"\t\tflush_interval -1\n"+holds) + "\n"
 }
 
 // block is a directive's settings in the Caddyfile, if it has any.
@@ -380,6 +387,7 @@ func block(settings string) string {
 }
 
 // siteName is a project folder's name as a host name: my_App 2 → my-app-2.
+// One with nothing in it a host name can have (商店) gets one made for it.
 func siteName(folder string) string {
 	var out []rune
 	for _, r := range strings.ToLower(folder) {
@@ -392,7 +400,40 @@ func siteName(folder string) string {
 			}
 		}
 	}
-	return strings.Trim(string(out), "-")
+	name := strings.Trim(string(out), "-")
+	if name == "" {
+		sum := sha256.Sum256([]byte(folder))
+		name = "site-" + hex.EncodeToString(sum[:3])
+	}
+	return name
+}
+
+// owners says which project has each address. Two folders' names may make
+// the same one (My Shop and my-shop): the one that's called so has it, or
+// else the first.
+func owners(names []string) map[string]string {
+	of := map[string]string{}
+	for _, n := range names {
+		host := siteName(n)
+		if _, taken := of[host]; !taken || n == host {
+			of[host] = n
+		}
+	}
+	return of
+}
+
+// Twin is the project that has the address a folder's name makes, when
+// that's another one.
+func (s *Stack) Twin(name string) string {
+	if o := owners(s.Projects())[siteName(name)]; o != name {
+		return o
+	}
+	return ""
+}
+
+// SameAddress says that a project can't have its address, which its twin has.
+func SameAddress(name, twin string) error {
+	return fmt.Errorf("%s.localhost is the address of %s already: give one of the two folders another name", siteName(name), twin)
 }
 
 // guard keeps back what's nobody's to read, least of all through a public

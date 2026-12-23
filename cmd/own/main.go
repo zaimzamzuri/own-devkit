@@ -168,8 +168,7 @@ func run(args []string) error {
 			case "stop":
 				err = st.Stop(ctx, t)
 			case "restart":
-				st.Stop(ctx, t)
-				err = st.Start(ctx, t)
+				err = st.Restart(ctx, t)
 			}
 			if err != nil {
 				if failed != nil {

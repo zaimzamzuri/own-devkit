@@ -139,8 +139,10 @@ func (s *Stack) gather() {
 	sites := map[string]string{} // host → project
 	ports := map[string]string{} // share port → project
 	var infos []project.Info
+	for host, name := range owners(s.Projects()) {
+		sites[host+".localhost"] = name
+	}
 	for _, in := range project.Scan(s.Settings().Projects) {
-		sites[siteName(in.Name)+".localhost"] = in.Name
 		infos = append(infos, in)
 	}
 	for name, sh := range s.Settings().Shares {

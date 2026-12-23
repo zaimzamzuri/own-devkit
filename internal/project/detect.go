@@ -55,6 +55,8 @@ type Info struct {
 	Database string   `json:"database,omitempty"`
 	DBTool   string   `json:"dbTool,omitempty"`
 	Notes    []string `json:"notes,omitempty"`
+	// Twin is another project whose folder makes the same address, and has it.
+	Twin string `json:"twin,omitempty"`
 	// Env is what its commands are told besides; {dbhost} is the
 	// database server's 127.0.0.1:port.
 	Env map[string]string `json:"env,omitempty"`
@@ -618,12 +620,20 @@ func goProject(dir string, in *Info) {
 
 // ---- several
 
+// Folder says whether something in the projects folder is a project: a folder
+// that isn't hidden. A Mac takes line breaks and \ in a name, which would end
+// up as settings of their own in the web server's: those are left alone.
+func Folder(e os.DirEntry) bool {
+	return e.IsDir() && !strings.HasPrefix(e.Name(), ".") &&
+		!strings.ContainsFunc(e.Name(), func(r rune) bool { return r < ' ' || r == '\\' || r == 0x7f })
+}
+
 // Scan reads every project in the projects folder, sorted by name.
 func Scan(root string) []Info {
 	entries, _ := os.ReadDir(root)
 	var out []Info
 	for _, e := range entries {
-		if e.IsDir() && !strings.HasPrefix(e.Name(), ".") {
+		if Folder(e) {
 			out = append(out, Detect(filepath.Join(root, e.Name())))
 		}
 	}

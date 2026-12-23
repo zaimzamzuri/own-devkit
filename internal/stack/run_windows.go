@@ -4,7 +4,6 @@ package stack
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -25,22 +24,20 @@ const (
 // ExamplePath is what a full path looks like here.
 func ExamplePath(name string) string { return `D:\` + name }
 
-// phpWorkers is how many PHP processes serve web pages for Caddy, for each
-// PHP version: PHP's FastCGI server answers one request at a time on Windows.
-const phpWorkers = 4
-
-// phpProgram is what serves PHP pages: its PID files and logs carry the name.
+// phpProgram is what serves PHP pages: PHP's FastCGI server, one for each PHP
+// version.
 const phpProgram = "php-cgi"
 
-// phpWorker is the name of one of a PHP version's workers: its log's and PID file's.
-func phpWorker(version string, worker int) string {
-	return fmt.Sprintf("%s-%s-%d", phpProgram, version, worker)
-}
-
-func (s *Stack) servePHP(version, dir string, worker int, addr string) error {
-	// PHP_FCGI_MAX_REQUESTS=0: a worker would otherwise quit after 500
-	// requests, with nothing to start it again.
-	return s.spawn(phpWorker(version, worker), append([]string{"PHP_FCGI_MAX_REQUESTS=0", "PHPRC=" + dir}, s.phpFirstEnv(dir)...),
+func (s *Stack) servePHP(version, dir, addr string) error {
+	// Six pages at once, as many as a browser asks a site for: a worker each,
+	// about 7 MB while it waits. PHP keeps them itself: whichever is free
+	// takes the next page, one that crashes is replaced at once, and they end
+	// with the PHP that started them. PHP's own variable sets another number.
+	workers := os.Getenv("PHP_FCGI_CHILDREN")
+	if workers == "" {
+		workers = "6"
+	}
+	return s.spawn(phpServer(version), append([]string{"PHP_FCGI_CHILDREN=" + workers, "PHP_FCGI_MAX_REQUESTS=0", "PHPRC=" + dir}, s.phpFirstEnv(dir)...),
 		filepath.Join(dir, "php-cgi.exe"), "-b", addr)
 }
 

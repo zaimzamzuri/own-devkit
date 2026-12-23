@@ -46,12 +46,15 @@ func (s *Server) backupRoutes(api func(string, func(*http.Request) (any, error))
 }
 
 func (s *Server) backupState(r *http.Request) (any, error) {
-	set := s.stack.Settings().Backup
+	s.mu.Lock()
+	busy := s.busy["backup"] // first, and the settings last: a backup may end while the list is read
+	s.mu.Unlock()
 	snaps, err := s.stack.Snapshots(r.Context())
+	set := s.stack.Settings().Backup
 	out := map[string]any{"dest": set.Dest, "auto": set.Auto, "repo": s.stack.BackupRepo(), "error": explained(set.Error), "snapshots": snaps,
 		"ready": s.stack.Active("restic") != "", "every": int(set.Interval() / time.Minute), "intervals": stack.BackupIntervals,
 		"keep": set.Retention(), "defaultKeep": stack.DefaultRetention, "noPassword": set.NoPassword, "usage": s.stack.BackupUsage(),
-		"kind": set.Kind, "configured": set.Configured(), "where": set.Where()}
+		"kind": set.Kind, "configured": set.Configured(), "where": set.Where(), "busy": busy}
 	// where they go, but never a secret: S3's secret key stays in the kit
 	if set.S3 != nil {
 		out["s3"] = set.S3
@@ -70,9 +73,6 @@ func (s *Server) backupState(r *http.Request) (any, error) {
 	if err != nil {
 		out["listError"] = err.Error()
 	}
-	s.mu.Lock()
-	out["busy"] = s.busy["backup"]
-	s.mu.Unlock()
 	return out, nil
 }
 
@@ -211,7 +211,7 @@ func (s *Server) backupTest(r *http.Request) (any, error) {
 		s.mu.Lock()
 		j.Step = "Reaching " + s.stack.Settings().Backup.Where()
 		s.mu.Unlock()
-		msg, err := s.stack.TestBackups(context.Background(), progress)
+		msg, err := s.stack.TestBackups(s.work, progress)
 		s.mu.Lock()
 		j.Result = map[string]string{"message": msg}
 		s.mu.Unlock()
@@ -231,7 +231,7 @@ func (s *Server) backupForgetHost(r *http.Request) (any, error) {
 
 func (s *Server) startBackup() (any, error) {
 	return s.startJob("backup", "Backing up", func(j *job, progress stack.Progress) error {
-		res, err := s.stack.BackupNow(context.Background(), func(t string) {
+		res, err := s.stack.BackupNow(s.work, func(t string) {
 			s.mu.Lock()
 			j.Step, j.Done, j.Total = t, 0, 0
 			s.mu.Unlock()
@@ -260,7 +260,7 @@ func (s *Server) backupRestore(r *http.Request) (any, error) {
 		return nil, errors.New("too many picked: pick their folder instead")
 	}
 	return s.startJob("backup", "Restoring", func(j *job, _ stack.Progress) error {
-		res, err := s.stack.Restore(context.Background(), a.ID, a.Paths, a.InPlace, func(t string) {
+		res, err := s.stack.Restore(s.work, a.ID, a.Paths, a.InPlace, func(t string) {
 			s.mu.Lock()
 			j.Step = t
 			s.mu.Unlock()
@@ -304,7 +304,7 @@ func (s *Server) backupSetPassword(r *http.Request) (any, error) {
 		s.mu.Lock()
 		j.Step = map[bool]string{true: "Giving the backups a password", false: "Taking the backups' password off"}[a.On]
 		s.mu.Unlock()
-		return s.stack.SetBackupPassword(context.Background(), a.On)
+		return s.stack.SetBackupPassword(s.work, a.On)
 	})
 }
 
@@ -426,7 +426,7 @@ func (s *Server) serverCopyRestore(r *http.Request) (any, error) {
 		return nil, errors.New("too many picked: pick their folder instead")
 	}
 	return s.startJob("Restoring from the copy", "Bringing it back", func(j *job, _ stack.Progress) error {
-		res, err := s.stack.CopyRestore(context.Background(), a.Server, a.Store, a.ID, a.Paths, a.Load, func(t string) {
+		res, err := s.stack.CopyRestore(s.work, a.Server, a.Store, a.ID, a.Paths, a.Load, func(t string) {
 			s.mu.Lock()
 			j.Step = t
 			s.mu.Unlock()
@@ -440,7 +440,7 @@ func (s *Server) serverCopyRestore(r *http.Request) (any, error) {
 
 func (s *Server) startServerCopy(server string) (any, error) {
 	return s.startJob("servercopy", "Copying the server's backups", func(j *job, progress stack.Progress) error {
-		res, err := s.stack.CopyServerBackups(context.Background(), server, func(t string) {
+		res, err := s.stack.CopyServerBackups(s.work, server, func(t string) {
 			s.mu.Lock()
 			j.Step, j.Done, j.Total = t, 0, 0
 			s.mu.Unlock()
@@ -647,7 +647,7 @@ func (s *Server) publishRun(r *http.Request) (any, error) {
 		return nil, err
 	}
 	return s.startJob("publish:"+in.Name, "Publishing "+in.Name, func(j *job, _ stack.Progress) error {
-		u, err := s.stack.Publish(context.Background(), in.Name, func(t string) {
+		u, err := s.stack.Publish(s.work, in.Name, func(t string) {
 			s.mu.Lock()
 			j.Step = t
 			s.mu.Unlock()
