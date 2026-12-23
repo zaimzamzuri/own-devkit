@@ -75,6 +75,7 @@ Portable kits:
 
 The window:
 
+- **A backup that failed shows in the menu,** with a red dot beside Backups, and where the pointer rests on the tray icon. Before, only the Backups page said so.
 - **A message about a problem stays until you've read it.** It was gone after four seconds, whatever its length. In a light window on Windows 11, those messages were dark on dark, too.
 - **An update leaves nothing behind.** Its download is deleted once it's in, and so are those of earlier updates. It goes in while an `own` still runs in a terminal, too, also the second time.
 

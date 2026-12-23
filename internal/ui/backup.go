@@ -452,6 +452,20 @@ func (s *Server) startServerCopy(server string) (any, error) {
 	})
 }
 
+// backupTrouble says so while backups, or copies of servers' backups, don't
+// work: the window's menu and the tray show it, not only the Backups page.
+func backupTrouble(set stack.Settings) string {
+	if set.Backup.Error != "" {
+		return "The last backup failed"
+	}
+	for _, c := range set.ServerCopies {
+		if c.Error != "" {
+			return "Copying a server's backups failed"
+		}
+	}
+	return ""
+}
+
 // backupLoop backs up on its schedule while the window is open, when
 // that's on.
 func (s *Server) backupLoop(ctx context.Context) {

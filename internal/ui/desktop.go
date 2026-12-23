@@ -125,7 +125,9 @@ func Summary() string {
 	} else if n > 1 {
 		out = fmt.Sprintf("%d projects running", n)
 	}
-	if set.Backup.Configured() && !set.Backup.Last.IsZero() {
+	if t := backupTrouble(set); t != "" {
+		out += " · " + strings.ToLower(t[:1]) + t[1:]
+	} else if set.Backup.Configured() && !set.Backup.Last.IsZero() {
 		out += " · backed up " + agoText(set.Backup.Last)
 	}
 	return out

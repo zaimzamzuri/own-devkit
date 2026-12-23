@@ -213,7 +213,7 @@ function render() {
         navBtn('projects', 'Projects', 'folder', S.projects.length || null),
         navBtn('pulse', 'Pulse', 'pulse', null, running ? h('span', { class: 'dot ok' }) : null),
         navBtn('kit', 'My kit', 'kit'),
-        navBtn('backups', 'Backups', 'history', null, B.state && B.state.busy ? h('span', { class: 'dot ok' }) : null),
+        navBtn('backups', 'Backups', 'history', null, B.state && B.state.busy ? h('span', { class: 'dot ok' }) : S.d.backupTrouble ? h('span', { class: 'dot bad', role: 'img', title: S.d.backupTrouble, 'aria-label': S.d.backupTrouble }) : null),
         navBtn('settings', 'Settings', 'gear'),
         h('div', { class: 'kitbox' }, h('span', {}, d.portable ? 'This kit runs from' : 'Installed for you in'), h('b', { title: d.root }, shortPath(d.root)),
           h('span', {}, d.portable ? (onMac() ? 'Plug it into any Mac: your tools and projects come along.' : 'Plug it in anywhere: tools, editor, projects and you come along.') : onMac() ? 'Your own folder, no administrator needed.' : 'Your own AppData, no admin rights.'),
