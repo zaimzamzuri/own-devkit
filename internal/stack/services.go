@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"os/exec"
@@ -213,6 +214,28 @@ func (s *Stack) run(ctx context.Context, name, prog string, args ...string) erro
 	return nil
 }
 
+// runLeaving is run for a program that starts another one and leaves it
+// running. On Windows that one keeps the output open too, and whoever waits
+// for the end of it waits until the other one ends. So it goes into the log
+// itself, which nobody waits for.
+func (s *Stack) runLeaving(ctx context.Context, name, prog string, args ...string) error {
+	log, err := os.OpenFile(s.logFile(name), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	defer log.Close()
+	from, _ := log.Seek(0, io.SeekEnd)
+	cmd := exec.CommandContext(ctx, prog, args...)
+	cmd.Dir = filepath.Dir(prog)
+	cmd.Stdout, cmd.Stderr = log, log
+	hide(cmd)
+	if err := cmd.Run(); err != nil {
+		b, _ := os.ReadFile(s.logFile(name))
+		return fmt.Errorf("%s: %v: %s", filepath.Base(prog), err, lastLines(string(b[min(int(from), len(b)):]), 3))
+	}
+	return nil
+}
+
 func (s *Stack) stopPIDs(prefix string) {
 	files, _ := filepath.Glob(filepath.Join(s.Root, "run", prefix+"*.pid"))
 	for _, f := range files {
@@ -314,8 +337,7 @@ func (s *Stack) start(ctx context.Context, t catalog.Tool) error {
 				return fmt.Errorf("couldn't set PostgreSQL's data folder up: %w", err)
 			}
 		}
-		// pg_ctl starts the server in the background and returns.
-		if err := s.run(ctx, "postgresql", filepath.Join(dir, "bin", "pg_ctl"+exeSuffix), "-D", data, "-l", s.logFile("postgresql-server"),
+		if err := s.runLeaving(ctx, "postgresql", filepath.Join(dir, "bin", "pg_ctl"+exeSuffix), "-D", data, "-l", s.logFile("postgresql-server"),
 			"-o", fmt.Sprintf("-p %d -h 127.0.0.1", port), "start"); err != nil {
 			return err
 		}

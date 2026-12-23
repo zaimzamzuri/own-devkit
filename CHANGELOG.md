@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.21.2 (2026-12-23)
+
+**PostgreSQL starts, and OWN DevKit goes on. Update if a project of yours uses PostgreSQL.**
+
+- **Starting PostgreSQL never came to an end.** The server ran, but the window stayed at "Starting PostgreSQL": a project that uses it never got to run, services set to start with OWN DevKit after it (the web server, say) didn't, and `own start postgresql` didn't come back. Now PostgreSQL 18 and 19 are up in a few seconds, and everything after them goes on. Databases you already have stay as they are.
+
+Tested on Windows 11: each version of PostgreSQL, MySQL and MariaDB started for the first time, used, started again and stopped, Garnet and Mailpit too; and a Laravel project on PostgreSQL run from nothing.
+
 ## v0.21.1 (2026-12-23)
 
 **Hidden files stay hidden, and WordPress keeps its letters when you publish it. Update if you share projects by a public link, or publish WordPress sites.**
