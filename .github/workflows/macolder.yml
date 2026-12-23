@@ -1,5 +1,5 @@
 name: On an older macOS (for a moment)
-# One try on macOS 15 and 26, on branch mac only: a portable kit on a drive formatted exFAT or FAT32. Goes away before the release.
+# One try on macOS 15 and 26, on branch mac only: a portable kit on a drive formatted exFAT or FAT32. Goes away before the release. [once more on 23 December, 10:20 UTC]
 on:
   push:
     branches: [mac]
