@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.21.3 (2026-12-23)
+
+**Backups go on after one was cut short. Update if you use backups.**
+
+- **A backup cut short at the wrong moment stopped all the later ones.** Once a day OWN DevKit tidies old backups, and keeps them locked for those seconds. If the PC was switched off just then, or the drive with the backups pulled out, the lock stayed, and from then on every backup failed with "repository is already locked", and so did the list and getting files back. Now a lock that nobody holds any more is taken away, and one that's in use is waited for. **If this happened to yours, they go on by themselves after the update**; nothing in them was lost.
+- **The list of backups is there while old ones are tidied.** Before, it could show the same message for a moment.
+
+Tested on Windows 11: restic ended in the middle of its work, as when a PC is switched off; then the list, a backup, and files brought back, with v0.21.2 (none of them worked) and with this version (all did).
+
 ## v0.21.2 (2026-12-23)
 
 **PostgreSQL starts, and OWN DevKit goes on. Update if a project of yours uses PostgreSQL.**
