@@ -67,8 +67,8 @@ async function wears(app, what, look) {
   if (pics) win('shot', join(pics, what.replace(/[^a-z]+/gi, '-') + '.png'));
 }
 
-// leaves quits it both ways there are on a drive: with the window's button,
-// and by closing the window when it isn't to stay in the tray.
+// leaves quits it on a drive, and looks what's left: with the window's button,
+// say, or by closing the window when it isn't to stay in the tray.
 async function leaves(how, quit) {
   const services = ['caddy', 'mariadb', 'mailpit'];
   console.log(execFileSync(join(kit, 'own.exe'), ['start', ...services], { encoding: 'utf8' }).trim());
@@ -91,6 +91,19 @@ try {
       await app.js("api('POST', '/api/desktop', { tray: false })");
       win('close');
     });
+    // in the middle of loading a database: that's finished first
+    const own = (...a) => execFileSync(join(kit, 'own.exe'), a, { encoding: 'utf8' }).trim();
+    const rows = () => own('run', 'mariadb', '-u', 'root', '-h', '127.0.0.1', '-P', '3319', '-N', '-e', 'select group_concat(i) from wp_half.h');
+    await leaves('while a database is loaded', async (app) => {
+      own('run', 'mariadb', '-u', 'root', '-h', '127.0.0.1', '-P', '3319', '-e', 'create database wp_half');
+      const sql = 'create table h (i int); insert into h values (1); do sleep(5); insert into h values (2); do sleep(5); insert into h values (3);';
+      await app.js(`void fetch('/api/db/import?project=half', { method: 'POST', body: '${sql}', headers: { 'Content-Type': 'application/sql' } })`);
+      await until('it begins', () => rows() === '1');
+      await app.js('void leaveDrive()');
+    });
+    own('start', 'mariadb');
+    is('all of it is in', rows(), '1,2,3');
+    own('stop', 'mariadb');
     console.log(bad ? `${bad} BAD` : 'all right');
     process.exit(bad ? 1 : 0);
   }

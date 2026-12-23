@@ -85,6 +85,13 @@ jobs:
           ./own.exe stop mariadb && ./own.exe port mariadb 3309 && ./own.exe start mariadb | grep "shop (.env)"
           grep DB_PORT=3309 www/shop/.env && grep DB_PORT=3307 www/other/.env
           ./own.exe stop mariadb
+          # PostgreSQL's server stays when what started it has ended, and own comes back. (This machine has one: no need to download it.)
+          mkdir pg && cp -r "$PGROOT/bin" "$PGROOT/lib" "$PGROOT/share" pg/
+          ./own.exe add-local postgresql 17.0 pg
+          ./own.exe port postgresql 5439
+          timeout 120 ./own.exe start postgresql
+          test "$(./current/postgresql/bin/psql.exe -U postgres -h 127.0.0.1 -p 5439 -tAc 'select 1 + 1' | tr -d '\r')" = 2
+          timeout 60 ./own.exe restart postgresql && ./own.exe stop postgresql
           ./own.exe add caddy
           mkdir -p www/hello/.git && echo '<?php echo "hello from " . PHP_VERSION;' > www/hello/index.php
           echo secret > www/hello/.env; echo secret > www/hello/.git/config

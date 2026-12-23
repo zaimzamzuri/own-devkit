@@ -15,6 +15,10 @@ New-Item -ItemType Directory "$kit\www\hello" | Out-Null
 Copy-Item dist\*.exe $kit
 New-Item "$kit\portable.txt" | Out-Null
 Set-Content -Encoding ascii "$kit\www\hello\index.php" '<?php echo "hello from a stick";'
+# (as much of a WordPress as it takes to have a database)
+New-Item -ItemType Directory "$kit\www\half\wp-includes" | Out-Null
+Set-Content -Encoding ascii "$kit\www\half\wp-includes\version.php" '<?php $wp_version = "7.0";'
+Set-Content -Encoding ascii "$kit\www\half\wp-config.php" '<?php define("DB_NAME", "wp_half");'
 $own = "$kit\own.exe"
 foreach ($tool in 'php 8.4', 'mariadb 11.8', 'mailpit', 'caddy') { & $own add @($tool -split ' ') | Select-Object -Last 1; if ($LASTEXITCODE) { throw "own add $tool" } }
 & $own port caddy 8099; & $own port mariadb 3319
