@@ -28,6 +28,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -161,6 +162,13 @@ func Open() (*Stack, error) {
 
 // OpenAt opens a stack in a given folder.
 func OpenAt(root string, portable bool) (*Stack, error) {
+	// PATH has this character between its folders: no program would find a tool in one that has it in its name
+	if c := string(os.PathListSeparator); strings.Contains(root, c) {
+		if runtime.GOOS == "darwin" {
+			c += " (the Finder shows it as /)"
+		}
+		return nil, fmt.Errorf("the tools can't work in a folder with a %s in its name: %s. Give that folder another name, then open OWN DevKit again", c, root)
+	}
 	s := &Stack{Root: root, Portable: portable}
 	for _, d := range []string{"tools", "current", "data", "logs", "downloads", "run"} {
 		if err := os.MkdirAll(filepath.Join(root, d), 0o755); err != nil {

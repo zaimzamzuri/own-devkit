@@ -359,7 +359,9 @@ func (s *Stack) stopPIDs(prefix string) {
 func (s *Stack) stopPID(name string) {
 	f := filepath.Join(s.Root, "run", name+".pid")
 	if pid := livePID(f); pid != 0 {
-		kill(pid)
+		if kill(pid); livePID(f) == pid {
+			return // it wouldn't: it still runs, and is known to
+		}
 	}
 	os.Remove(f)
 }

@@ -100,7 +100,7 @@ func TestDetect(t *testing.T) {
 	if strings.Join(in.Dev[0].Args, " ") != "pnpm run dev --port {port} --hostname 127.0.0.1" || !in.Dev[0].Serves {
 		t.Errorf("next dev: %+v", in.Dev[0])
 	}
-	if shows(in.Setup) != "pnpm install" {
+	if shows(in.Setup) != "pnpm install" || strings.Join(in.Setup[0].Args, " ") != "pnpm install --config.strict-dep-builds=false" {
 		t.Errorf("next setup: %s", shows(in.Setup))
 	}
 

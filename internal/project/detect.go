@@ -254,7 +254,7 @@ func phpProject(dir string, in *Info, has func(string) bool) {
 		pm := packageManager(dir, p)
 		in.Needs = append(in.Needs, Need{Tool: "node", Min: minLine(p.Engines["node"])})
 		if p.hasDeps() {
-			in.Setup = append(in.Setup, Command{Name: "packages", Args: []string{pm, "install"}, Show: pm + " install", Unless: "node_modules"})
+			in.Setup = append(in.Setup, Command{Name: "packages", Args: installPackages(pm), Show: pm + " install", Unless: "node_modules"})
 		}
 		if dev := p.Scripts["dev"]; strings.Contains(dev, "vite") {
 			in.Dev = append(in.Dev, Command{Name: "vite", Args: runScript(pm, "dev", "--port", "{port2}"), Show: pm + " run dev"})
@@ -368,6 +368,17 @@ func packageManager(dir string, p packageFile) string {
 	return "npm"
 }
 
+// installPackages is a package manager's install. pnpm 11 and newer stop
+// with an error when a package has a build script nobody said yes to; the
+// project runs without it more often than not, so here it's left out and
+// said in the log, as older ones do.
+func installPackages(pm string) []string {
+	if pm == "pnpm" {
+		return []string{pm, "install", "--config.strict-dep-builds=false"}
+	}
+	return []string{pm, "install"}
+}
+
 // runScript runs a package.json script with extra arguments. npm needs "--"
 // before them; the others would hand that to the script too, and Next.js,
 // say, wouldn't start with it.
@@ -389,7 +400,7 @@ func nodeProject(dir string, in *Info, has func(string) bool) {
 		in.Needs = append(in.Needs, Need{Tool: "bun"})
 	}
 	if p.hasDeps() {
-		in.Setup = []Command{{Name: "install", Args: []string{pm, "install"}, Show: pm + " install", Unless: "node_modules"}}
+		in.Setup = []Command{{Name: "install", Args: installPackages(pm), Show: pm + " install", Unless: "node_modules"}}
 	}
 	dev := p.Scripts["dev"]
 	script := "dev"

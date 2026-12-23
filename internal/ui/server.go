@@ -639,6 +639,7 @@ func (s *Server) openEditor(dir string) error {
 
 func launch(prog string, args ...string) error {
 	cmd := exec.Command(prog, args...)
+	stack.Batch(cmd)
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("couldn't start %s: is it installed and on PATH?", prog)
 	}

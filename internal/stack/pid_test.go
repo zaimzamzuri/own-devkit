@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -292,4 +293,87 @@ func TestSetupCLIWhileItRuns(t *testing.T) {
 func filesIn(dir string) int {
 	e, _ := os.ReadDir(dir)
 	return len(e)
+}
+
+// Whoever comes after a program that was ended finds its ports free, also
+// those of the programs it started. (On Windows that isn't so by itself.)
+func TestKill(t *testing.T) {
+	for i := 0; i < 8; i++ {
+		var ports []string
+		for range 3 {
+			l, err := net.Listen("tcp", "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer l.Close()
+			_, p, _ := net.SplitHostPort(l.Addr().String())
+			ports = append(ports, p)
+			l.Close()
+		}
+		cmd := exec.Command(os.Args[0], "-test.run=^TestHelperListen$")
+		cmd.Env = append(os.Environ(), "OWN_TEST_LISTEN="+strings.Join(ports, ","))
+		hide(cmd)
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		pid := cmd.Process.Pid
+		detach(cmd)
+		for _, p := range ports {
+			for end := time.Now().Add(20 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+				if c, err := net.Dial("tcp", "127.0.0.1:"+p); err == nil {
+					c.Close()
+					break
+				} else if time.Now().After(end) {
+					kill(pid)
+					t.Fatal("the helper didn't listen: ", err)
+				}
+			}
+		}
+		if err := kill(pid); err != nil || alive(pid) {
+			t.Error(err, alive(pid))
+		}
+		for n, p := range ports {
+			l, err := net.Listen("tcp", "127.0.0.1:"+p)
+			if err != nil {
+				t.Errorf("round %d, program %d: %v", i, n, err)
+				continue
+			}
+			l.Close()
+		}
+	}
+}
+
+// TestHelperListen listens on the first port, and starts another for the
+// rest. Those in the middle go when their parent does, as Node.js has it.
+func TestHelperListen(t *testing.T) {
+	ports := os.Getenv("OWN_TEST_LISTEN")
+	if ports == "" {
+		return
+	}
+	time.AfterFunc(time.Minute, func() { os.Exit(0) })
+	mine, rest, more := strings.Cut(ports, ",")
+	l, err := net.Listen("tcp", "127.0.0.1:"+mine)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if more {
+		child := exec.Command(os.Args[0], "-test.run=^TestHelperListen$")
+		child.Env = append(os.Environ(), "OWN_TEST_LISTEN="+rest, "OWN_TEST_PARENT=1")
+		if err := child.Start(); err != nil {
+			t.Fatal(err)
+		}
+		if os.Getenv("OWN_TEST_PARENT") != "" {
+			go func() {
+				for alive(os.Getppid()) {
+					time.Sleep(100 * time.Microsecond)
+				}
+				os.Exit(0)
+			}()
+		}
+	}
+	for {
+		if c, err := l.Accept(); err == nil {
+			c.Close()
+		}
+	}
 }

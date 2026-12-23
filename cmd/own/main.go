@@ -232,6 +232,7 @@ func run(args []string) error {
 		}
 		prog = p
 		cmd := exec.Command(prog, args[2:]...)
+		stack.Batch(cmd)
 		cmd.Env = env
 		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 		if err := cmd.Run(); err != nil {

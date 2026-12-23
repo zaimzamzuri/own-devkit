@@ -546,3 +546,14 @@ func TestPortableKit(t *testing.T) {
 		}
 	}
 }
+
+// A folder whose name would break PATH is refused in words, and nothing is put there.
+func TestFolderName(t *testing.T) {
+	bad := filepath.Join(t.TempDir(), "a"+string(os.PathListSeparator)+"b")
+	if _, err := OpenAt(bad, false); err == nil || !strings.Contains(err.Error(), "another name") || fileExists(bad) {
+		t.Fatal(err, fileExists(bad))
+	}
+	if _, err := OpenAt(filepath.Join(t.TempDir(), "Tom's (2) & co, ~x! 50%"), false); err != nil {
+		t.Fatal(err)
+	}
+}

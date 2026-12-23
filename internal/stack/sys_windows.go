@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -44,8 +45,8 @@ func skipsUnseen(dir string) bool { return false }
 // make (a symbolic link would need admin rights or developer mode).
 func relink(link, target string) error {
 	unlink(link)
-	cmd := exec.Command("cmd", "/c", "mklink", "/J", link, target)
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
+	cmd := exec.Command(cmdExe())
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW, CmdLine: cmdLine("mklink", "/J", link, target)}
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("%v: %s", err, strings.TrimSpace(string(out)))
 	}
@@ -134,8 +135,81 @@ func broadcastEnvironment() {
 // hide runs a program with no console window, in its own process group,
 // so it carries on when the app closes.
 func hide(cmd *exec.Cmd) {
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true,
-		CreationFlags: windows.CREATE_NO_WINDOW | windows.CREATE_NEW_PROCESS_GROUP}
+	Batch(cmd)
+	if cmd.SysProcAttr == nil {
+		cmd.SysProcAttr = &syscall.SysProcAttr{}
+	}
+	cmd.SysProcAttr.HideWindow = true
+	cmd.SysProcAttr.CreationFlags = windows.CREATE_NO_WINDOW | windows.CREATE_NEW_PROCESS_GROUP
+}
+
+// Batch makes a .cmd or .bat (npm's and Composer's, say) run from any
+// folder. It's cmd.exe that runs those, and on its own it takes the & of R&D
+// for the end of the command, and the brackets of "kit (2)" for its own.
+func Batch(cmd *exec.Cmd) {
+	if x := strings.ToLower(filepath.Ext(cmd.Path)); x != ".cmd" && x != ".bat" || len(cmd.Args) == 0 {
+		return
+	}
+	if cmd.SysProcAttr == nil {
+		cmd.SysProcAttr = &syscall.SysProcAttr{}
+	}
+	cmd.SysProcAttr.CmdLine = cmdLine(append([]string{cmd.Path}, cmd.Args[1:]...)...)
+	cmd.Path = cmdExe()
+}
+
+func cmdExe() string {
+	dir, err := windows.GetSystemDirectory()
+	if err != nil {
+		dir = filepath.Join(os.Getenv("SystemRoot"), "System32")
+	}
+	return filepath.Join(dir, "cmd.exe")
+}
+
+// cmdLine is a line for cmd.exe: whatever isn't plain stands in quotes, and
+// then the whole line does, which is what /s takes off again.
+func cmdLine(args ...string) string {
+	var b strings.Builder
+	in := false // within quotes, as cmd.exe sees it: it doesn't know \"
+	quote := func() {
+		b.WriteByte('"')
+		in = !in
+	}
+	for i, a := range args {
+		if i > 0 {
+			b.WriteByte(' ')
+		}
+		plain := a != "" && !strings.HasSuffix(a, `\`)
+		for _, r := range a {
+			plain = plain && (r > 0x9f || r >= '0' && r <= '9' || r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' || strings.ContainsRune(`#$*+-./:?@\_`, r))
+		}
+		if !plain {
+			quote()
+		}
+		slashes := 0
+		for _, c := range []byte(a) {
+			switch {
+			case c == '"':
+				b.WriteString(strings.Repeat(`\`, slashes+1))
+				quote()
+			case c == '%': // %PATH% stays that: the %cd:~,% behind each % is nothing
+				b.WriteString(`%%cd:~,%`)
+			case !in && strings.IndexByte("&|<>()^", c) >= 0: // for cmd.exe's reading of this line, and then of the file's
+				b.WriteString(`^^^` + string(rune(c)))
+			default:
+				b.WriteByte(c)
+			}
+			if c == '\\' {
+				slashes++
+			} else {
+				slashes = 0
+			}
+		}
+		if !plain {
+			b.WriteString(strings.Repeat(`\`, slashes))
+			quote()
+		}
+	}
+	return `cmd.exe /d /e:on /v:off /s /c "` + b.String() + `"`
 }
 
 func lookPath(name string) (string, error) { return exec.LookPath(name) }
@@ -182,28 +256,84 @@ func alive(pid int) bool {
 	return code == 259 // STILL_ACTIVE
 }
 
-// kill ends a process and the processes it started.
+// kill ends a process and the processes it started, and waits until they're
+// gone: Windows says yes at once, but they keep their ports a moment longer,
+// and the next to use one would find it taken.
 func kill(pid int) error {
-	cmd := exec.Command("taskkill", "/T", "/F", "/PID", fmt.Sprint(pid))
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
-	return cmd.Run()
+	type process struct {
+		id    uint32
+		began time.Time
+	}
+	family := []process{{uint32(pid), startedAt(pid)}}
+	// look finds those that the family started. (One that says so but is
+	// older than its parent has a number that was given out again.)
+	look := func() {
+		var all []windows.ProcessEntry32
+		eachProcess(func(e *windows.ProcessEntry32) { all = append(all, *e) })
+		for i := 0; i < len(family); i++ {
+			for _, e := range all {
+				if e.ParentProcessID != family[i].id || slices.ContainsFunc(family, func(p process) bool { return p.id == e.ProcessID }) {
+					continue
+				}
+				if at := startedAt(int(e.ProcessID)); !at.IsZero() && !at.Before(family[i].began) {
+					family = append(family, process{e.ProcessID, at})
+				}
+			}
+		}
+	}
+	// The whole family before the first one ends: Node.js takes those it
+	// started with it, and nothing says then whose theirs were. And again
+	// after, for one started meanwhile.
+	look()
+	var going []windows.Handle
+	var failed error
+	for ended := 0; ended < len(family); look() {
+		for ; ended < len(family); ended++ {
+			h, err := windows.OpenProcess(windows.PROCESS_TERMINATE|windows.SYNCHRONIZE, false, family[ended].id)
+			if err == nil {
+				err = windows.TerminateProcess(h, 1)
+				going = append(going, h)
+			}
+			if ended == 0 {
+				failed = err
+			}
+		}
+	}
+	end := time.Now().Add(killWait)
+	for _, h := range going {
+		if r, err := windows.WaitForSingleObject(h, uint32(max(time.Until(end).Milliseconds(), 0))); r != windows.WAIT_OBJECT_0 && failed == nil {
+			failed = fmt.Errorf("it didn't end: %v", err)
+		}
+		windows.CloseHandle(h)
+	}
+	return failed
 }
 
-// stopProcessesIn ends this user's processes whose program is inside dir
-// (what MSYS2 leaves running, such as gpg-agent).
-func stopProcessesIn(dir string) {
+// killWait is how long a program has to end.
+var killWait = 10 * time.Second
+
+// eachProcess goes through the processes that run now.
+func eachProcess(do func(*windows.ProcessEntry32)) {
 	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
 		return
 	}
 	defer windows.CloseHandle(snap)
-	prefix := strings.ToLower(strings.TrimRight(dir, `\/`) + `\`)
 	var e windows.ProcessEntry32
 	e.Size = uint32(unsafe.Sizeof(e))
 	for err := windows.Process32First(snap, &e); err == nil; err = windows.Process32Next(snap, &e) {
+		do(&e)
+	}
+}
+
+// stopProcessesIn ends this user's processes whose program is inside dir
+// (what MSYS2 leaves running, such as gpg-agent).
+func stopProcessesIn(dir string) {
+	prefix := strings.ToLower(strings.TrimRight(dir, `\/`) + `\`)
+	eachProcess(func(e *windows.ProcessEntry32) {
 		h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION|windows.PROCESS_TERMINATE, false, e.ProcessID)
 		if err != nil {
-			continue
+			return
 		}
 		buf := make([]uint16, windows.MAX_LONG_PATH)
 		n := uint32(len(buf))
@@ -211,7 +341,7 @@ func stopProcessesIn(dir string) {
 			windows.TerminateProcess(h, 1)
 		}
 		windows.CloseHandle(h)
-	}
+	})
 }
 
 const exeSuffix = ".exe"

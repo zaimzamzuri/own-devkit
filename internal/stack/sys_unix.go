@@ -40,6 +40,9 @@ func dropLock(f *os.File, path string) {
 // of its own, so what it starts ends with it.
 func hide(cmd *exec.Cmd) { cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true} }
 
+// Batch is for Windows' .cmd and .bat files.
+func Batch(cmd *exec.Cmd) {}
+
 // detach lets a started program run by itself. Its end has to be heard, or
 // it would stay in the process list, looking alive.
 func detach(cmd *exec.Cmd) { go cmd.Wait() }
@@ -63,7 +66,11 @@ func kill(pid int) error {
 			return err
 		}
 	}
-	return syscall.Kill(who, syscall.SIGKILL)
+	err = syscall.Kill(who, syscall.SIGKILL)
+	for i := 0; i < 100 && syscall.Kill(who, 0) == nil; i++ {
+		time.Sleep(20 * time.Millisecond)
+	}
+	return err
 }
 
 // stopProcessesIn only matters on Windows (MSYS2).
