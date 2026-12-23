@@ -1,6 +1,7 @@
 package stack
 
 import (
+	"bytes"
 	"context"
 	"os/exec"
 	"path/filepath"
@@ -8,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 // netstat's lines, such as
@@ -33,8 +36,15 @@ func listener(port int) (name, more string) {
 	case 1:
 		return "macOS itself", ""
 	}
-	out, _ = exec.CommandContext(ctx, "/bin/ps", "-p", strconv.Itoa(pid), "-o", "comm=").Output()
-	file := strings.TrimSpace(string(out))
+	file := ""
+	if b, err := unix.SysctlRaw("kern.procargs2", pid); err == nil && len(b) > 4 { // a number, then the file it runs
+		p, _, _ := bytes.Cut(b[4:], []byte{0})
+		file = string(p)
+	}
+	if !filepath.IsAbs(file) { // another user's, perhaps
+		out, _ = exec.CommandContext(ctx, "/bin/ps", "-p", strconv.Itoa(pid), "-o", "comm=").Output()
+		file = strings.TrimSpace(string(out))
+	}
 	if file == "" {
 		return "", ""
 	}

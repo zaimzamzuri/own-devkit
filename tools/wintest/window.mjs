@@ -51,6 +51,15 @@ async function wears(app, what, look) {
   // the text's own colour: light on dark, or dark on light
   const sum = await app.js("getComputedStyle(document.querySelector('h1')).color.match(/\\d+/g).slice(0, 3).reduce((a, b) => a + +b, 0)");
   is(`${what}: its text reads on that`, sum > 382 ? 'dark' : 'light', look);
+  // the little messages are the other way round: 4.5 to 1 at least, on Windows 11's see-through background too
+  const ratio = await app.js(`(() => {
+    problem(new Error('A message, to look at'));
+    const t = document.querySelector('.toast'), rgb = (s) => s.match(/[\\d.]+/g).map(Number), bg = rgb(getComputedStyle(t).backgroundColor);
+    const light = (c) => { const [r, g, b] = c.slice(0, 3).map((x) => (x / 255 <= 0.03928 ? x / 255 / 12.92 : ((x / 255 + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05; };
+    const of = (x) => { const f = rgb(getComputedStyle(x).color), a = f[3] ?? 1, m = light(f.slice(0, 3).map((v, i) => v * a + bg[i] * (1 - a))), n = light(bg); return Math.max(m, n) / Math.min(m, n); };
+    const r = Math.min(...[...t.querySelectorAll('span, button')].map(of)); hush(); return r;
+  })()`);
+  is(`${what}: its messages read too (${ratio.toFixed(1)} to 1)`, ratio >= 4.5, true);
   await until('the title bar', () => win('title') === (look === 'dark' ? '1' : '0'), 6000).catch(() => {});
   is(`${what}: the title bar is ${look}`, win('title') === '1' ? 'dark' : 'light', look);
   if (pics) win('shot', join(pics, what.replace(/[^a-z]+/gi, '-') + '.png'));

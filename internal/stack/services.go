@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -74,6 +75,65 @@ func inUse(port int, what, usually string) string {
 		more = " (" + more + ")"
 	}
 	return fmt.Sprintf("%s on %s already uses port %d%s%s", name, thisPC, port, what, more)
+}
+
+// PortTaken is why a service can't start: another program has its port.
+type PortTaken struct {
+	Tool  string `json:"tool"`
+	Port  int    `json:"port"`
+	HTTPS bool   `json:"https,omitempty"` // it's the web server's port for HTTPS
+	Free  int    `json:"free,omitempty"`  // one to give the service instead
+	said  string
+}
+
+func (e *PortTaken) Error() string { return e.said }
+
+// portTaken says that something has p, a service's port or its second one.
+func (s *Stack) portTaken(t catalog.Tool, port, p int) error {
+	e := &PortTaken{Tool: t.Name, Port: p}
+	switch {
+	case p == port:
+		e.Free = s.freePort(t, port)
+		e.said = fmt.Sprintf("%s: stop it, or give %s another port", inUse(p, "", portHolder(t)), t.Title)
+	case t.Name == "caddy":
+		e.HTTPS, e.Free = true, s.freePort(t, p)
+		e.said = inUse(p, ", where projects would answer over HTTPS", "another web server"+likeIIS) + ": stop it, or give HTTPS another port in Settings (8443, say)"
+	default: // Mailpit's inbox
+		e.Free = s.freePort(t, port)
+		e.said = fmt.Sprintf("%s: stop it, or give %s another port (the inbox moves with it)", inUse(p, ", where "+t.Title+"'s inbox would be", "another "+t.Title+", say"), t.Title)
+	}
+	return e
+}
+
+// freePort is a port to give a service instead of one that's taken: the
+// next that nothing has, no other service of the kit either. The web
+// server's 80 and 443 become 8080 and 8443, as people know them.
+func (s *Stack) freePort(t catalog.Tool, taken int) int {
+	kits := map[int]bool{}
+	for _, o := range catalog.All().Tools {
+		if o.Service != nil && o.Name != t.Name {
+			for _, p := range s.ports(o, s.portOf(o)) {
+				kits[p] = true
+			}
+		}
+	}
+	from := taken + 1
+	if t.Name == "caddy" {
+		kits[s.Settings().WebPort], kits[s.HTTPSPort()] = true, true
+		if from < 1024 {
+			from = taken + 8000
+		}
+	}
+	for p := from; p < from+100; p++ {
+		all := []int{p}
+		if t.Name == "mailpit" {
+			all = append(all, inboxPort(p))
+		}
+		if !slices.ContainsFunc(all, func(q int) bool { return q > 65535 || kits[q] || listening(q) }) {
+			return p
+		}
+	}
+	return 0
 }
 
 // takenPort is the first of a service's ports that something else has.
@@ -294,13 +354,7 @@ func (s *Stack) start(ctx context.Context, t catalog.Tool) error {
 		return fmt.Errorf("%s is already running", t.Title)
 	}
 	if p := s.takenPort(t, port); p != 0 {
-		if p != port && t.Name == "caddy" {
-			return errors.New(inUse(p, ", where projects would answer over HTTPS", "another web server"+likeIIS) + ": stop it, or give HTTPS another port in Settings (8443, say)")
-		}
-		if p != port { // Mailpit's inbox
-			return fmt.Errorf("%s: stop it, or give %s another port (the inbox moves with it)", inUse(p, ", where "+t.Title+"'s inbox would be", "another "+t.Title+", say"), t.Title)
-		}
-		return fmt.Errorf("%s: stop it, or give %s another port", inUse(port, "", portHolder(t)), t.Title)
+		return s.portTaken(t, port, p)
 	}
 	dir := s.ToolDir(t.Name, v)
 	switch t.Name {

@@ -45,7 +45,7 @@ function showPassword() {
       h('p', { class: 'small muted' }, 'Everything in the backups, databases too, is encrypted with it. OWN DevKit keeps it in the kit; write it down somewhere else too, because if the kit is lost, only this password opens the backups.'),
       h('p', { class: 'mono', style: { fontSize: '20px', letterSpacing: '.04em', userSelect: 'all', margin: '14px 0' } }, r.password),
       h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: () => navigator.clipboard.writeText(r.password).then(() => toast('Copied')) }, 'Copy'))]);
-  }).catch((e) => toast(e.message));
+  }).catch((e) => problem(e));
 }
 
 function setPassword(on) {
@@ -241,7 +241,7 @@ function serverOpenWindow(server) {
     close();
     follow(api('POST', '/api/servercopies/restore', { server, store: O.store.id, id: O.snap.id, paths, load: O.load }), `Bringing back ${label}`)
       .then((j) => { const r = j.result || {}; toast(`${r.name ? 'Back as ' + r.name : 'Back'}${r.note ? '. ' + r.note : ''}`); refresh(); })
-      .catch((e) => toast(e.message));
+      .catch((e) => problem(e));
   };
   show(async () => opened(await get(`/api/servercopies/open?${q({ server })}`)));
 }
@@ -296,7 +296,7 @@ function wherePanel(st) {
   const seg = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Where backups go' }, KINDS.map(([k, label]) =>
     h('button', { class: d.kind === k ? 'on' : null, role: 'radio', 'aria-checked': String(d.kind === k),
       onclick: () => { if (d.kind !== k) { d.kind = k; B.dirty = true; B.test = null; render(); } } }, label)));
-  const save = h('button', { class: 'btn', onclick: () => saveDst().then(() => toast(d.kind === 'sftp' ? 'Saved: add the key below to the server, then Test it' : 'Saved')).catch((e) => toast(e.message)) }, 'Save');
+  const save = h('button', { class: 'btn', onclick: () => saveDst().then(() => toast(d.kind === 'sftp' ? 'Saved: add the key below to the server, then Test it' : 'Saved')).catch((e) => problem(e)) }, 'Save');
   const test = h('button', { class: 'btn primary', disabled: !!st.busy, onclick: testDst }, 'Test it');
   let body;
   if (d.kind === 'folder') {
@@ -486,7 +486,7 @@ function restoreWindow(sn) {
         toast(inPlace ? `Put back into ${sn.project}${r.note ? '. ' + r.note : ''}` : `${n ? 'Restored into' : 'Restored as'} ${r.name}${r.note ? '. ' + r.note : ''}`);
         refresh(); loadBackups();
       })
-      .catch((e) => toast(e.message));
+      .catch((e) => problem(e));
   };
   load();
 }
@@ -576,7 +576,7 @@ function stagingBox(p, link) {
           const what = m.files && m.database ? 'files and databases' : m.files ? 'files' : 'databases';
           if (!confirm(`Replace ${st.of.domain}'s ${what} with ${link.domain}'s? The server keeps a safety snapshot of ${st.of.domain} first, and puts it back if the push fails. What changed on ${st.of.domain} since the copy was made is replaced.`)) return;
           follow(api('POST', '/api/publish/staging/push', { project: p.name, files: m.files, database: m.database }), `Pushing to ${st.of.domain}`)
-            .then((j) => toast((j.result || {}).note || 'Pushed')).catch((e) => toast(e.message));
+            .then((j) => toast((j.result || {}).note || 'Pushed')).catch((e) => problem(e));
         } }, `Push to ${st.of.domain}`)));
   }
   if (!st.canCopy) return null;
@@ -589,7 +589,7 @@ function stagingBox(p, link) {
       follow(api('POST', '/api/publish/staging', { project: p.name, domain: m.domain, link: true }), `Making ${m.domain}`)
         .then((j) => { const r = j.result || {}; B.servers = null; loadPublish(p.name);
           if (r.publicKey) deployKeyWindow(p, { domain: r.domain || m.domain, publicKey: r.publicKey, keyUrl: r.keyUrl, copy: true }); else toast(`${r.domain || m.domain} is ready: this project publishes there now`); })
-        .catch((e) => toast(e.message));
+        .catch((e) => problem(e));
     } }, 'Make the copy and publish there'));
 }
 
@@ -641,7 +641,7 @@ function makeSite(p, server, domain) {
       B.servers = null; loadPublish(p.name);
       if (m.publicKey) deployKeyWindow(p, m); else toast(m.published ? `Published: ${m.published}` : `Made ${domain}`);
     })
-    .catch((e) => { toast(e.message); B.servers = null; loadPublish(p.name); });
+    .catch((e) => { problem(e); B.servers = null; loadPublish(p.name); });
 }
 
 // deployKeyWindow shows the key a private repository needs before the
@@ -668,7 +668,7 @@ function databaseBox(p, link) {
       ? `Replace ${d.local} here with ${link.domain}'s database (${d.server})? This project's database is saved first, in the kit.`
       : `Replace ${link.domain}'s live database (${d.server}) with ${d.local} from here? The server keeps its database as it is now first.`);
     if (!ok) return;
-    try { const j = await follow(api('POST', '/api/publish/database', { project: p.name, direction }), pull ? `Pulling ${d.server}` : `Pushing ${d.local}`); toast((j.result || {}).note || 'Done'); } catch (e) { toast(e.message); }
+    try { const j = await follow(api('POST', '/api/publish/database', { project: p.name, direction }), pull ? `Pulling ${d.server}` : `Pushing ${d.local}`); toast((j.result || {}).note || 'Done'); } catch (e) { problem(e); }
   };
   return h('div', { class: 'box' }, h('div', { class: 'row', style: { justifyContent: 'space-between' } },
     h('div', { class: 'small' }, h('b', {}, 'Database'), ` ${d.local} here, ${d.server} on the server${d.wordpress ? '; WordPress\'s address is changed on the way' : ''}`),
@@ -678,7 +678,7 @@ function databaseBox(p, link) {
 function publish(name) {
   follow(api('POST', '/api/publish/run', { name }), `Publishing ${name}`)
     .then((j) => { toast(`Published: ${(j.result || {}).url || ''}`); loadPublish(name); })
-    .catch((e) => { toast(e.message); loadPublish(name); });
+    .catch((e) => { problem(e); loadPublish(name); });
 }
 
 // connectServer asks for a panel's address and a token; a panel with its

@@ -58,6 +58,8 @@ type job struct {
 	Step   string `json:"step,omitempty"`
 	Error  string `json:"error,omitempty"`
 	Result any    `json:"result,omitempty"`
+	// Taken: it failed because another program has a service's port.
+	Taken *stack.PortTaken `json:"taken,omitempty"`
 }
 
 func randomHex(n int) string {
@@ -304,6 +306,7 @@ func (s *Server) startJob(tool, title string, work func(j *job, progress stack.P
 		delete(s.busy, tool)
 		if err != nil {
 			j.Status, j.Error = "failed", explained(err.Error())
+			errors.As(err, &j.Taken)
 		} else {
 			j.Status = "done"
 		}

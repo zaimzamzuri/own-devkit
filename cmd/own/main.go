@@ -34,8 +34,17 @@ var version = "dev"
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
-		fmt.Fprintln(os.Stderr, "own:", err)
+		complain(err)
 		os.Exit(1)
+	}
+}
+
+// complain says what went wrong, and the command that helps when there is one.
+func complain(err error) {
+	fmt.Fprintln(os.Stderr, "own:", err)
+	var p *stack.PortTaken
+	if errors.As(err, &p) && p.Free != 0 && !p.HTTPS {
+		fmt.Fprintf(os.Stderr, "Port %[2]d is free: own port %[1]s %[2]d, then own start %[1]s\n", p.Tool, p.Free)
 	}
 }
 
@@ -154,7 +163,7 @@ func run(args []string) error {
 			}
 			if err != nil {
 				if failed != nil {
-					fmt.Fprintln(os.Stderr, "own:", failed)
+					complain(failed)
 				}
 				failed = err
 				continue

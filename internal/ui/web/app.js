@@ -55,11 +55,28 @@ async function api(method, path, body) {
   return d;
 }
 
+const hush = () => document.querySelectorAll('.toast').forEach((t) => t.remove());
+
 function toast(msg) {
-  document.querySelectorAll('.toast').forEach((t) => t.remove());
+  hush();
   const t = h('div', { class: 'toast', role: 'status' }, msg);
   document.body.append(t);
   setTimeout(() => t.remove(), 4000);
+}
+
+// problem says what went wrong, until it's read and closed, or something
+// else is said. When another program has a service's port, one press moves
+// the service to a free one, then does what was asked again.
+function problem(e, again) {
+  hush();
+  const p = e.taken, move = p && p.free && again;
+  document.body.append(h('div', { class: 'toast bad', role: 'alert' }, h('span', {}, e.message),
+    move ? h('button', { onclick: async () => {
+      hush();
+      try { await (p.https ? api('POST', '/api/https', { on: true, port: p.free }) : api('POST', '/api/service', { tool: p.tool, action: 'port', port: p.free })); } catch (x) { problem(x); return; }
+      again();
+    } }, `Use port ${p.free}`) : null,
+    h('button', { class: 'x', 'aria-label': 'Close', onclick: hush }, '✕')));
 }
 
 function modal(kids, cls) {
@@ -89,20 +106,23 @@ function follow(promise, title) {
         else { barBox.className = 'bar indet'; step.textContent = j.step || 'Working…'; }
         if (j.status === 'running') { setTimeout(poll, 500); return; }
         close();
-        if (j.status === 'done') resolve(j); else reject(new Error(j.error || 'It failed'));
+        if (j.status === 'done') resolve(j); else reject(Object.assign(new Error(j.error || 'It failed'), { taken: j.taken }));
       };
       poll();
     }).catch(reject);
   });
 }
 
-async function task(promise, title, done) {
-  try { await follow(promise, title); if (done) toast(done); } catch (e) { toast(e.message); }
+// task does something that takes a while. Given as a function, it can be
+// done again after what was in its way is gone.
+async function task(what, title, done) {
+  const again = typeof what === 'function' ? () => task(what, title, done) : null;
+  try { await follow(again ? what() : what, title); if (done) toast(done); } catch (e) { problem(e, again); }
   refresh();
 }
 
 function act(promise, done) {
-  return promise.then((r) => { if (done) toast(done); refresh(); return r; }).catch((e) => { toast(e.message); refresh(); });
+  return promise.then((r) => { if (done) toast(done); refresh(); return r; }).catch((e) => { problem(e); refresh(); });
 }
 
 // actOrTask is for what may take a moment: the web server starts again when
@@ -214,7 +234,7 @@ function setLook(look) {
   document.documentElement.dataset.look = look;
   wear();
   render();
-  api('POST', '/api/window', { look, dark: isDark() }).catch((e) => toast(e.message));
+  api('POST', '/api/window', { look, dark: isDark() }).catch(problem);
 }
 bright.addEventListener('change', () => {
   if (document.documentElement.dataset.look) return;
@@ -242,7 +262,7 @@ async function updateNow() {
   try {
     await follow(api('POST', '/api/update', {}), 'Updating OWN DevKit');
     modal([h('h3', {}, 'Restarting'), h('p', { class: 'small muted' }, 'The new OWN DevKit opens in a moment. Your services and projects keep running.')]);
-  } catch (e) { toast(e.message); }
+  } catch (e) { problem(e); }
 }
 
 // ------------------------------------------------------------ projects
@@ -383,7 +403,7 @@ function drawSheet() {
   const ready = p.state.running && !p.state.procs.length;
   const runBtn = ready ? null : p.state.procs.length || p.serve || (p.dev && p.dev.length)
     ? (running ? h('button',{ class: 'btn', onclick: () => act(api('POST', '/api/projects/stop', { name: p.name }), `${p.name} stopped`) }, ico('stop', 15), 'Stop')
-      : h('button', { class: 'btn primary', disabled: p.busy, onclick: () => task(api('POST', '/api/projects/run', { name: p.name }), `Running ${p.name}`, `${p.name} is running`) }, ico('play', 15), p.state.pending && p.state.pending.length ? 'Set up and run' : 'Run'))
+      : h('button', { class: 'btn primary', disabled: p.busy, onclick: () => task(() => api('POST', '/api/projects/run', { name: p.name }), `Running ${p.name}`, `${p.name} is running`) }, ico('play', 15), p.state.pending && p.state.pending.length ? 'Set up and run' : 'Run'))
     : null;
   const sheet = h('aside', { class: 'sheet', 'aria-label': p.name },
     h('div', { class: 'sheet-head' },
@@ -576,7 +596,7 @@ function toolRow(t) {
   const sel = h('select', { 'aria-label': `${t.title} version in use`, disabled: t.busy || inst.length < 2 }, inst.map((v) => h('option', { value: v.version, selected: v.active }, v.version)));
   sel.addEventListener('change', () => use(t, sel.value));
   const svc = t.service ? [h('span', { class: 'pill' }, h('span', { class: t.state.running ? 'dot ok' : t.state.taken ? 'dot warn' : 'dot' }), t.state.running ? `running :${t.state.port}` : t.state.taken ? `port ${t.state.port} taken` : 'stopped'),
-    h('button', { class: t.state.running ? 'btn sm' : 'btn sm primary', disabled: t.busy, onclick: () => task(api('POST', '/api/service', { tool: t.name, action: t.state.running ? 'stop' : 'start' }), `${t.state.running ? 'Stopping' : 'Starting'} ${t.title}`) }, t.state.running ? 'Stop' : 'Start')] : [];
+    h('button', { class: t.state.running ? 'btn sm' : 'btn sm primary', disabled: t.busy, onclick: () => task(() => api('POST', '/api/service', { tool: t.name, action: t.state.running ? 'stop' : 'start' }), `${t.state.running ? 'Stopping' : 'Starting'} ${t.title}`) }, t.state.running ? 'Stop' : 'Start')] : [];
   const row = h('div', { class: 'trow' }, h('span', { class: `mark k-${t.kind}` }, MARK[t.name] || t.name.slice(0, 3)),
     h('div', { class: 'nm' }, h('b', {}, t.title), h('span', {}, inst.length > 1 ? `${inst.length} versions` : t.license || '')),
     h('div', { class: 'row' }, svc),
@@ -655,12 +675,12 @@ function stacksTab() {
       const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(st, null, 2)], { type: 'application/json' })), download: 'own-stack.json' });
       document.body.append(a); a.click(); a.remove();
       toast('Saved own-stack.json: a teammate loads it here');
-    } catch (e) { toast(e.message); }
+    } catch (e) { problem(e); }
   };
   return [h('div', { class: 'row', style: { marginBottom: '12px' } }, h('button', { class: 'btn', onclick: save }, 'Save my stack'), h('button', { class: 'btn', onclick: () => file.click() }, 'Load a stack file'), file),
     h('div', { class: 'list' }, (S.presets || []).map((p) => h('div', { class: 'trow', style: { gridTemplateColumns: 'minmax(0,1fr) auto' } },
       h('div', { class: 'nm' }, h('b', {}, p.title), h('span', {}, p.description)),
-      h('button', { class: p.ready ? 'btn sm' : 'btn sm primary', onclick: () => task(api('POST', '/api/presets', { id: p.id }), `Setting up ${p.title}`, `${p.title} is ready`) }, p.ready ? 'Start its services' : 'Set it up'))))];
+      h('button', { class: p.ready ? 'btn sm' : 'btn sm primary', onclick: () => task(() => api('POST', '/api/presets', { id: p.id }), `Setting up ${p.title}`, `${p.title} is ready`) }, p.ready ? 'Start its services' : 'Set it up'))))];
 }
 
 function youTab() {
@@ -696,7 +716,7 @@ function debugRow(p) {
   return h('div', { class: 'box proc' }, h('span', { class: on ? 'dot ok' : 'dot' }),
     h('div', { class: 'what' }, h('b', { class: 'small' }, 'Step debugging'), h('span', { class: 'small muted' }, on ? `Xdebug is on for PHP ${v}: every page stops at your breakpoints while your editor listens on port 9003` : `Xdebug, for PHP ${v}`)),
     h('div', { class: 'row' }, toggle(on, 'Xdebug', (o) => setXdebug(v, o)),
-      h('button', { class: 'btn sm', onclick: () => follow(api('POST', '/api/projects/vscode-debug', { name: p.name }), 'Setting VS Code up').then((j) => toast((j.result || {}).did || 'Done')).catch((e) => toast(e.message)) }, 'Set VS Code up')));
+      h('button', { class: 'btn sm', onclick: () => follow(api('POST', '/api/projects/vscode-debug', { name: p.name }), 'Setting VS Code up').then((j) => toast((j.result || {}).did || 'Done')).catch((e) => problem(e)) }, 'Set VS Code up')));
 }
 
 // importSQL loads a .sql file the person picks into a project's database.
@@ -780,7 +800,7 @@ function settingsPage() {
       h('div', { class: 'field' }, h('label', {}, 'Projects folder: each folder in it is a project'), projects),
       h('div', { class: 'field' }, h('label', {}, 'Web port: 80 gives plain http://NAME.localhost; 8080 if something else has 80'), port),
       h('button', { class: 'btn primary', onclick: () => act(api('POST', '/api/settings', { projects: projects.value.trim(), webPort: +port.value }), 'Saved') }, 'Save'),
-      h('div', { class: 'row', style: { marginTop: '16px' } }, toggle(d.phpServer === 'apache', 'Serve PHP projects with Apache, so their .htaccess rules work', (on) => task(api('POST', '/api/phpserver', { apache: on }),
+      h('div', { class: 'row', style: { marginTop: '16px' } }, toggle(d.phpServer === 'apache', 'Serve PHP projects with Apache, so their .htaccess rules work', (on) => task(() => api('POST', '/api/phpserver', { apache: on }),
         on ? 'Serving PHP with Apache' : 'Serving PHP with Caddy', on ? 'PHP projects are served by Apache' : 'PHP projects are served by Caddy'))),
       h('p', { class: 'small muted', style: { marginBottom: 0 } }, 'For WordPress permalinks and older PHP apps. Caddy stays in front (NAME.localhost, HTTPS, sharing) and hands PHP projects to Apache, which reads their .htaccess. ' + (d.apacheInKit ? 'Apache is added the first time, a 12 MB download. php_value lines in .htaccess are for mod_php, which Windows\' PHP doesn\'t have' : 'It\'s the Apache the Mac already has, so there\'s nothing to add. php_value lines in .htaccess are for mod_php, which this PHP doesn\'t have') + ': put those settings in php.ini.')),
     httpsPanel(d),
@@ -823,7 +843,7 @@ function commands() {
   const add = (group, label, hint, run) => out.push({ group, label, hint, run });
   for (const p of S.projects) {
     if (p.state.running && p.state.procs.length) add('Stop', `Stop ${p.name}`, p.title, () => act(api('POST', '/api/projects/stop', { name: p.name }), `${p.name} stopped`));
-    else if (p.serve || p.state.procs.length) add('Run', `Run ${p.name}`, p.title, () => task(api('POST', '/api/projects/run', { name: p.name }), `Running ${p.name}`, `${p.name} is running`));
+    else if (p.serve || p.state.procs.length) add('Run', `Run ${p.name}`, p.title, () => task(() => api('POST', '/api/projects/run', { name: p.name }), `Running ${p.name}`, `${p.name} is running`));
     if (p.url) add('Open', `Open ${p.name} in the browser`, p.url.replace(/^https?:\/\//, ''), () => act(api('POST', '/api/open', { what: 'browser', name: p.name })));
     if (p.database && ['mariadb', 'mysql', 'postgresql'].includes(p.dbTool)) for (const name of DBTOOLS) {
       const t = tool(name);
@@ -841,7 +861,7 @@ function commands() {
   for (const [id, t] of templatesHere()) if (id) add('New', `New ${t} project`, '', () => newProject(id));
   add('New', 'Clone from Git…', '', () => { go('projects'); setTimeout(() => document.querySelector('.clone input')?.focus(), 30); });
   for (const t of S.d.tools) {
-    if (t.service && t.active) add(t.state.running ? 'Stop' : 'Start', `${t.state.running ? 'Stop' : 'Start'} ${t.title}`, t.state.running ? `:${t.state.port}` : '', () => task(api('POST', '/api/service', { tool: t.name, action: t.state.running ? 'stop' : 'start' }), t.title));
+    if (t.service && t.active) add(t.state.running ? 'Stop' : 'Start', `${t.state.running ? 'Stop' : 'Start'} ${t.title}`, t.state.running ? `:${t.state.port}` : '', () => task(() => api('POST', '/api/service', { tool: t.name, action: t.state.running ? 'stop' : 'start' }), t.title));
     for (const v of installedOf(t)) if (!v.active) add('Switch', `Use ${t.title} ${v.version}`, '', () => use(t, v.version));
     if (!installedOf(t).length && t.name !== 'xdebug') add('Add', `Add ${t.title}`, t.kind, () => install(t, (t.versions.find((v) => v.line) || t.versions[0]).version));
     if (t.name === 'php') for (const v of installedOf(t)) add('Debug', `${(S.d.xdebug || {})[v.version] ? 'Turn Xdebug off' : 'Turn Xdebug on'} for PHP ${v.version}`, 'step debugging', () => setXdebug(v.version, !(S.d.xdebug || {})[v.version]));
