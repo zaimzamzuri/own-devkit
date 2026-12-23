@@ -85,6 +85,15 @@ The window:
 - On Windows 11: a WordPress and a plain PHP project at their own and at shared addresses, with and without Apache; pages that ask their own site, one that crashes PHP, and every PHP version (8.1 to 8.6) replacing a worker that ended; npm, pnpm and Yarn projects on Node.js 24 and 26; ports taken by other programs and kept back by Windows; kits and projects in folders with difficult names; a kit of v0.21.1 that gets this version while it runs.
 - On GitHub's Windows: the window itself, light and dark; and a kit on a drive, quit and taken out (a virtual disk stood in for a USB stick).
 
+## v0.21.3 (2026-12-23)
+
+**Backups go on after one was cut short. Update if you use backups.**
+
+- **A backup cut short at the wrong moment stopped all the later ones.** Once a day OWN DevKit tidies old backups, and keeps them locked for those seconds. If the PC was switched off just then, or the drive with the backups pulled out, the lock stayed, and from then on every backup failed with "repository is already locked", and so did the list and getting files back. Now a lock that nobody holds any more is taken away, and one that's in use is waited for. **If this happened to yours, they go on by themselves after the update**; nothing in them was lost.
+- **The list of backups is there while old ones are tidied.** Before, it could show the same message for a moment.
+
+Tested on Windows 11: restic ended in the middle of its work, as when a PC is switched off; then the list, a backup, and files brought back, with v0.21.2 (none of them worked) and with this version (all did).
+
 ## v0.21.2 (2026-12-23)
 
 **PostgreSQL starts, and OWN DevKit goes on. Update if a project of yours uses PostgreSQL.**
