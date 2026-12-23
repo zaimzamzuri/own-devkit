@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -179,6 +180,14 @@ func withEnv(env, set []string) []string {
 		env = append(out, kv)
 	}
 	return env
+}
+
+// without is env less the variables called names.
+func without(env []string, names ...string) []string {
+	return slices.DeleteFunc(slices.Clone(env), func(kv string) bool {
+		k, _, _ := strings.Cut(kv, "=")
+		return slices.ContainsFunc(names, func(n string) bool { return strings.EqualFold(k, n) })
+	})
 }
 
 // npmCache is where npm keeps what it downloads for a portable kit: with the

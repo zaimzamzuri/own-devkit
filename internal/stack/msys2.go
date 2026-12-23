@@ -53,17 +53,32 @@ func (s *Stack) setUpMSYS2(ctx context.Context, dir string) error {
 }
 
 // msys2Run runs a script in MSYS2's login shell, as UCRT64 (the Ruby's
-// flavour), with MSYS2's own minimal PATH.
+// flavour), with MSYS2's own minimal PATH. HOME stays out: MSYS2 sets
+// itself up only while its own home folder isn't there, and a HOME of this
+// PC (many have one, and Git Bash gives one to what it starts) names one
+// that is. Then it had no keys, and no package could be checked.
 func msys2Run(ctx context.Context, dir, script string) error {
 	cmd := exec.CommandContext(ctx, filepath.Join(dir, "usr", "bin", "bash.exe"), "-lc", script)
 	cmd.Dir = dir
-	cmd.Env = withEnv(os.Environ(), []string{"MSYSTEM=UCRT64", "CHERE_INVOKING=1", "MSYS2_PATH_TYPE=minimal"})
+	cmd.Env = withEnv(without(os.Environ(), "HOME", "BASH_ENV", "ENV", "GNUPGHOME", "SYSCONFDIR", "MSYS", "MSYS_NO_PATHCONV", "MSYS2_ARG_CONV_EXCL"),
+		[]string{"MSYSTEM=UCRT64", "CHERE_INVOKING=1", "MSYS2_PATH_TYPE=minimal"})
 	hide(cmd)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("%v: %s", err, lastLines(string(out), 3))
 	}
 	return nil
+}
+
+// rubyEnv is what the kit's Ruby runs with. A gem's C code is compiled
+// through make, which hands gcc paths such as /C/kit/include, and MSYS2
+// turns those into C:\kit\include on the way, unless one of these says not
+// to. Many have them set, for Docker in Git Bash.
+func (s *Stack) rubyEnv(prog string, env []string) []string {
+	if !strings.HasPrefix(prog, filepath.Join(s.Root, "tools", "ruby")+string(filepath.Separator)) {
+		return env
+	}
+	return without(env, "MSYS_NO_PATHCONV", "MSYS2_ARG_CONV_EXCL")
 }
 
 // msys2Env tells Ruby where the kit's MSYS2 is.

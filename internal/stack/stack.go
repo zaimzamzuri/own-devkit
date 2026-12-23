@@ -351,8 +351,17 @@ func (s *Stack) installBuild(ctx context.Context, t catalog.Tool, b catalog.Buil
 	if err := afterInstall(ctx, t, tmp); err != nil {
 		return fmt.Errorf("%s %s is unpacked, but setting it up failed: %w", t.Title, b.Version, err)
 	}
-	if err := os.WriteFile(filepath.Join(tmp, ".own-build"), []byte(b.Version+" "+b.SHA256+"\n"), 0o644); err != nil {
-		return err
+	// It counts as installed once it has its mark: when it's whole, also if
+	// the computer goes off in the middle. (An editor has it a moment
+	// earlier: its last step brings your settings back, and a folder without
+	// the mark is thrown away.)
+	mark := func(dir string) error {
+		return os.WriteFile(filepath.Join(dir, ".own-build"), []byte(b.Version+" "+b.SHA256+"\n"), 0o644)
+	}
+	if t.Editor != nil {
+		if err := mark(tmp); err != nil {
+			return err
+		}
 	}
 	os.RemoveAll(dest)
 	if err := files.Move(tmp, dest); err != nil {
@@ -361,6 +370,9 @@ func (s *Stack) installBuild(ctx context.Context, t catalog.Tool, b catalog.Buil
 	if err := s.afterPlace(ctx, t, dest); err != nil {
 		os.Remove(filepath.Join(dest, ".own-build"))
 		return fmt.Errorf("%s %s is unpacked, but setting it up failed: %w", t.Title, b.Version, err)
+	}
+	if err := mark(dest); err != nil {
+		return err
 	}
 	os.Remove(archive) // keep the disk tidy; it can be fetched again
 	return s.useIfNone(t, b.Version)

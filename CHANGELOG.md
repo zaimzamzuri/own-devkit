@@ -57,6 +57,8 @@ Versions and tools:
 - **New MariaDB versions arrive between releases**, like the other tools' (since 22 December).
 - **A version its makers have taken away is no dead end.** Many keep only their newest for download. OWN DevKit gets the newest signed tool list then, and adds the version that took its place (not if you've turned the daily look at GitHub off).
 - **Two projects that need the same tool** wait for one download, not two in each other's way.
+- **Ruby on Rails can be set up on every PC.** Where a `HOME` is set, as many developers have it and Git Bash always does, the compilers that Rails' parts need (MSYS2) stopped with "key … is unknown". With `MSYS_NO_PATHCONV` set, for Docker, those parts didn't compile: "ruby.h: No such file".
+- **A tool counts as installed once it's whole.** One whose setup was cut short, by a power cut, say, is set up again. Before, it passed for ready.
 - **`wp`** works in the kit's terminals once WP-CLI is in the kit.
 
 Editors:

@@ -310,7 +310,7 @@ func (s *Stack) command(ctx context.Context, in project.Info, args []string) (*e
 		return nil, err
 	}
 	cmd := exec.CommandContext(ctx, prog, args[1:]...)
-	cmd.Dir, cmd.Env = in.Dir, env
+	cmd.Dir, cmd.Env = in.Dir, s.rubyEnv(prog, env)
 	hide(cmd)
 	return cmd, nil
 }
