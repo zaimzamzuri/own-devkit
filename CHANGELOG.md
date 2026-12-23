@@ -43,7 +43,7 @@ Ports and services:
 - **Give a database another port and your projects follow.** The ones that use it get the new port in their `.env`, `wp-config.php` or `config.php`, and you're told which.
 - **Nothing stands in the way of the web server.** Its own parts (PHP, Apache) take ports that are free at each start. A project or a shared address whose port another program took meanwhile gets the next free one. Two kits run side by side.
 - **A program that ends as it starts is told at once,** with its own last words. Before, OWN DevKit waited half a minute, or took another program's answer for its own.
-- **The web server starts again in about half the time,** and always finds its port free.
+- **The web server starts again three times as fast,** and always finds its port free.
 - **Run and Stop never end another program.** After the computer was restarted, an old process number could belong to something else by then.
 - **`own start`, `stop` and `restart`** take several names: `own start mariadb caddy`. One that runs already is fine, and when one can't start, the others still do. `own stop all` stops everything, projects too.
 
@@ -79,7 +79,8 @@ The window:
 
 - On a Mac mini (M1) with macOS 27: WordPress with WooCommerce, Laravel, Venturi, Django, Next.js and Go projects made and run; Xdebug stopping at a breakpoint; backups and restores; sharing on the network and by public link; `.htaccess` through Apache; publishing a PHP project and a WordPress to a Project OWN (Open Web Node) server, with the database sent and brought back; a copy of that server's backups, and the WordPress opened from it; the installer, an update, and portable kits on drives formatted APFS, exFAT and FAT32, one moved to another folder and one on a full drive.
 - On GitHub's Macs with macOS 15 and 26: a kit with PHP, MariaDB, PostgreSQL, Node.js and Python, on drives formatted exFAT and FAT32.
-- On Windows 11: a WordPress and a plain PHP project at their own and at shared addresses, with and without Apache; npm, pnpm and Yarn projects on Node.js 24 and 26; ports taken by other programs and kept back by Windows; kits in folders with difficult names.
+- On Windows 11: a WordPress and a plain PHP project at their own and at shared addresses, with and without Apache; pages that ask their own site, one that crashes PHP, and every PHP version (8.1 to 8.6) replacing a worker that ended; npm, pnpm and Yarn projects on Node.js 24 and 26; ports taken by other programs and kept back by Windows; kits and projects in folders with difficult names; a kit of v0.21.1 that gets this version while it runs.
+- On GitHub's Windows: the window itself, light and dark; and a kit on a drive, quit and taken out (a virtual disk stood in for a USB stick).
 
 ## v0.21.1 (2026-12-23)
 
