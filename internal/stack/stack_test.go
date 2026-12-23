@@ -237,7 +237,7 @@ func TestCaddyfile(t *testing.T) {
 	}
 	// a dev server that isn't running: a page that says so, where the site is
 	// and where it's shared; its looks aren't in the log
-	if n := strings.Count(c, "handle_errors 502 {\n\t\t@page header Accept *text/html*"); n != 2 || strings.Count(c, "log_skip @look") != 2 || strings.Count(c, "rewrite * /down.html") != 2 {
+	if n := strings.Count(c, "handle_errors 502 {\n\t\t@page {\n\t\t\tmethod GET\n\t\t\theader Accept *text/html*"); n != 2 || strings.Count(c, "log_skip @look") != 2 || strings.Count(c, "rewrite * /down.html") != 2 {
 		t.Errorf("a stopped project says so %d times, not 2:\n%s", n, c)
 	}
 	for _, a := range []struct {

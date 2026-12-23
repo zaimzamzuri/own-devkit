@@ -4,7 +4,7 @@
 // talk in lines of JSON: this one says what the window needs to know on
 // its output, and the app asks for things on its input. When the app is
 // gone, the input ends, and so does this program; services and projects
-// keep running.
+// keep running, unless the kit is on a drive.
 package main
 
 import (
@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -28,12 +29,13 @@ var version = "dev"
 
 // event is what this program tells the app.
 type event struct {
-	Event  string `json:"event"` // ready, trouble, tray, look, status, note, restart
+	Event  string `json:"event"` // ready, trouble, tray, look, status, note, restart, quit
 	URL    string `json:"url,omitempty"`
 	Text   string `json:"text,omitempty"`
 	On     bool   `json:"on"`
 	Backup bool   `json:"backup"` // backups are set up
 	Login  bool   `json:"login"`  // it opens at sign-in
+	Drive  bool   `json:"drive"`  // the kit is on a drive that can be ejected
 }
 
 var (
@@ -77,7 +79,10 @@ func main() {
 	ui.Exe = program
 	ui.SetTray = func(on bool) { say(event{Event: "tray", On: on}) }
 	ui.SetLook = func(look string, dark bool) { say(event{Event: "look", Text: look}) }
-	ui.Restart = func() { say(event{Event: "restart"}) }
+	var again atomic.Bool // it's only ending to open again, updated
+	ui.Restart = func() { again.Store(true); say(event{Event: "restart"}) }
+	ui.Quit = func() { say(event{Event: "quit"}) }
+	st.WatchDrive()
 
 	url, err := ui.Start(ctx, st, version)
 	if err != nil {
@@ -85,7 +90,7 @@ func main() {
 		os.Exit(1)
 	}
 	say(event{Event: "look", Text: st.Settings().Look})
-	say(event{Event: "ready", URL: url, On: !st.Settings().NoTray})
+	say(event{Event: "ready", URL: url, On: !st.Settings().NoTray, Drive: st.OnDrive})
 	go autostart(ctx, st)
 
 	in := bufio.NewScanner(os.Stdin)
@@ -109,6 +114,9 @@ func main() {
 				say(event{Event: "note"})
 			}
 		}
+	}
+	if st.OnDrive && !again.Load() { // the drive is about to be ejected
+		ui.StopEverything()
 	}
 	cancel()
 	time.Sleep(200 * time.Millisecond) // the page's server lets go

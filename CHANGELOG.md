@@ -41,7 +41,7 @@ Ports and services:
 - **A program that ends as it starts is told at once,** with its own last words. Before, OWN DevKit waited half a minute, or took another program's answer for its own.
 - **The web server starts again in about half the time,** and always finds its port free.
 - **Run and Stop never end another program.** After the computer was restarted, an old process number could belong to something else by then.
-- **`own start`, `stop` and `restart`** take several names: `own start mariadb caddy`. One that runs already is fine, and when one can't start, the others still do.
+- **`own start`, `stop` and `restart`** take several names: `own start mariadb caddy`. One that runs already is fine, and when one can't start, the others still do. `own stop all` stops everything, projects too.
 
 Versions and tools:
 
@@ -60,6 +60,7 @@ Editors:
 
 Portable kits:
 
+- **A drive with a kit on it can be taken out without a thought.** Quitting stops everything that runs from it (databases end properly), and there's a button for that in the window. On a Mac, ejecting the drive is enough: OWN DevKit does the rest. Before, Quit left the databases and the web server running from the drive, so it couldn't be ejected.
 - **A kit works in a folder called `own-devkit (1)`**, as a second download is, or `R&D`. npm, Composer and WP-CLI didn't start there.
 - **What npm, Composer, pip, Go and the others download stays in the kit,** not on the computer.
 - **`npx` and `npm create` work on a stick formatted FAT32.** They stopped with "Lock compromised".

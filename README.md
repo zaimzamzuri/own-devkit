@@ -162,7 +162,7 @@ One folder that is the whole kit: on your PC or Mac, or on a USB stick that work
 | | |
 |---|---|
 | **Free, and yours** | A portable local web development environment, free and open source: no licence key, no account, no paid tier. Your stack, your way, anywhere: the kit is one folder, and it's yours. |
-| **Portable or installed** | Installed: in your own user folder, no admin, ever. Portable: one folder on a USB stick (exFAT is fine), the same on every PC you plug it into; and one from a Mac, the same on every Mac. |
+| **Portable or installed** | Installed: in your own user folder, no admin, ever. Portable: one folder on a USB stick (exFAT is fine), the same on every PC you plug it into; and one from a Mac, the same on every Mac. When you take it out, what runs from it is stopped properly first. |
 | **Your editor, in the kit** | VS Code, VSCodium, Sublime Text, Notepad++, Neovim or a JetBrains IDE, with its extensions and settings kept in the kit. Or the editors your PC or Mac has already, found by themselves: VS Code, Cursor, Windsurf, Zed, Sublime Text, the JetBrains ones and more. Projects open with your tools on the editor's PATH. |
 | **In the tray, from sign-in** | Close the window and OWN DevKit stays in the tray, at about 20 MB (in a Mac's menu bar, about 40 MB): backups keep their schedule, and what you run keeps running. It can open by itself when you sign in, too. |
 | **Light and dark** | Automatic, as your system is, or always light or always dark. |
@@ -287,6 +287,7 @@ own use php 8.3             switch the version in use
 own remove php 8.3.30       remove a version
 own path php on             put PHP on PATH for every new terminal (off to undo)
 own start mariadb caddy     start, stop or restart services
+own stop all                stop everything: projects, their shares and services
 own port mariadb 3307       give a service another port
 own status                  which services are running
 own shell                   a shell with this folder's own.toml versions first on PATH
@@ -357,6 +358,8 @@ On a Mac:
 ```
 
 Removing a version deletes its folder; a database's data stays in `data`.
+
+**To take out a drive with a kit on it:** on a Mac, eject it as you always do, and OWN DevKit first stops everything that runs from it, and quits. On Windows, press **Stop everything and quit** at the bottom left of the window, or **Quit** in the menu of the tray icon; once that icon is gone, eject the drive.
 
 A portable kit keeps all of this in its own folder, also what npm, Composer, pip and the others download. Two things still land on the computer it's plugged into: Go's own usage counters, and, from a stick formatted FAT32, npm's downloads, in the temporary folder.
 

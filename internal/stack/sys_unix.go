@@ -52,6 +52,20 @@ func Batch(cmd *exec.Cmd) {}
 // it would stay in the process list, looking alive.
 func detach(cmd *exec.Cmd) { go cmd.Wait() }
 
+// Become has this program go on as another one, in the same terminal.
+func Become(cmd *exec.Cmd) error {
+	if cmd.Err != nil {
+		return cmd.Err
+	}
+	env := cmd.Environ()
+	if cmd.Dir != "" {
+		if err := os.Chdir(cmd.Dir); err != nil {
+			return err
+		}
+	}
+	return &os.PathError{Op: "exec", Path: cmd.Path, Err: syscall.Exec(cmd.Path, cmd.Args, env)}
+}
+
 // alive says whether a process is still running.
 func alive(pid int) bool { return syscall.Kill(pid, 0) == nil }
 

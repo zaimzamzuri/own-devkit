@@ -209,7 +209,8 @@ function render() {
         navBtn('backups', 'Backups', 'history', null, B.state && B.state.busy ? h('span', { class: 'dot ok' }) : null),
         navBtn('settings', 'Settings', 'gear'),
         h('div', { class: 'kitbox' }, h('span', {}, d.portable ? 'This kit runs from' : 'Installed for you in'), h('b', { title: d.root }, shortPath(d.root)),
-          h('span', {}, d.portable ? (onMac() ? 'Plug it into any Mac: your tools and projects come along.' : 'Plug it in anywhere: tools, editor, projects and you come along.') : onMac() ? 'Your own folder, no administrator needed.' : 'Your own AppData, no admin rights.'))),
+          h('span', {}, d.portable ? (onMac() ? 'Plug it into any Mac: your tools and projects come along.' : 'Plug it in anywhere: tools, editor, projects and you come along.') : onMac() ? 'Your own folder, no administrator needed.' : 'Your own AppData, no admin rights.'),
+          d.onDrive ? h('button', { class: 'btn sm', title: 'Stops everything that runs from this drive, then quits OWN DevKit' + (onMac() ? ' and ejects the drive' : ''), onclick: leaveDrive }, leaving()) : null)),
       h('main', {}, h('div', { class: 'page' }, banner(d), page), S.view !== 'pulse' ? dock() : null)));
   const p = document.querySelector('.page');
   if (p) p.scrollTop = scroll;
@@ -219,6 +220,11 @@ function render() {
 // shortPath keeps a long folder readable: its drive and last two parts; on a
 // Mac, ~ for your home folder, as its terminal says it.
 function shortPath(p) { const home = S.d && S.d.home; if (home && p.startsWith(home + '/')) p = '~' + p.slice(home.length); const sep = p.includes('\\') ? '\\' : '/'; const parts = p.split(sep); return parts.length > 4 ? parts[0] + sep + '…' + sep + parts.slice(-2).join(sep) : p; }
+
+// leaveDrive: before a drive with a kit on it is unplugged, everything that
+// runs from it stops, and OWN DevKit quits (and a Mac ejects the drive).
+const leaving = () => (onMac() ? 'Eject the drive' : 'Stop everything and quit');
+const leaveDrive = () => task(() => api('POST', '/api/stop-all', { quit: true }), 'Stopping everything on this drive', onMac() ? 'Ejecting the drive' : 'You can eject the drive now');
 
 // kitDrive: E:\ kit, and on a Mac, the drive's or the folder's name.
 function kitDrive(root) {
@@ -699,6 +705,7 @@ function youTab() {
       h('button', { class: 'btn primary', onclick: () => act(api('POST', '/api/git/identity', { name: name.value, email: email.value }), 'Saved') }, 'Save')),
     h('section', { class: 'panel' }, h('h2', {}, 'Where it lives'), h('p', {}, h('code', {}, S.d.root)),
       h('p', { class: 'small muted' }, S.d.portable ? 'Portable: everything is in this folder. Terminals and editors opened from here get your tools, your Git identity and your editor\'s settings.' + (S.d.noLinks ? ' This drive can\'t hold folder links (exFAT or FAT32), so PATH names each version itself; that\'s fine.' : '')
+          + (!S.d.onDrive ? '' : onMac() ? ' Eject the drive as you always do: OWN DevKit stops everything that runs from it, and quits.' : ' Before you unplug the drive, quit OWN DevKit in the menu of its tray icon: that stops everything that runs from it.')
         : onMac() ? 'Installed for you, no administrator needed: your tools, databases and settings are all in this folder. For a kit on a drive of its own, see the README.'
           : 'Installed for you, with no admin rights. For a portable kit, put OWN DevKit in a folder with an empty portable.txt beside it.'),
       h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: () => act(api('POST', '/api/open', { what: 'root' })) }, 'Open folder'), h('button', { class: 'btn sm', onclick: () => act(api('POST', '/api/open', { what: 'logs' })) }, 'Open logs'))))];
@@ -863,6 +870,8 @@ function commands() {
     add('Project', `Show ${p.name}`, p.title, () => openSheet(p.name));
   }
   add('Backups', 'Back up now', 'every project and database', () => { go('backups'); backupNow(); });
+  add('Stop', 'Stop everything', 'projects, their shares and services', () => task(() => api('POST', '/api/stop-all', {}), 'Stopping everything', 'Everything is stopped'));
+  if (S.d.onDrive) add('Stop', leaving(), 'before you unplug the drive', leaveDrive);
   for (const [id, t] of templatesHere()) if (id) add('New', `New ${t} project`, '', () => newProject(id));
   add('New', 'Clone from Git…', '', () => { go('projects'); setTimeout(() => document.querySelector('.clone input')?.focus(), 30); });
   for (const t of S.d.tools) {

@@ -38,6 +38,10 @@ func NetworkHint(said string) string { return "" }
 
 func skipsUnseen(dir string) bool { return false }
 
+func ownDrive(dir string) bool { return false }
+
+func (s *Stack) watchDrive(bool) {}
+
 func listener(port int) (name, more string) { return "", "" }
 
 func setUserPath(root string, dirs []string, on bool) error { return nil }

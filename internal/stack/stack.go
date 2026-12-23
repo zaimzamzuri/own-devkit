@@ -43,6 +43,9 @@ import (
 type Stack struct {
 	Root     string
 	Portable bool
+	// OnDrive: a portable kit, on a drive that can be taken away (see
+	// unplug.go).
+	OnDrive bool
 	// NoLinks: the drive can't hold junctions (exFAT and FAT32, as most
 	// USB sticks are), so current\NAME isn't used: PATH points at the
 	// version in use itself, and moves when the version does.
@@ -154,6 +157,7 @@ func Open() (*Stack, error) {
 	if err != nil {
 		return nil, err
 	}
+	s.OnDrive = portable && ownDrive(root)
 	// newer tool versions this kit took from a signed list
 	s.LoadCatalog()
 	// v0.21.0 and older put WP-CLI in without its command

@@ -101,8 +101,18 @@ func main() {
 	trayOn := func() bool { return !st.Settings().NoTray }
 	t.show(trayOn())
 	ui.SetTray = t.show
+	ui.Quit = d.quit
+	// Quitting leaves what runs running, but not on a drive: that's about to
+	// be unplugged. The tray icon goes when it's safe to.
+	again := false
+	defer func() {
+		if st.OnDrive && !again {
+			ui.StopEverything()
+		}
+	}()
 	// After an update: the new program starts, and this one quits.
 	ui.Restart = func() {
+		again = true
 		windows.CloseHandle(mutex)
 		if err := exec.Command(exe, "--updated").Start(); err != nil {
 			message("OWN DevKit is updated. Open it again to use the new version.")

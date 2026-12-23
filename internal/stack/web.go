@@ -310,7 +310,7 @@ func caddyfile(data string, port, https int, sites []webSite, php map[string][]s
 			fmt.Fprintf(b, "\treverse_proxy 127.0.0.1:%d {\n\t\theader_up Host {upstream_hostport}\n\t}\n", w.Proxy)
 			// one that isn't running says so (to people, not to programs), in
 			// a page that opens it when it is; its looks aren't visits
-			fmt.Fprintf(b, "\thandle_errors 502 {\n\t\t@page header Accept *text/html*\n\t\thandle @page {\n\t\t\troot * %s\n\t\t\trewrite * /down.html\n\t\t\tfile_server {\n\t\t\t\tstatus 502\n\t\t\t}\n\t\t}\n\t}\n"+
+			fmt.Fprintf(b, "\thandle_errors 502 {\n\t\t@page {\n\t\t\tmethod GET\n\t\t\theader Accept *text/html*\n\t\t}\n\t\thandle @page {\n\t\t\troot * %s\n\t\t\trewrite * /down.html\n\t\t\tfile_server {\n\t\t\t\tstatus 502\n\t\t\t}\n\t\t}\n\t}\n"+
 				"\t@look header X-OWN-DevKit look\n\tlog_skip @look\n", q(filepath.Join(data, "index")))
 		default:
 			fmt.Fprintf(b, "\troot * %s\n\tencode gzip\n", q(w.Root))

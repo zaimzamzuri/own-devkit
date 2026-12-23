@@ -229,11 +229,16 @@ func livePID(file string) int {
 // keepPID writes the PID file of a program just started: its number, and
 // when it started.
 func (s *Stack) keepPID(name string, pid int) error {
+	defer s.watchDrive(false)
+	return os.WriteFile(filepath.Join(s.Root, "run", name+".pid"), []byte(pidText(pid)), 0o644)
+}
+
+func pidText(pid int) string {
 	text := strconv.Itoa(pid)
 	if at := startedAt(pid); !at.IsZero() {
 		text += "\n" + strconv.FormatInt(at.UnixMilli(), 10)
 	}
-	return os.WriteFile(filepath.Join(s.Root, "run", name+".pid"), []byte(text), 0o644)
+	return text
 }
 
 func (s *Stack) portOf(t catalog.Tool) int {

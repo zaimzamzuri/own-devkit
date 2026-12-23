@@ -266,7 +266,7 @@ func (s *Server) state(r *http.Request) (any, error) {
 	if runtime.GOOS != "windows" {
 		home, _ = os.UserHomeDir()
 	}
-	return map[string]any{"version": s.version, "root": s.stack.Root, "home": home, "portable": s.stack.Portable, "catalog": catalog.All().Generated,
+	return map[string]any{"version": s.version, "root": s.stack.Root, "home": home, "portable": s.stack.Portable, "onDrive": s.stack.OnDrive, "catalog": catalog.All().Generated,
 		"editor": editor, "update": s.updateView(), "noLinks": s.stack.NoLinks, "mica": Mica, "desktop": s.desktopView(), "https": s.httpsView(), "phpServer": set.PHPServer, "xdebug": s.xdebugView(),
 		"projectsDir": set.Projects, "webPort": set.WebPort, "tools": tools, "projects": projects, "windows": runtime.GOOS == "windows",
 		"mac": runtime.GOOS == "darwin", "apps": apps, "templates": starts, "apacheInKit": stack.ApacheInKit}, nil

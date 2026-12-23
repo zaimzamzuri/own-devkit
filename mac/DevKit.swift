@@ -3,8 +3,10 @@
 // program as on Windows; see cmd/devkit/main_darwin.go). The window shows
 // that program's own page. Closing it leaves OWN DevKit in the menu bar, so
 // backups keep their schedule; Quit ends it, and what it started (databases,
-// sites, dev servers) keeps running, as on Windows.
+// sites, dev servers) keeps running, as on Windows. Only a kit on a drive
+// takes that along, so the drive can be ejected.
 import AppKit
+import DiskArbitration
 import UniformTypeIdentifiers
 import WebKit
 
@@ -25,7 +27,7 @@ let kit: URL = {
 
 final class Helper {
     struct Event: Decodable {
-        var event = "", url: String?, text: String?, on = false, backup = false, login = false
+        var event = "", url: String?, text: String?, on = false, backup = false, login = false, drive = false
     }
 
     var heard: (Event) -> Void = { _ in }
@@ -62,11 +64,12 @@ final class Helper {
 
     func ask(_ what: String) { try? input.fileHandleForWriting.write(contentsOf: Data((what + "\n").utf8)) }
 
-    // stop closes its input, which ends it, and waits a moment for that.
-    func stop() {
+    // stop closes its input, which ends it, and waits a moment for that; for
+    // a kit on a drive, until everything that runs from there has stopped.
+    func stop(within seconds: Double) {
         ended = {}
         try? input.fileHandleForWriting.close()
-        let until = Date().addingTimeInterval(3)
+        let until = Date().addingTimeInterval(seconds)
         while process.isRunning && Date() < until { usleep(20_000) }
         if process.isRunning { process.terminate() }
     }
@@ -87,6 +90,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     private var backup: NSMenuItem!, login: NSMenuItem!
     private var trayOn = true, look = "", wanted = !arguments.contains("--tray"), leaving = false
     private var saved: [ObjectIdentifier: URL] = [:]
+    private var drive: URL?, disks: DASession? // the drive the kit is on, when it can be ejected
 
     func applicationDidFinishLaunching(_ n: Notification) {
         makeMenu()
@@ -100,6 +104,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         switch e.event {
         case "ready":
             page = e.url.flatMap(URL.init(string:))
+            if e.drive { followDrive() }
             showTray(e.on)
             if wanted || !e.on { show() } else { NSApp.setActivationPolicy(.accessory) }
         case "tray": showTray(e.on)
@@ -111,6 +116,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             login.state = e.login ? .on : .off
         case "note": note()
         case "restart": restart()
+        case "quit": drive == nil ? NSApp.terminate(nil) : eject()
         case "trouble": trouble(e.text ?? "OWN DevKit couldn't start.")
         default: break
         }
@@ -135,15 +141,54 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     // that's the new one.
     private func restart() {
         leaving = true
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: "/bin/sh")
-        // the new copy waits for this process to be gone
-        p.arguments = ["-c", "while /bin/kill -0 \(getpid()) 2>/dev/null; do /bin/sleep 0.1; done; exec /usr/bin/open -n \"$0\"", Bundle.main.bundlePath]
-        try? p.run()
+        once("exec /usr/bin/open -n \"$0\"", Bundle.main.bundlePath)
         NSApp.terminate(nil)
     }
 
-    func applicationWillTerminate(_ n: Notification) { helper.stop() }
+    // once has the Mac's shell do something when this process is gone.
+    private func once(_ then: String, _ what: String) {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/sh")
+        p.currentDirectoryURL = URL(fileURLWithPath: "/")
+        p.arguments = ["-c", "while /bin/kill -0 \(getpid()) 2>/dev/null; do /bin/sleep 0.1; done; " + then, what]
+        try? p.run()
+    }
+
+    func applicationWillTerminate(_ n: Notification) { goodbye() }
+
+    // goodbye ends the helper. With the kit on a drive, that can take a few
+    // seconds (a database finishes writing), so the window goes first.
+    private func goodbye() {
+        if drive != nil {
+            window?.orderOut(nil)
+            CATransaction.flush()
+        }
+        helper.stop(within: drive == nil ? 3 : 40)
+    }
+
+    // ---- a kit on a drive
+
+    // Ejecting the drive, in Finder say, first stops what runs from it and
+    // quits OWN DevKit, so the Mac can let go of it.
+    private func followDrive() {
+        guard let at = (try? kit.resourceValues(forKeys: [.volumeURLKey]))?.volume, let s = DASessionCreate(nil) else { return }
+        (drive, disks) = (at, s)
+        DASessionScheduleWithRunLoop(s, CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue)
+        DARegisterDiskUnmountApprovalCallback(s, [kDADiskDescriptionVolumePathKey: at] as CFDictionary, { _, app in
+            Unmanaged<App>.fromOpaque(app!).takeUnretainedValue().goodbye()
+            exit(0) // the Mac waits for our answer, and this is it: nothing uses the drive any more
+        }, Unmanaged.passUnretained(self).toOpaque())
+    }
+
+    // eject quits, and has the Mac eject the drive once we're gone.
+    @objc private func eject() {
+        guard let drive else { return }
+        once("""
+            /usr/sbin/diskutil eject "$0" >/dev/null 2>&1 || exec /usr/bin/osascript -e 'display alert "The drive is still in use" message \
+            "OWN DevKit has stopped everything it ran from there, but another program has something on the drive open. Close it, then eject the drive in Finder."' >/dev/null
+            """, drive.path)
+        NSApp.terminate(nil)
+    }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool { show(); return true }
 
@@ -305,6 +350,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         login = m.addItem(withTitle: "Open When You Sign In", action: #selector(atLogin), keyEquivalent: "")
         (backup.target, login.target, backup.isEnabled) = (self, self, false)
         m.addItem(.separator())
+        if let drive { m.addItem(withTitle: "Eject “\(drive.lastPathComponent)”", action: #selector(eject), keyEquivalent: "").target = self }
         m.addItem(withTitle: "Quit \(appName)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
         t.menu = m
         tray = t

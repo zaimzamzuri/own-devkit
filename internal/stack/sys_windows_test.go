@@ -66,3 +66,12 @@ func TestBatch(t *testing.T) {
 		t.Error("a program isn't a batch file", exe.Path, exe.Args)
 	}
 }
+
+func TestOwnDrive(t *testing.T) {
+	if home, _ := os.UserHomeDir(); ownDrive(home) {
+		t.Error("the disk Windows is on isn't one to unplug")
+	}
+	if ownDrive(`\\server\share\kit`) || ownDrive("") {
+		t.Error("that isn't a drive")
+	}
+}

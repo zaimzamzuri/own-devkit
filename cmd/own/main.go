@@ -146,6 +146,11 @@ func run(args []string) error {
 		if len(args) < 2 {
 			return errors.New("which services? (own status shows them)")
 		}
+		if args[0] == "stop" && args[1] == "all" {
+			st.StopEverything(ctx)
+			fmt.Println("Everything is stopped: projects, their shares and services")
+			return nil
+		}
 		var services []catalog.Tool
 		for _, name := range args[1:] {
 			t, err := catalog.Get(strings.ToLower(name))
@@ -206,10 +211,8 @@ func run(args []string) error {
 		for _, n := range notes {
 			fmt.Println(n)
 		}
-		cmd := st.Shell(dir, env)
-		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 		fmt.Println("A shell with your stack first on PATH; exit to leave it.")
-		return cmd.Run()
+		return stack.Become(st.Shell(dir, env))
 	case "run", "exec":
 		if len(args) < 2 {
 			return fmt.Errorf("run what? own run php artisan migrate")
@@ -234,8 +237,7 @@ func run(args []string) error {
 		cmd := exec.Command(prog, args[2:]...)
 		stack.Batch(cmd)
 		cmd.Env = env
-		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-		if err := cmd.Run(); err != nil {
+		if err := stack.Become(cmd); err != nil {
 			if x, ok := err.(*exec.ExitError); ok {
 				os.Exit(x.ExitCode())
 			}
@@ -266,8 +268,7 @@ func run(args []string) error {
 		}
 		cmd := st.EditorCommand(t, exe, dir, env)
 		if t.Editor.Terminal { // Neovim: right here, in this terminal
-			cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-			return cmd.Run()
+			return stack.Become(cmd)
 		}
 		fmt.Printf("Opening %s in %s\n", dir, t.Title)
 		return cmd.Start()
@@ -522,6 +523,7 @@ const usage = `OWN DevKit: your web dev stack, on your own computer. Pick only w
   own remove TOOL VERSION     remove a version
   own path TOOL on|off        put a tool on PATH for every new terminal, or take it off
   own start|stop|restart SVC  mariadb, postgresql, mailpit, caddy
+  own stop all                every project, its shares and every service
   own port SVC PORT           give a service another port (when MySQL has 3306, say)
   own status                  which services are running
   own shell [DIR]             a shell with the versions own.toml asks for first on PATH

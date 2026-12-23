@@ -24,6 +24,8 @@ var (
 	SetTray func(on bool)
 	// Exe is this program.
 	Exe string
+	// Quit ends OWN DevKit, and on a Mac has the kit's drive ejected then.
+	Quit func()
 )
 
 // current is the window's server, for the tray.
@@ -31,6 +33,7 @@ var current *Server
 
 func (s *Server) desktopRoutes(api func(string, func(*http.Request) (any, error))) {
 	api("POST /api/desktop", s.desktopSettings)
+	api("POST /api/stop-all", s.stopAll)
 }
 
 // desktopView is what the Settings page shows about the tray and starting
@@ -154,19 +157,30 @@ func BackupNow() {
 	}
 }
 
+// stopAll stops everything, and quits when that's asked for: with a kit on a
+// drive, that's how the drive can come out.
+func (s *Server) stopAll(r *http.Request) (any, error) {
+	var a struct {
+		Quit bool `json:"quit"`
+	}
+	if err := decode(r, &a); err != nil {
+		return nil, err
+	}
+	if a.Quit && Quit == nil {
+		return nil, errors.New("only OWN DevKit's own window can quit")
+	}
+	return s.startJob("everything", "Stopping everything", func(*job, stack.Progress) error {
+		s.stack.StopEverything(context.Background())
+		if a.Quit {
+			time.AfterFunc(700*time.Millisecond, Quit) // the page hears that it's done first
+		}
+		return nil
+	})
+}
+
 // StopEverything stops every project, its shares, and every service.
 func StopEverything() {
-	s := current
-	if s == nil {
-		return
+	if s := current; s != nil {
+		s.stack.StopEverything(context.Background())
 	}
-	ctx := context.Background()
-	off := false
-	for _, in := range project.Scan(s.stack.Settings().Projects) {
-		s.stack.StopProject(in.Name)
-		if sh := s.stack.Settings().Shares[in.Name]; sh.Network || sh.Public {
-			s.stack.SetShare(ctx, in.Name, &off, &off, nil)
-		}
-	}
-	s.stack.StopAll(ctx)
 }

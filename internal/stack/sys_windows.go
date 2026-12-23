@@ -228,6 +228,13 @@ func NetworkHint(said string) string { return "" }
 // detach lets a started program run by itself.
 func detach(cmd *exec.Cmd) { cmd.Process.Release() }
 
+// Become runs another program in this one's place, in the same terminal.
+// Windows has no such thing: this one waits for it.
+func Become(cmd *exec.Cmd) error {
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	return cmd.Run()
+}
+
 // startedAt is when a process started.
 func startedAt(pid int) time.Time {
 	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid))
