@@ -84,6 +84,14 @@ The window:
 - On Windows 11: a WordPress and a plain PHP project at their own and at shared addresses, with and without Apache; pages that ask their own site, one that crashes PHP, and every PHP version (8.1 to 8.6) replacing a worker that ended; npm, pnpm and Yarn projects on Node.js 24 and 26; ports taken by other programs and kept back by Windows; kits and projects in folders with difficult names; a kit of v0.21.1 that gets this version while it runs.
 - On GitHub's Windows: the window itself, light and dark; and a kit on a drive, quit and taken out (a virtual disk stood in for a USB stick).
 
+## v0.21.2 (2026-12-23)
+
+**PostgreSQL starts, and OWN DevKit goes on. Update if a project of yours uses PostgreSQL.**
+
+- **Starting PostgreSQL never came to an end.** The server ran, but the window stayed at "Starting PostgreSQL": a project that uses it never got to run, services set to start with OWN DevKit after it (the web server, say) didn't, and `own start postgresql` didn't come back. Now PostgreSQL 18 and 19 are up in a few seconds, and everything after them goes on. Databases you already have stay as they are.
+
+Tested on Windows 11: each version of PostgreSQL, MySQL and MariaDB started for the first time, used, started again and stopped, Garnet and Mailpit too; and a Laravel project on PostgreSQL run from nothing.
+
 ## v0.21.1 (2026-12-23)
 
 **Hidden files stay hidden, and WordPress keeps its letters when you publish it. Update if you share projects by a public link, or publish WordPress sites.**
