@@ -1,5 +1,5 @@
 name: On an older macOS (for a moment)
-# One try on macOS 14, 15 and 26, on branch mac only: a portable kit on a drive formatted exFAT or FAT32. Goes away before the release.
+# One try on macOS 15 and 26, on branch mac only: a portable kit on a drive formatted exFAT or FAT32. Goes away before the release.
 on:
   push:
     branches: [mac]
@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, macos-15, macos-26]
+        os: [macos-15, macos-26]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
