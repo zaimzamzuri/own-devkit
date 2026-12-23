@@ -6,9 +6,11 @@ package stack
 // keep running when the app closes; Stop or Stop all ends them.
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"os/exec"
@@ -375,19 +377,56 @@ func (s *Stack) spawn(name string, env []string, prog string, args ...string) er
 	return s.keepPID(name, cmd.Process.Pid)
 }
 
-// run runs a program to completion (setting a database up), hidden.
+// run runs a program to completion, hidden.
 func (s *Stack) run(ctx context.Context, name, prog string, args ...string) error {
+	return s.runAs(ctx, "", name, prog, args...)
+}
+
+// runAs keeps its process ID while it runs, too: a program goes on when this
+// one is ended from outside.
+func (s *Stack) runAs(ctx context.Context, id, name, prog string, args ...string) error {
 	cmd := exec.CommandContext(ctx, prog, args...)
 	cmd.Dir = filepath.Dir(prog)
 	hide(cmd)
-	out, err := cmd.CombinedOutput()
+	var out bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &out
+	err := cmd.Start()
+	if err == nil {
+		if id != "" {
+			s.keepPID(id, cmd.Process.Pid)
+			defer os.Remove(filepath.Join(s.Root, "run", id+".pid"))
+		}
+		err = cmd.Wait()
+	}
 	log, _ := os.OpenFile(s.logFile(name), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if log != nil {
-		log.Write(out)
+		log.Write(out.Bytes())
 		log.Close()
 	}
 	if err != nil {
-		return fmt.Errorf("%s: %v: %s", filepath.Base(prog), err, lastLines(string(out), 3))
+		return fmt.Errorf("%s: %v: %s", filepath.Base(prog), err, lastLines(out.String(), 3))
+	}
+	return nil
+}
+
+// runLeaving is run for a program that starts another one and leaves it
+// running. On Windows that one keeps the output open too, and whoever waits
+// for the end of it waits until the other one ends. So it goes into the log
+// itself, which nobody waits for.
+func (s *Stack) runLeaving(ctx context.Context, name, prog string, args ...string) error {
+	log, err := os.OpenFile(s.logFile(name), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	defer log.Close()
+	from, _ := log.Seek(0, io.SeekEnd)
+	cmd := exec.CommandContext(ctx, prog, args...)
+	cmd.Dir = filepath.Dir(prog)
+	cmd.Stdout, cmd.Stderr = log, log
+	hide(cmd)
+	if err := cmd.Run(); err != nil {
+		said := readFile(s.logFile(name))
+		return fmt.Errorf("%s: %v: %s", filepath.Base(prog), err, lastLines(said[min(int(from), len(said)):], 3))
 	}
 	return nil
 }
@@ -464,9 +503,9 @@ func (s *Stack) start(ctx context.Context, t catalog.Tool) error {
 	switch t.Name {
 	case "mariadb":
 		data := filepath.Join(s.DataDir("mariadb"), s.lineOf(t, v))
-		if err := newData(data, "mysql", func(made string) error {
+		if err := s.newData(t.Name, data, "mysql", func(made, id string) error {
 			prog, args := setUpMariaDB(dir, made, port)
-			err := s.run(ctx, "mariadb", prog, args...)
+			err := s.runAs(ctx, id, "mariadb", prog, args...)
 			if ini := filepath.Join(made, "my.ini"); fileExists(ini) { // (Windows' names its folder)
 				writeIfNew(ini, strings.ReplaceAll(readFile(ini), filepath.ToSlash(made), filepath.ToSlash(data)))
 			}
@@ -486,9 +525,9 @@ func (s *Stack) start(ctx context.Context, t catalog.Tool) error {
 	case "mysql":
 		data := filepath.Join(s.DataDir("mysql"), s.lineOf(t, v))
 		server := filepath.Join(dir, "bin", "mysqld"+exeSuffix)
-		if err := newData(data, "mysql.ibd", func(made string) error {
+		if err := s.newData(t.Name, data, "mysql.ibd", func(made, id string) error {
 			// root with no password, as the kit's other databases
-			return s.run(ctx, "mysql", server, "--no-defaults", "--initialize-insecure", "--basedir="+dir, "--datadir="+made)
+			return s.runAs(ctx, id, "mysql", server, "--no-defaults", "--initialize-insecure", "--basedir="+dir, "--datadir="+made)
 		}); err != nil {
 			return fmt.Errorf("couldn't set MySQL's data folder up: %w", err)
 		}
@@ -502,8 +541,8 @@ func (s *Stack) start(ctx context.Context, t catalog.Tool) error {
 		}
 	case "postgresql":
 		data := filepath.Join(s.DataDir("postgresql"), s.lineOf(t, v))
-		if err := newData(data, "PG_VERSION", func(made string) error {
-			return s.run(ctx, "postgresql", filepath.Join(dir, "bin", "initdb"+exeSuffix), "-D", made, "-U", "postgres", "-A", "trust", "-E", "UTF8", "--no-locale")
+		if err := s.newData(t.Name, data, "PG_VERSION", func(made, id string) error {
+			return s.runAs(ctx, id, "postgresql", filepath.Join(dir, "bin", "initdb"+exeSuffix), "-D", made, "-U", "postgres", "-A", "trust", "-E", "UTF8", "--no-locale")
 		}); err != nil {
 			return fmt.Errorf("couldn't set PostgreSQL's data folder up: %w", err)
 		}
@@ -514,8 +553,7 @@ func (s *Stack) start(ctx context.Context, t catalog.Tool) error {
 				os.Remove(old)
 			}
 		}
-		// pg_ctl starts the server in the background and returns.
-		if err := s.run(ctx, "postgresql", filepath.Join(dir, "bin", "pg_ctl"+exeSuffix), "-D", data, "-l", s.logFile("postgresql-server"),
+		if err := s.runLeaving(ctx, "postgresql", filepath.Join(dir, "bin", "pg_ctl"+exeSuffix), "-D", data, "-l", s.logFile("postgresql-server"),
 			"-o", fmt.Sprintf("-p %d -h 127.0.0.1", port), "start"); err != nil {
 			return err
 		}
@@ -559,16 +597,25 @@ func (s *Stack) start(ctx context.Context, t catalog.Tool) error {
 
 // newData has a database's data folder made, unless the file or folder a
 // whole one has is there. It's made under another name: one that was cut
-// short (OWN DevKit quit, say) looks whole, and lets nobody in.
-func newData(data, has string, set func(made string) error) error {
+// short (OWN DevKit quit, say) looks whole, and lets nobody in. What made
+// that one may be at it still, so it's ended, and the name is new each time.
+func (s *Stack) newData(tool, data, has string, set func(made, id string) error) error {
 	if fileExists(filepath.Join(data, has)) {
 		return nil
 	}
-	made := data + ".new"
-	os.RemoveAll(made)
-	os.MkdirAll(filepath.Dir(data), 0o755)
-	if err := set(made); err != nil {
-		os.RemoveAll(made)
+	id := "making-" + tool
+	s.stopPID(id)
+	dir, name := filepath.Split(data)
+	clean := func() {
+		for _, half := range files.In(dir, name+".new-*") {
+			os.RemoveAll(half)
+		}
+	}
+	clean()
+	defer clean()
+	os.MkdirAll(dir, 0o755)
+	made := data + time.Now().Format(".new-150405.000")
+	if err := set(made, id); err != nil {
 		return err
 	}
 	if os.Remove(data); fileExists(data) { // (what v0.21.1 left halfway, or somebody else's)

@@ -24,5 +24,6 @@ func (s *Stack) StopEverything(ctx context.Context) {
 	// and those of projects whose folder has another name by now, or is gone
 	s.stopPIDs("proj-")
 	s.stopPIDs("tunnel-")
+	s.stopPIDs("making-") // (left by one that was ended from outside)
 	s.StopAll(ctx)
 }

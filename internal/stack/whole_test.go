@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zaimzamzuri/own-devkit/internal/files"
 	"github.com/zaimzamzuri/own-devkit/internal/project"
 )
 
@@ -110,28 +111,59 @@ func TestStepCutShort(t *testing.T) {
 
 // A database's data folder is there whole, or not at all.
 func TestNewData(t *testing.T) {
-	data := filepath.Join(t.TempDir(), "mariadb", "12.3")
-	half := func(made string) error {
+	s, err := OpenAt(t.TempDir(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := filepath.Join(s.DataDir("mariadb"), "12.3")
+	half := func(made, _ string) error {
 		os.MkdirAll(filepath.Join(made, "mysql"), 0o755)
 		return errors.New("it was ended")
 	}
-	whole := func(made string) error {
-		half(made)
-		return os.WriteFile(filepath.Join(made, "mysql", "user"), nil, 0o644)
-	}
-	if err := newData(data, "mysql", half); err == nil || fileExists(data) || fileExists(data+".new") {
+	if err := s.newData("mariadb", data, "mysql", half); err == nil || filesIn(filepath.Dir(data)) != 0 {
 		t.Error("half a folder was left:", err)
 	}
-	half(data + ".new") // (OWN DevKit itself was ended)
+
+	// what makes it is known while it runs, and ends with the job
+	ctx, cancel := context.WithCancel(t.Context())
+	t.Setenv("OWN_TEST_WAIT", "1")
+	pid := 0
+	err = s.newData("mariadb", data, "mysql", func(made, id string) error {
+		half(made, id)
+		go func() {
+			for file := filepath.Join(s.Root, "run", id+".pid"); pid == 0; time.Sleep(10 * time.Millisecond) {
+				pid = livePID(file)
+			}
+			cancel()
+		}()
+		return s.runAs(ctx, id, "mariadb", os.Args[0], "-test.run=^TestHelperWait$")
+	})
+	if left := append(files.In(filepath.Dir(data), "*"), files.In(filepath.Join(s.Root, "run"), "*.pid")...); err == nil || alive(pid) || len(left) != 0 {
+		t.Error("something was left:", err, pid, alive(pid), left)
+	}
+
+	// OWN DevKit itself was ended, and what makes the folder goes on
+	cut, still := data+".new-000000.000", waiting(t, os.Args[0])
+	detach(still)
+	half(cut, "")
+	s.keepPID("making-mariadb", still.Process.Pid)
 	os.MkdirAll(data, 0o755)
 	os.WriteFile(filepath.Join(data, "aria_log_control"), nil, 0o644) // v0.21.1's
-	if err := newData(data, "mysql", whole); err != nil || !fileExists(filepath.Join(data, "mysql", "user")) || fileExists(filepath.Join(data, "aria_log_control")) {
+	err = s.newData("mariadb", data, "mysql", func(made, id string) error {
+		if made == cut || fileExists(cut) || alive(still.Process.Pid) {
+			t.Error("two are at it")
+		}
+		half(cut, "") // (its last words)
+		half(made, id)
+		return os.WriteFile(filepath.Join(made, "mysql", "user"), nil, 0o644)
+	})
+	if err != nil || !fileExists(filepath.Join(data, "mysql", "user")) || fileExists(filepath.Join(data, "aria_log_control")) {
 		t.Error("it isn't there:", err)
 	}
 	if in, _ := os.ReadDir(filepath.Dir(data)); len(in) != 2 || !strings.HasPrefix(in[1].Name(), "12.3.old-") {
 		t.Error(in)
 	}
-	if err := newData(data, "mysql", half); err != nil {
+	if err := s.newData("mariadb", data, "mysql", half); err != nil {
 		t.Error("a whole one was made again:", err)
 	}
 }
@@ -159,6 +191,7 @@ func TestBackupPasswordCutShort(t *testing.T) {
 	os.WriteFile(filepath.Join(s.ToolDir("restic", "1.0"), "restic"), []byte(`#!/bin/sh
 keys="$RESTIC_REPOSITORY/keys" way=none new= cut=$(cat "$RESTIC_REPOSITORY/cut" 2>/dev/null)
 [ -n "$RESTIC_PASSWORD_FILE" ] && way=$(cat "$RESTIC_PASSWORD_FILE")
+[ "$cut $1" = "late key" ] && cat "$RESTIC_REPOSITORY/late" > "$keys"
 grep -qx -- "$way" "$keys" || { echo "Fatal: wrong password or no key found"; exit 12; }
 [ "$1 $2" = "key passwd" ] || exit 0
 case "$3" in --new-password-file) new=$(cat "$4") ;; *) new=none ;; esac
@@ -206,5 +239,15 @@ exit 0
 	os.WriteFile(keys, []byte(next+"\n"), 0o600)
 	if err := s.SetBackupPassword(ctx, true); err != nil || !opens() {
 		t.Error("on already:", err)
+	}
+	// or it changes them only as the next one begins
+	if err := s.SetBackupPassword(ctx, false); err != nil {
+		t.Fatal(err)
+	}
+	next, _ = s.BackupPassword()
+	os.WriteFile(filepath.Join(repo, "late"), []byte(next+"\n"), 0o600)
+	os.WriteFile(cut, []byte("late"), 0o600)
+	if err := s.SetBackupPassword(ctx, true); err != nil || !opens() {
+		t.Error("on in the meantime:", err)
 	}
 }

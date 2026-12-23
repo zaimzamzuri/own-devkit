@@ -230,7 +230,9 @@ func (s *Stack) SetBackupPassword(ctx context.Context, on bool) error {
 				os.Rename(pwFile, pwFile+".new-"+stamp)
 				os.Rename(pwFile+".before-"+stamp, pwFile)
 			}
-			return fmt.Errorf("restic key passwd: %s", resticErr(string(out)))
+			if !changed() { // (the change cut short last time, still under way then, isn't any more)
+				return fmt.Errorf("restic key passwd: %s", resticErr(string(out)))
+			}
 		}
 	}
 	if err := s.Update(func(st *Settings) { st.Backup.NoPassword = !on }); err != nil {
