@@ -49,10 +49,35 @@ func (s *Stack) sharePort(name string) int {
 		taken[sh.Port] = true
 	}
 	p := firstSharePort
-	for taken[p] || listening(p) {
+	for taken[p] || !freeNow(p) {
 		p++
 	}
 	return p
+}
+
+// moveShare gives a shared project another port, when another program has
+// its own by now: with it, the web server wouldn't start at all.
+func (s *Stack) moveShare(name string) int {
+	old := s.Settings().Shares[name]
+	s.Update(func(st *Settings) {
+		sh := st.Shares[name]
+		sh.Port = 0
+		st.Shares[name] = sh
+	})
+	port := s.sharePort(name)
+	s.Update(func(st *Settings) {
+		sh := st.Shares[name]
+		sh.Port = port
+		st.Shares[name] = sh
+	})
+	said, _ := inUse(old.Port, "", "another program")
+	say := fmt.Sprintf("%s: %s has a new shared address, with port %d", said, name, port)
+	if old.Public {
+		s.stopPID("tunnel-" + siteName(name)) // it leads to the old one
+		say += "; make its public link again in Share"
+	}
+	s.note(say + ".")
+	return port
 }
 
 // SetShare turns a project's sharing on or off (nil leaves it as it is).

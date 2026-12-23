@@ -149,7 +149,10 @@ func (s *Stack) lock(name string, wait time.Duration) (unlock func()) {
 // need at once. It waits as long as the other one is at it, or until ctx
 // ends; waiting (or nil) is called now and then meanwhile.
 func (s *Stack) alone(ctx context.Context, name string, waiting func()) (done func(), err error) {
-	path := filepath.Join(s.Root, "run", name+".lock")
+	return aloneAt(ctx, filepath.Join(s.Root, "run", name+".lock"), waiting)
+}
+
+func aloneAt(ctx context.Context, path string, waiting func()) (done func(), err error) {
 	for {
 		f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o644)
 		if err != nil {

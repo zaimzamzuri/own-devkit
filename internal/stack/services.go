@@ -66,16 +66,20 @@ func portHolder(t catalog.Tool) string {
 }
 
 // inUse says what has a port: the program itself, when that can be told, or
-// else what it usually is.
-func inUse(port int, what, usually string) string {
+// else what it usually is. stop starts the advice: when Windows keeps the
+// port back, there's nothing to stop.
+func inUse(port int, what, usually string) (said, stop string) {
 	name, more := listener(port)
+	if name == "" && keptBack(port) {
+		return fmt.Sprintf("Windows keeps back port %d%s (it holds some for Hyper-V, WSL and Docker)", port, what), ""
+	}
 	if name == "" {
 		name, more = "something else", usually
 	}
 	if more != "" {
 		more = " (" + more + ")"
 	}
-	return fmt.Sprintf("%s on %s already uses port %d%s%s", name, thisPC, port, what, more)
+	return fmt.Sprintf("%s on %s already uses port %d%s%s", name, thisPC, port, what, more), "stop it, or "
 }
 
 // PortTaken is why a service can't start: another program has its port.
@@ -95,13 +99,16 @@ func (s *Stack) portTaken(t catalog.Tool, port, p int) error {
 	switch {
 	case p == port:
 		e.Free = s.freePort(t, port)
-		e.said = fmt.Sprintf("%s: stop it, or give %s another port", inUse(p, "", portHolder(t)), t.Title)
+		said, stop := inUse(p, "", portHolder(t))
+		e.said = fmt.Sprintf("%s: %sgive %s another port", said, stop, t.Title)
 	case t.Name == "caddy":
 		e.HTTPS, e.Free = true, s.freePort(t, p)
-		e.said = inUse(p, ", where projects would answer over HTTPS", "another web server"+likeIIS) + ": stop it, or give HTTPS another port in Settings (8443, say)"
+		said, stop := inUse(p, ", where projects would answer over HTTPS", "another web server"+likeIIS)
+		e.said = said + ": " + stop + "give HTTPS another port in Settings (8443, say)"
 	default: // Mailpit's inbox
 		e.Free = s.freePort(t, port)
-		e.said = fmt.Sprintf("%s: stop it, or give %s another port (the inbox moves with it)", inUse(p, ", where "+t.Title+"'s inbox would be", "another "+t.Title+", say"), t.Title)
+		said, stop := inUse(p, ", where "+t.Title+"'s inbox would be", "another "+t.Title+", say")
+		e.said = fmt.Sprintf("%s: %sgive %s another port (the inbox moves with it)", said, stop, t.Title)
 	}
 	return e
 }
@@ -130,7 +137,7 @@ func (s *Stack) freePort(t catalog.Tool, taken int) int {
 		if t.Name == "mailpit" {
 			all = append(all, inboxPort(p))
 		}
-		if !slices.ContainsFunc(all, func(q int) bool { return q > 65535 || kits[q] || listening(q) }) {
+		if !slices.ContainsFunc(all, func(q int) bool { return q > 65535 || kits[q] || !freeNow(q) }) {
 			return p
 		}
 	}
@@ -276,13 +283,15 @@ func (s *Stack) SetWebPort(port int) error {
 	if port == s.HTTPSPort() {
 		return errors.New("that's the port for HTTPS: pick another, such as 8080")
 	}
-	if listening(port) {
-		return errors.New(inUse(port, "", "another web server"+likeIIS) + ": pick another port")
+	if listening(port) || keptBack(port) {
+		said, stop := inUse(port, "", "another web server"+likeIIS)
+		return errors.New(said + ": " + stop + "pick another port")
 	}
 	return s.Update(func(st *Settings) { st.moveTo("caddy", was, port) })
 }
 
-func listening(port int) bool {
+// connects says whether something takes a connection to 127.0.0.1 at a port.
+func connects(port int) bool {
 	c, err := net.DialTimeout("tcp", "127.0.0.1:"+strconv.Itoa(port), 300*time.Millisecond)
 	if err != nil {
 		return false
@@ -291,19 +300,47 @@ func listening(port int) bool {
 	return true
 }
 
-func waitPort(ctx context.Context, port int, d time.Duration) bool {
-	deadline := time.Now().Add(d)
-	for time.Now().Before(deadline) {
-		if listening(port) {
-			return true
-		}
-		select {
-		case <-ctx.Done():
-			return false
-		case <-time.After(100 * time.Millisecond):
+// freeNow says whether a program can have a port of 127.0.0.1: nothing
+// listens there, and the system doesn't keep it back.
+func freeNow(port int) bool {
+	if listening(port) {
+		return false
+	}
+	if everywhere(port) {
+		return true // (trying it would mean every address)
+	}
+	l, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(port))
+	if err != nil {
+		return false
+	}
+	l.Close()
+	return true
+}
+
+// freePorts are the next n ports, from one on, that a program can have.
+func freePorts(from, n int) []int {
+	var out []int
+	for p := from; len(out) < n; p++ {
+		if freeNow(p) {
+			out = append(out, p)
 		}
 	}
-	return false
+	return out
+}
+
+// comesUp waits until a program just started answers on its port. If it ends
+// before that, there's nothing to wait for, and its log says why. (Without a
+// look at the program itself, another one's answer there would pass for it.)
+func comesUp(ctx context.Context, title string, port int, runs func() bool, d time.Duration, log string) error {
+	for end := time.Now().Add(d); time.Now().Before(end) && ctx.Err() == nil; time.Sleep(50 * time.Millisecond) {
+		if !runs() {
+			return fmt.Errorf("%s stopped again as it started: %s (its log: %s)", title, lastLines(stripANSI(tail(log, 2000)), 3), log)
+		}
+		if listening(port) {
+			return nil
+		}
+	}
+	return fmt.Errorf("%s started but isn't answering on port %d: see its log in %s", title, port, log)
 }
 
 func (s *Stack) logFile(name string) string { return filepath.Join(s.Root, "logs", name+".log") }
@@ -411,8 +448,10 @@ func (s *Stack) start(ctx context.Context, t catalog.Tool) error {
 	if s.ours(t) {
 		return fmt.Errorf("%s is already running", t.Title)
 	}
-	if p := s.takenPort(t, port); p != 0 {
-		return s.portTaken(t, port, p)
+	for _, p := range s.ports(t, port) {
+		if listening(p) || keptBack(p) {
+			return s.portTaken(t, port, p)
+		}
 	}
 	dir := s.ToolDir(t.Name, v)
 	switch t.Name {
@@ -499,8 +538,12 @@ func (s *Stack) start(ctx context.Context, t catalog.Tool) error {
 	default:
 		return fmt.Errorf("%s can't be started yet", t.Title)
 	}
-	if !waitPort(ctx, port, 30*time.Second) {
-		return fmt.Errorf("%s started but isn't answering on port %d: see its log in %s", t.Title, port, s.logFile(t.Name))
+	log := s.logFile(t.Name)
+	if t.Name == "mysql" {
+		log = s.logFile("mysql-server")
+	}
+	if err := comesUp(ctx, t.Title, port, func() bool { return s.ours(t) }, 30*time.Second, log); err != nil {
+		return err
 	}
 	s.follow(ctx, t, port)
 	return nil

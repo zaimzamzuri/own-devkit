@@ -36,7 +36,8 @@ type webSite struct {
 	Open  bool   // the share port answers on every network
 	// Apache is the port Apache serves it on, behind Caddy, when Apache
 	// serves PHP projects (0 otherwise).
-	Apache int
+	Apache   int
+	ByApache bool // Apache serves it (at Apache, the port it gets when the web server starts)
 	// Front says it has no .htaccess of its own: then Apache hands addresses
 	// that aren't files to its index.php, as Caddy does (WordPress' own).
 	Front bool
@@ -62,7 +63,7 @@ func (s *Stack) webPlan() []webSite {
 			if w.PHP = s.versionFor("php", in.Dir); w.PHP == "" {
 				w.Serve, w.NoPHP = "static", true
 			} else if apache {
-				w.Apache = s.ProjectPort(in.Name)
+				w.ByApache = true
 				w.Front = !fileExists(filepath.Join(w.Root, ".htaccess")) && fileExists(filepath.Join(w.Root, "index.php"))
 			}
 		case "proxy":
@@ -77,12 +78,17 @@ func (s *Stack) webPlan() []webSite {
 	return out
 }
 
+// firstInnerPort is where the ports of the web server's own parts begin:
+// PHP's workers, and Apache for each project. Each start takes the ones that
+// are free from there on (another kit, or a monitoring program, has some).
+const firstInnerPort = 9100
+
 // phpWorkerPorts are the FastCGI addresses for each PHP version, in order.
-func phpWorkerPorts(versions []string) map[string][]string {
+func phpWorkerPorts(versions []string, free []int) map[string][]string {
 	out := map[string][]string{}
 	for i, v := range versions {
 		for j := 0; j < phpWorkers; j++ {
-			out[v] = append(out[v], fmt.Sprintf("127.0.0.1:%d", 9100+10*i+j))
+			out[v] = append(out[v], fmt.Sprintf("127.0.0.1:%d", free[i*phpWorkers+j]))
 		}
 	}
 	return out
@@ -105,9 +111,27 @@ func (s *Stack) startWeb(dir string, port int) error {
 		}
 	}
 	sort.Strings(versions)
-	workers := phpWorkerPorts(versions)
 	s.writePHPFirst()
-	s.stopPIDs(phpProgram) // left by a web server that ended by itself: they'd keep the ports, and the old PHP
+	s.stopPIDs(phpProgram) // left by a web server that ended by itself, with the old PHP
+	s.stopPIDs("apache")
+	// Two kits may start in the same moment (when the computer does): the
+	// second one picks its ports when the first one's are in use.
+	turn, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if done, err := aloneAt(turn, filepath.Join(os.TempDir(), "own-devkit-ports.lock"), nil); err == nil {
+		defer done()
+	}
+	free := freePorts(firstInnerPort, len(versions)*phpWorkers+len(sites))
+	workers := phpWorkerPorts(versions, free)
+	for i := range sites {
+		w := &sites[i]
+		if w.ByApache {
+			w.Apache = free[len(versions)*phpWorkers+i]
+		}
+		if w.Share > 0 && !freeNow(w.Share) {
+			w.Share = s.moveShare(w.Name)
+		}
+	}
 	for _, v := range versions {
 		dir := s.ToolDir("php", v)
 		// A PHP put in while its list of trusted certificates couldn't be
@@ -127,36 +151,43 @@ func (s *Stack) startWeb(dir string, port int) error {
 			}
 		}
 	}
-	if err := s.startApache(sites, workers); err != nil {
-		return err
-	}
+	apache := s.startApache(sites, workers)
 	https := s.HTTPSPort()
-	for name, none := range map[string]bool{"index.html": false, "none.html": true} {
-		if err := os.WriteFile(filepath.Join(data, "index", name), []byte(indexPage(sites, tools, s.toolURL, none)), 0o644); err != nil {
+	for name, page := range map[string]string{
+		"index.html": indexPage(sites, tools, s.toolURL, false), "none.html": indexPage(sites, tools, s.toolURL, true), "down.html": downPage(),
+	} {
+		if err := os.WriteFile(filepath.Join(data, "index", name), []byte(page), 0o644); err != nil {
 			return err
 		}
 	}
 	if err := os.WriteFile(filepath.Join(data, "Caddyfile"), []byte(caddyfile(data, port, https, sites, workers, tools)), 0o644); err != nil {
 		return err
 	}
-	noPHP := s.phpAnswers(versions, workers)
+	// (it comes up beside PHP and Apache, and holds a page until they're there)
 	if err := s.spawn("caddy", []string{"XDG_DATA_HOME=" + data, "XDG_CONFIG_HOME=" + data}, filepath.Join(dir, "caddy"+exeSuffix),
 		"run", "--config", filepath.Join(data, "Caddyfile"), "--adapter", "caddyfile"); err != nil {
 		return err
 	}
-	return noPHP
+	// If one of them never answers, the other projects run all the same.
+	if err := s.phpAnswers(versions, workers); err != nil {
+		return err
+	}
+	if apache == nil {
+		apache = s.apacheAnswers(sites)
+	}
+	return apache
 }
 
 // phpAnswers waits until every PHP's workers answer: a page asked for
 // sooner would only show an error, and a new PHP takes a few seconds the
-// first time, while the system looks it over. If one never does, the
-// other projects run all the same.
+// first time, while the system looks it over.
 func (s *Stack) phpAnswers(versions []string, workers map[string][]string) error {
 	for _, v := range versions {
-		for _, addr := range workers[v] {
+		for j, addr := range workers[v] {
 			port, _ := strconv.Atoi(addr[strings.LastIndex(addr, ":")+1:])
-			if !waitPort(context.Background(), port, 20*time.Second) {
-				return fmt.Errorf("PHP %s isn't answering, so its projects can't be shown: see its log in %s", v, filepath.Join(s.Root, "logs"))
+			name := phpWorker(v, j)
+			if err := comesUp(context.Background(), "PHP "+v, port, func() bool { return s.pidAlive(name) }, 20*time.Second, s.logFile(name)); err != nil {
+				return fmt.Errorf("the projects that use PHP %s can't be shown: %w", v, err)
 			}
 		}
 	}
@@ -265,7 +296,7 @@ func caddyfile(data string, port, https int, sites []webSite, php map[string][]s
 		if w.Apache > 0 {
 			// Apache serves it (its .htaccess rules work), told by the
 			// X-Forwarded headers Caddy adds how the visit came
-			fmt.Fprintf(b, "\tencode gzip\n\treverse_proxy 127.0.0.1:%d%s\n", w.Apache, block(site))
+			fmt.Fprintf(b, "\tencode gzip\n\treverse_proxy 127.0.0.1:%d%s\n", w.Apache, block(site+holds))
 			return
 		}
 		switch w.Serve {
@@ -273,6 +304,10 @@ func caddyfile(data string, port, https int, sites []webSite, php map[string][]s
 			// The dev server sees its own address, so Vite and friends
 			// answer whatever name the visit came by.
 			fmt.Fprintf(b, "\treverse_proxy 127.0.0.1:%d {\n\t\theader_up Host {upstream_hostport}\n\t}\n", w.Proxy)
+			// one that isn't running says so (to people, not to programs), in
+			// a page that opens it when it is; its looks aren't visits
+			fmt.Fprintf(b, "\thandle_errors 502 {\n\t\t@page header Accept *text/html*\n\t\thandle @page {\n\t\t\troot * %s\n\t\t\trewrite * /down.html\n\t\t\tfile_server {\n\t\t\t\tstatus 502\n\t\t\t}\n\t\t}\n\t}\n"+
+				"\t@look header X-OWN-DevKit look\n\tlog_skip @look\n", q(filepath.Join(data, "index")))
 		default:
 			fmt.Fprintf(b, "\troot * %s\n\tencode gzip\n", q(w.Root))
 			if runs {
@@ -318,15 +353,15 @@ func caddyfile(data string, port, https int, sites []webSite, php map[string][]s
 	return b.String()
 }
 
+// holds has a page wait up to three seconds for PHP or Apache, which may
+// just be starting.
+const holds = "\t\tlb_try_duration 3s\n"
+
 // fastCGI passes PHP pages to a version's workers. What a page prints bit by
 // bit (a long job's progress) shows as it comes. With several workers
 // (Windows), one that has crashed is passed over: the next one takes the page.
 func fastCGI(workers []string, more string) string {
-	more += "\t\tflush_interval -1\n"
-	if len(workers) > 1 {
-		more += "\t\tlb_try_duration 3s\n"
-	}
-	return "\tphp_fastcgi " + strings.Join(workers, " ") + block(more) + "\n"
+	return "\tphp_fastcgi " + strings.Join(workers, " ") + block(more+"\t\tflush_interval -1\n"+holds) + "\n"
 }
 
 // block is a directive's settings in the Caddyfile, if it has any.
@@ -384,6 +419,27 @@ func (s *Stack) SiteURL(project string) string {
 	return s.toolURL(siteName(project) + ".localhost")
 }
 
+// pageHead starts the web server's own pages, with their title.
+const pageHead = `<!doctype html><html lang="en"><meta charset="utf-8"><title>%[1]s</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>:root{color-scheme:light dark;--bg:#faf9f7;--ink:#1b1d21;--link:#a63a1b}@media(prefers-color-scheme:dark){:root{--bg:#0a0b0d;--ink:#eceff3;--link:#ff8a6b}}
+body{font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem;background:var(--bg);color:var(--ink)}a{color:var(--link)}li{margin:.3rem 0}</style>
+<h1>%[1]s</h1>`
+
+// downPage is shown for a project whose dev server isn't running (or is just
+// starting): it looks every second, and opens the project when it's there.
+// Someone at a shared address isn't told to press Run.
+func downPage() string {
+	return fmt.Sprintf(pageHead, "This project isn't running") +
+		`<p id="run" hidden>Press <b>Run</b> on it in OWN DevKit.</p><p>As soon as it's up, it opens here by itself.</p>
+<script>
+run.hidden = !location.hostname.endsWith('.localhost')
+setInterval(async () => {
+  if (document.hidden) return
+  try { if ((await fetch(location.href, { cache: 'no-store', headers: { 'X-OWN-DevKit': 'look' } })).status !== 502) location.reload() } catch {}
+}, 1000)
+</script>`
+}
+
 // indexPage lists the projects, at http://localhost; with none, for an
 // address that has no project.
 func indexPage(sites []webSite, tools []toolSite, urlOf func(string) string, none bool) string {
@@ -392,10 +448,7 @@ func indexPage(sites []webSite, tools []toolSite, urlOf func(string) string, non
 	if none {
 		title = "No project at this address"
 	}
-	fmt.Fprintf(&b, `<!doctype html><html lang="en"><meta charset="utf-8"><title>%[1]s</title><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>:root{color-scheme:light dark;--bg:#faf9f7;--ink:#1b1d21;--link:#a63a1b}@media(prefers-color-scheme:dark){:root{--bg:#0a0b0d;--ink:#eceff3;--link:#ff8a6b}}
-body{font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem;background:var(--bg);color:var(--ink)}a{color:var(--link)}li{margin:.3rem 0}</style>
-<h1>%[1]s</h1>`, title)
+	fmt.Fprintf(&b, pageHead, title)
 	if none {
 		b.WriteString("<p>OWN DevKit serves each folder in your projects folder at its own name: a folder called <b>shop</b> is at shop.localhost. If this one is new, press Run on it in OWN DevKit.</p>")
 	}

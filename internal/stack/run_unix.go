@@ -39,16 +39,19 @@ const phpWorkers = 1
 
 const phpProgram = "php-fpm"
 
+// phpWorker is the name of what serves a PHP version: its log's and PID file's.
+func phpWorker(version string, _ int) string { return phpProgram + "-" + version }
+
 func (s *Stack) servePHP(version, dir string, _ int, addr string) error {
 	conf := filepath.Join(s.DataDir("php"), version+".conf")
 	if err := os.MkdirAll(filepath.Dir(conf), 0o755); err != nil {
 		return err
 	}
-	if err := os.WriteFile(conf, []byte(fpmConf(s.logFile("php-fpm-"+version), addr)), 0o644); err != nil {
+	if err := os.WriteFile(conf, []byte(fpmConf(s.logFile(phpWorker(version, 0)), addr)), 0o644); err != nil {
 		return err
 	}
 	args := append([]string{"-F", "-y", conf, "-c", filepath.Join(dir, "php.ini")}, s.phpFirstArgs(dir)...)
-	return s.spawn("php-fpm-"+version, []string{
+	return s.spawn(phpWorker(version, 0), []string{
 		// two of the Mac's own libraries stop a program that forks, as
 		// PHP-FPM's workers do, unless they're told it's fine
 		"OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES", "PGGSSENCMODE=disable",

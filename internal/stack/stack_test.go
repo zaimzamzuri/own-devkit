@@ -6,7 +6,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -200,8 +199,8 @@ func TestCaddyfile(t *testing.T) {
 		{Name: "site", Host: "site.localhost", Serve: "proxy", Proxy: 3102, Share: 8102},
 		{Name: "landing", Host: "landing.localhost", Serve: "static", Root: "/dk/www/landing"},
 	}
-	php := phpWorkerPorts([]string{"8.2.36", "8.4.28"})
-	if old, new := php["8.2.36"], php["8.4.28"]; len(old) != phpWorkers || old[0] != "127.0.0.1:9100" || new[0] != "127.0.0.1:9110" || new[len(new)-1] != fmt.Sprintf("127.0.0.1:%d", 9109+phpWorkers) {
+	php := phpWorkerPorts([]string{"8.2.36", "8.4.28"}, []int{9100, 9101, 9102, 9103, 9110, 9111, 9112, 9113})
+	if old, new := php["8.2.36"], php["8.4.28"]; len(old) != phpWorkers || old[0] != "127.0.0.1:9100" || new[0] == old[0] || len(new) != phpWorkers {
 		t.Errorf("PHP's addresses: %v", php)
 	}
 	c := caddyfile("/dk/data/caddy", 80, 0, sites, php, nil)
@@ -231,9 +230,15 @@ func TestCaddyfile(t *testing.T) {
 	if n := strings.Count(c, "header_up X-OWN-DevKit-Site my-shop.localhost\n"); n != 1 || strings.Count(c, siteHeader) != 1 {
 		t.Errorf("PHP is told its site's address %d times:\n%s", n, c)
 	}
-	// with several workers, a page goes on to the next when one is gone
-	if several := strings.Count(c, "lb_try_duration"); (several > 0) != (phpWorkers > 1) {
-		t.Errorf("%d workers, and trying the next: %d times", phpWorkers, several)
+	// a page waits for PHP that's just starting (and goes on to the next
+	// worker when one is gone): the shared one, twice, and old
+	if n := strings.Count(c, "lb_try_duration 3s"); n != 3 {
+		t.Errorf("a page waits for PHP %d times, not 3:\n%s", n, c)
+	}
+	// a dev server that isn't running: a page that says so, where the site is
+	// and where it's shared; its looks aren't in the log
+	if n := strings.Count(c, "handle_errors 502 {\n\t\t@page header Accept *text/html*"); n != 2 || strings.Count(c, "log_skip @look") != 2 || strings.Count(c, "rewrite * /down.html") != 2 {
+		t.Errorf("a stopped project says so %d times, not 2:\n%s", n, c)
 	}
 	for _, a := range []struct {
 		port, https int
@@ -425,7 +430,7 @@ func TestApache(t *testing.T) {
 		{Name: "blog", Host: "blog.localhost", Serve: "php", Root: "/dk/www/blog", PHP: "8.4.28", Apache: 3104},
 		{Name: "landing", Host: "landing.localhost", Serve: "static", Root: "/dk/www/landing"},
 	}
-	php := phpWorkerPorts([]string{"8.4.28"})
+	php := phpWorkerPorts([]string{"8.4.28"}, []int{9100, 9101, 9102, 9103})
 	root := "/dk/tools/apache/2.4.71"
 	build := apacheBuild{Program: root + "/bin/httpd.exe", Root: root, Modules: root + "/modules", MimeTypes: root + "/conf/mime.types"}
 	conf := apacheConf(build, "/dk/data/apache", "/dk/logs", sites, php, func(m string) bool { return m != "remoteip" })

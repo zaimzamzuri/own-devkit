@@ -40,6 +40,11 @@ func dropLock(f *os.File, path string) {
 // of its own, so what it starts ends with it.
 func hide(cmd *exec.Cmd) { cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true} }
 
+func listening(port int) bool { return connects(port) }
+
+// keptBack is about Windows' reserved ports.
+func keptBack(port int) bool { return false }
+
 // Batch is for Windows' .cmd and .bat files.
 func Batch(cmd *exec.Cmd) {}
 

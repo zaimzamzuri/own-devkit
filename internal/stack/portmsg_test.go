@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
 )
@@ -71,5 +72,67 @@ func TestPortTakenSaysWhat(t *testing.T) {
 	pg, _ := catalog.Get("postgresql")
 	if got := portHolder(pg); got != "another PostgreSQL, perhaps one that came with another program" {
 		t.Errorf("PostgreSQL: %s", got)
+	}
+}
+
+// The web server's inner ports are ones that nobody has; a shared project
+// whose port another program has by now moves to the next, and says so.
+func TestFreePorts(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	taken := l.Addr().(*net.TCPAddr).Port
+	if freeNow(taken) || !listening(taken) {
+		t.Error("a port something listens on is free")
+	}
+	for _, p := range freePorts(taken, 3) {
+		if p <= taken || listening(p) {
+			t.Error("not free:", p)
+		}
+	}
+	s, err := OpenAt(t.TempDir(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Update(func(st *Settings) {
+		st.Shares = map[string]Share{"shop": {Network: true, Port: taken}, "blog": {Public: true, Port: taken + 1}}
+	})
+	p := s.moveShare("shop")
+	if got := s.Settings().Shares["shop"]; p == taken || p == taken+1 || got.Port != p || !got.Network || s.Settings().Shares["blog"].Port != taken+1 {
+		t.Error("moved to", p, got)
+	}
+	if n := s.TakeNotes(); len(n) != 1 || !strings.Contains(n[0], "shop has a new shared address") || strings.Contains(n[0], "public link") {
+		t.Error(n)
+	}
+	s.moveShare("blog")
+	if n := s.TakeNotes(); len(n) != 1 || !strings.Contains(n[0], "public link again") {
+		t.Error(n)
+	}
+}
+
+// A program that ends as it starts is told at once, with its own last
+// words, also when another one answers on its port.
+func TestComesUp(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	port := l.Addr().(*net.TCPAddr).Port
+	log := filepath.Join(t.TempDir(), "x.log")
+	os.WriteFile(log, []byte("starting\ncould not bind: Address already in use\n"), 0o644)
+	began := time.Now()
+	err = comesUp(context.Background(), "Apache", port, func() bool { return false }, 10*time.Second, log)
+	if err == nil || !strings.Contains(err.Error(), "Apache stopped again as it started") || !strings.Contains(err.Error(), "Address already in use") || time.Since(began) > 2*time.Second {
+		t.Error(time.Since(began), err)
+	}
+	if err := comesUp(context.Background(), "Apache", port, func() bool { return true }, 10*time.Second, log); err != nil {
+		t.Error(err)
+	}
+	l.Close()
+	if err := comesUp(context.Background(), "Apache", port, func() bool { return true }, 300*time.Millisecond, log); err == nil || !strings.Contains(err.Error(), "isn't answering on port") {
+		t.Error(err)
 	}
 }

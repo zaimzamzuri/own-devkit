@@ -32,11 +32,16 @@ const phpWorkers = 4
 // phpProgram is what serves PHP pages: its PID files and logs carry the name.
 const phpProgram = "php-cgi"
 
+// phpWorker is the name of one of a PHP version's workers: its log's and PID file's.
+func phpWorker(version string, worker int) string {
+	return fmt.Sprintf("%s-%s-%d", phpProgram, version, worker)
+}
+
 func (s *Stack) servePHP(version, dir string, worker int, addr string) error {
 	args := append([]string{"-b", addr}, s.phpFirstArgs(dir)...)
 	// PHP_FCGI_MAX_REQUESTS=0: a worker would otherwise quit after 500
 	// requests, with nothing to start it again.
-	return s.spawn(fmt.Sprintf("php-cgi-%s-%d", version, worker), []string{"PHP_FCGI_MAX_REQUESTS=0", "PHPRC=" + dir},
+	return s.spawn(phpWorker(version, worker), []string{"PHP_FCGI_MAX_REQUESTS=0", "PHPRC=" + dir},
 		filepath.Join(dir, "php-cgi.exe"), args...)
 }
 

@@ -2,7 +2,10 @@ package stack
 
 import (
 	"encoding/binary"
+	"errors"
+	"net"
 	"path/filepath"
+	"strconv"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -26,6 +29,10 @@ func listener(port int) (name, more string) {
 		err = windows.QueryFullProcessImageName(h, 0, &b[0], &n)
 		windows.CloseHandle(h)
 		if err == nil {
+			// (written out: it may have been started by a short name, CONFIG~1)
+			if l, err := windows.GetLongPathName(&b[0], &b[0], uint32(len(b))); err == nil && l > 0 && l < uint32(len(b)) {
+				n = l
+			}
 			file := windows.UTF16ToString(b[:n])
 			return filepath.Base(file), file
 		}
@@ -43,6 +50,26 @@ func listener(port int) (name, more string) {
 		}
 	}
 	return "", ""
+}
+
+// listening says whether something listens on 127.0.0.1 at a port. Windows
+// knows at once; a connection to a free port takes a third of a second.
+func listening(port int) bool {
+	if tcpListeners(windows.AF_INET) == nil {
+		return connects(port)
+	}
+	return listenerPID(port) != 0
+}
+
+// keptBack says that Windows lets no program have a port, though nothing
+// listens there: Hyper-V, WSL and Docker reserve ranges of them. It tries the
+// port for a moment, so only a start asks this, never a look at how things are.
+func keptBack(port int) bool {
+	l, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(port))
+	if err == nil {
+		l.Close()
+	}
+	return errors.Is(err, windows.WSAEACCES)
 }
 
 // listenerPID is the process that listens there: on 127.0.0.1 itself, or

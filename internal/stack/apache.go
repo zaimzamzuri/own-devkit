@@ -136,7 +136,6 @@ func apacheConf(a apacheBuild, data, logs string, sites []webSite, workers map[s
 // startApache (re)starts Apache for the PHP projects it serves, before
 // Caddy, which forwards to it.
 func (s *Stack) startApache(sites []webSite, workers map[string][]string) error {
-	s.stopPIDs("apache")
 	n := 0
 	for _, w := range sites {
 		if w.Apache > 0 {
@@ -167,10 +166,15 @@ func (s *Stack) startApache(sites []webSite, workers map[string][]string) error 
 	if err := s.spawn("apache", nil, a.Program, args...); err != nil {
 		return fmt.Errorf("Apache didn't start: %w", err)
 	}
+	return nil
+}
+
+// apacheAnswers waits until Apache answers, when it serves a project.
+func (s *Stack) apacheAnswers(sites []webSite) error {
 	for _, w := range sites {
 		if w.Apache > 0 {
-			if !waitPort(context.Background(), w.Apache, 15*time.Second) {
-				return fmt.Errorf("Apache started but isn't answering on port %d: see %s", w.Apache, filepath.Join(s.Root, "logs", "apache-error.log"))
+			if err := comesUp(context.Background(), "Apache", w.Apache, func() bool { return s.pidAlive("apache") }, 15*time.Second, s.logFile("apache")); err != nil {
+				return fmt.Errorf("the PHP projects can't be shown: %w", err)
 			}
 			break
 		}

@@ -37,7 +37,7 @@ func (s *Stack) ProjectPort(name string) int {
 		taken[p] = true
 	}
 	p := firstProjectPort
-	for taken[p] || listening(p) || listening(p+1) {
+	for taken[p] || !freeNow(p) || !freeNow(p+1) {
 		p += 2
 	}
 	s.Update(func(st *Settings) {
@@ -507,6 +507,9 @@ func procPrefix(name string) string { return "proj-" + siteName(name) + "--" }
 // web server pick up its address.
 func (s *Stack) RunProject(ctx context.Context, in project.Info) error {
 	s.StopProject(in.Name)
+	if p := s.Settings().ProjectPorts[in.Name]; p > 0 && len(in.Dev) > 0 && (listening(p) || listening(p+1)) {
+		s.Update(func(st *Settings) { delete(st.ProjectPorts, in.Name) }) // another program has it by now: the next one, then
+	}
 	for _, c := range in.Dev {
 		cmd, err := s.command(context.Background(), in, c.Args) // (it goes on when ctx ends)
 		if err != nil {
