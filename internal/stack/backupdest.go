@@ -241,10 +241,10 @@ func (s *Stack) sshProgram() (string, error) {
 			return p, nil
 		}
 	}
-	if p, err := exec.LookPath("ssh"); err == nil {
+	if p, err := lookPath("ssh"); err == nil {
 		return p, nil
 	}
-	return "", errors.New("backing up to an SFTP server needs ssh: Windows' OpenSSH (Settings, System, Optional features) or Git in My kit")
+	return "", errors.New("backing up to an SFTP server needs ssh" + whereSSH)
 }
 
 // SFTPPublicKey is the public half of the kit's own SSH key, made the

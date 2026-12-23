@@ -52,7 +52,7 @@ func Signing() bool { return publicKey != nil }
 
 // Formats are the kinds of download OWN DevKit can unpack (stack's
 // installBuild): a build in any other is left out of a signed list.
-var Formats = map[string]bool{"zip": true, "7z": true, "tar.xz": true, "file": true}
+var Formats = map[string]bool{"zip": true, "7z": true, "tar.xz": true, "tar.gz": true, "bz2": true, "file": true}
 
 // Verify checks a tool list's signature (64 raw bytes, Ed25519, over the
 // file exactly as published).
@@ -80,9 +80,9 @@ func generatedAt(s string) (time.Time, bool) {
 
 var hex64 = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
-// usable says whether this OWN DevKit can install a build from a signed
+// Usable says whether this OWN DevKit can install a build from a signed
 // list: a format it unpacks, an https download, a SHA-256 to check it by.
-func usable(b Build) bool {
+func Usable(b Build) bool {
 	if !Formats[b.Format] || b.Version == "" || !hex64.MatchString(b.SHA256) || !strings.HasPrefix(b.URL, "https://") {
 		return false
 	}
@@ -91,7 +91,7 @@ func usable(b Build) bool {
 			return false
 		}
 	}
-	return b.Format != "file" || (b.File != "" && !strings.ContainsAny(b.File, `/\:`))
+	return b.Format != "file" && b.Format != "bz2" || (b.File != "" && !strings.ContainsAny(b.File, `/\:`))
 }
 
 // Merge is base with each known tool's versions from a signed list, where
@@ -105,7 +105,7 @@ func Merge(base, signed Catalog) Catalog {
 	for _, t := range signed.Tools {
 		var vs []Build
 		for _, b := range t.Versions {
-			if usable(b) {
+			if Usable(b) {
 				vs = append(vs, b)
 			}
 		}
@@ -120,7 +120,7 @@ func Merge(base, signed Catalog) Catalog {
 		}
 		out.Tools[i] = t
 	}
-	if c := signed.CACert; c != nil && c.Format == "file" && usable(*c) {
+	if c := signed.CACert; c != nil && c.Format == "file" && Usable(*c) {
 		cc := *c
 		out.CACert = &cc
 	}
@@ -141,6 +141,9 @@ func Accept(data, sig []byte) error {
 	var signed Catalog
 	if err := json.Unmarshal(data, &signed); err != nil {
 		return errors.New("the tool list can't be read: " + err.Error())
+	}
+	if signed.Platform != builtin.Platform {
+		return errors.New("the tool list is for another system")
 	}
 	at, ok := generatedAt(signed.Generated)
 	if !ok {

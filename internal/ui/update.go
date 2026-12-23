@@ -28,6 +28,7 @@ type updateState struct {
 	latest  *update.Release
 	checked time.Time
 	err     string
+	soon    string // a release that's out, while its zip for this system isn't yet
 	// the signed tool list (newer tool versions between releases)
 	toolsChecked time.Time
 	toolsErr     string
@@ -76,6 +77,9 @@ func (s *Server) updateView() map[string]any {
 	if s.upd.err != "" {
 		v["error"] = s.upd.err
 	}
+	if s.upd.soon != "" {
+		v["soon"] = s.upd.soon
+	}
 	if s.upd.latest != nil && update.Newer(s.version, s.upd.latest.Tag) {
 		v["available"] = s.upd.latest
 	}
@@ -98,10 +102,7 @@ func (s *Server) refreshTools(ctx context.Context) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	data, sig, err := update.FetchCatalog(ctx)
-	if err == nil {
-		err = s.stack.KeepCatalog(data, sig)
-	}
+	err := s.stack.FreshList(ctx)
 	if errors.Is(err, catalog.ErrNotNewer) || errors.Is(err, update.ErrNoCatalog) {
 		err = nil
 	}
@@ -125,7 +126,15 @@ func (s *Server) checkNow(ctx context.Context) {
 	rel, err := update.Latest(ctx)
 	s.upd.mu.Lock()
 	defer s.upd.mu.Unlock()
-	s.upd.checked = time.Now()
+	s.upd.checked, s.upd.soon = time.Now(), ""
+	var soon update.NotYet
+	if errors.As(err, &soon) {
+		s.upd.err, s.upd.latest = "", nil
+		if update.Newer(s.version, string(soon)) {
+			s.upd.soon = soon.Error()
+		}
+		return
+	}
 	if err != nil {
 		s.upd.err = err.Error()
 		return
@@ -182,16 +191,19 @@ func (s *Server) updateInstall(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	appDir := filepath.Dir(exe)
+	home, err := update.Home(exe)
+	if err != nil {
+		return nil, err
+	}
 	return s.startJob("own-devkit", "Updating OWN DevKit to "+rel.Version, func(j *job, progress stack.Progress) error {
 		j.Step = "Downloading OWN DevKit " + rel.Version + " from GitHub"
-		dir, err := update.Fetch(context.Background(), *rel, filepath.Join(s.stack.Root, "downloads"), s.stack.Download, progress)
+		dir, err := update.Fetch(s.work, *rel, filepath.Join(s.stack.Root, "downloads"), s.stack.Download, progress)
 		if err != nil {
 			return err
 		}
 		defer os.RemoveAll(dir)
 		j.Step = "Putting it in place"
-		if err := update.Swap(dir, appDir); err != nil {
+		if err := update.Swap(dir, home); err != nil {
 			return err
 		}
 		// own.exe on PATH (bin\own.exe) is refreshed by the new program.

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -54,6 +55,8 @@ type Info struct {
 	Database string   `json:"database,omitempty"`
 	DBTool   string   `json:"dbTool,omitempty"`
 	Notes    []string `json:"notes,omitempty"`
+	// Twin is another project whose folder makes the same address, and has it.
+	Twin string `json:"twin,omitempty"`
 	// Env is what its commands are told besides; {dbhost} is the
 	// database server's 127.0.0.1:port.
 	Env map[string]string `json:"env,omitempty"`
@@ -85,8 +88,11 @@ func Detect(dir string) Info {
 			in.Root = filepath.Join(dir, "public") // served from public/, as most PHP apps are
 		}
 		in.Needs = []Need{{Tool: "php"}}
-	case has("index.html"):
+	case has("index.html") || has("public/index.html"):
 		in.Kind, in.Title, in.Serve, in.Root = "static", "Static site", "static", dir
+		if !has("index.html") {
+			in.Root = filepath.Join(dir, "public")
+		}
 	default:
 		in.Kind, in.Title = "folder", "A folder"
 		if empty(dir) {
@@ -250,7 +256,7 @@ func phpProject(dir string, in *Info, has func(string) bool) {
 		pm := packageManager(dir, p)
 		in.Needs = append(in.Needs, Need{Tool: "node", Min: minLine(p.Engines["node"])})
 		if p.hasDeps() {
-			in.Setup = append(in.Setup, Command{Name: "packages", Args: []string{pm, "install"}, Show: pm + " install", Unless: "node_modules"})
+			in.Setup = append(in.Setup, Command{Name: "packages", Args: installPackages(pm), Show: pm + " install", Unless: "node_modules"})
 		}
 		if dev := p.Scripts["dev"]; strings.Contains(dev, "vite") {
 			in.Dev = append(in.Dev, Command{Name: "vite", Args: runScript(pm, "dev", "--port", "{port2}"), Show: pm + " run dev"})
@@ -364,11 +370,23 @@ func packageManager(dir string, p packageFile) string {
 	return "npm"
 }
 
-// runScript runs a package.json script with extra arguments: npm and pnpm
-// need "--" before them, yarn and bun don't.
+// installPackages is a package manager's install. pnpm 11 and newer stop
+// with an error when a package has a build script nobody said yes to; the
+// project runs without it more often than not, so here it's left out and
+// said in the log, as older ones do.
+func installPackages(pm string) []string {
+	if pm == "pnpm" {
+		return []string{pm, "install", "--config.strict-dep-builds=false"}
+	}
+	return []string{pm, "install"}
+}
+
+// runScript runs a package.json script with extra arguments. npm needs "--"
+// before them; the others would hand that to the script too, and Next.js,
+// say, wouldn't start with it.
 func runScript(pm, script string, extra ...string) []string {
 	args := []string{pm, "run", script}
-	if len(extra) > 0 && (pm == "npm" || pm == "pnpm") {
+	if len(extra) > 0 && pm == "npm" {
 		args = append(args, "--")
 	}
 	return append(args, extra...)
@@ -384,7 +402,7 @@ func nodeProject(dir string, in *Info, has func(string) bool) {
 		in.Needs = append(in.Needs, Need{Tool: "bun"})
 	}
 	if p.hasDeps() {
-		in.Setup = []Command{{Name: "install", Args: []string{pm, "install"}, Show: pm + " install", Unless: "node_modules"}}
+		in.Setup = []Command{{Name: "install", Args: installPackages(pm), Show: pm + " install", Unless: "node_modules"}}
 	}
 	dev := p.Scripts["dev"]
 	script := "dev"
@@ -534,7 +552,14 @@ func rubyProject(dir string, in *Info, has func(string) bool) {
 		}
 		in.Dev = []Command{{Name: "web", Args: []string{"bundle", "exec", "rackup", "-p", "{port}", "-o", "127.0.0.1"}, Show: "bundle exec rackup", Serves: true}}
 	}
-	if in.Kind == "rails" || rubyCompiles(readAll(filepath.Join(dir, "Gemfile.lock"))) {
+	compiles := in.Kind == "rails" || rubyCompiles(readAll(filepath.Join(dir, "Gemfile.lock")))
+	switch {
+	case runtime.GOOS == "darwin":
+		in.Notes = append(in.Notes, "OWN DevKit has no Ruby for Macs yet, so it uses the one you've installed.")
+		if compiles {
+			in.Notes = append(in.Notes, "Gems with C code in them are compiled with Apple's command line tools (xcode-select --install, in Terminal).")
+		}
+	case compiles:
 		in.Needs = append(in.Needs, Need{Tool: "msys2"})
 		in.Notes = append(in.Notes, "Gems with C code in them are compiled with MSYS2's compilers, which OWN DevKit adds once (about 1 GB).")
 	}
@@ -595,12 +620,20 @@ func goProject(dir string, in *Info) {
 
 // ---- several
 
+// Folder says whether something in the projects folder is a project: a folder
+// that isn't hidden. A Mac takes line breaks and \ in a name, which would end
+// up as settings of their own in the web server's: those are left alone.
+func Folder(e os.DirEntry) bool {
+	return e.IsDir() && !strings.HasPrefix(e.Name(), ".") &&
+		!strings.ContainsFunc(e.Name(), func(r rune) bool { return r < ' ' || r == '\\' || r == 0x7f })
+}
+
 // Scan reads every project in the projects folder, sorted by name.
 func Scan(root string) []Info {
 	entries, _ := os.ReadDir(root)
 	var out []Info
 	for _, e := range entries {
-		if e.IsDir() && !strings.HasPrefix(e.Name(), ".") {
+		if Folder(e) {
 			out = append(out, Detect(filepath.Join(root, e.Name())))
 		}
 	}

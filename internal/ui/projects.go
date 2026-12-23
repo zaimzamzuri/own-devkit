@@ -5,12 +5,11 @@ package ui
 // and Pulse.
 
 import (
-	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -50,7 +49,7 @@ func (s *Server) listProjects(r *http.Request) (any, error) {
 	for _, in := range s.stack.ScanProjects() {
 		c := projectCard{Info: in, State: s.stack.ProjectStatus(in), Git: s.stack.Git(in.Dir), Versions: map[string]string{},
 			Network: set.Shares[in.Name].Network, Public: set.Shares[in.Name].Public, Publish: set.Publish[in.Name].Domain}
-		if in.Serve != "" || in.Kind == "folder" {
+		if in.Twin == "" && (in.Serve != "" || in.Kind == "folder") {
 			c.URL = s.stack.SiteURL(in.Name)
 		}
 		env, _, _ := s.stack.Env(in.Dir)
@@ -88,9 +87,6 @@ func (s *Server) info(name string) (project.Info, error) {
 	if err != nil {
 		return project.Info{}, err
 	}
-	if _, err := os.Stat(dir); err != nil {
-		return project.Info{}, fmt.Errorf("there's no project called %s", name)
-	}
 	return s.stack.DetectProject(dir), nil
 }
 
@@ -115,7 +111,7 @@ func (s *Server) prepareAndRun(j *job, in project.Info, progress stack.Progress)
 		j.Step, j.Done, j.Total = t, 0, 0
 		s.mu.Unlock()
 	}
-	ctx := context.Background()
+	ctx := s.work
 	if err := s.stack.Prepare(ctx, in, step, progress); err != nil {
 		return err
 	}
@@ -170,7 +166,7 @@ func (s *Server) setShare(r *http.Request) (any, error) {
 		title = "Getting a public link for " + in.Name
 	}
 	return s.startJob("share:"+in.Name, title, func(j *job, progress stack.Progress) error {
-		return s.stack.SetShare(context.Background(), in.Name, a.Network, a.Public, progress)
+		return s.stack.SetShare(s.work, in.Name, a.Network, a.Public, progress)
 	})
 }
 
@@ -185,15 +181,15 @@ func (s *Server) cloneProject(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := os.Stat(s.stack.ProjectDir(name)); err == nil {
-		return nil, fmt.Errorf("there's already a project called %s", name)
+	if _, err := s.newProjectDir(name); err != nil {
+		return nil, err
 	}
 	return s.startJob("project:"+name, "Cloning "+name, func(j *job, progress stack.Progress) error {
-		ctx := context.Background()
+		ctx := s.work
 		if s.stack.Active("git") == "" {
 			if t, err := catalog.Get("git"); err == nil {
 				j.Step = "Getting Git"
-				if err := s.stack.Install(ctx, t, mustNewest(t), progress); err != nil {
+				if _, err := s.stack.Install(ctx, t, mustNewest(t), progress); err != nil {
 					return err
 				}
 			}
@@ -218,20 +214,22 @@ var templates = map[string]struct {
 	needs []project.Need
 	// args, run in the projects folder; NAME is the new project's name.
 	args [][]string
+	// fills is the folder of packages they fill (see project.Command.Unless).
+	fills string
 }{
-	"laravel": {"Laravel", []project.Need{{Tool: "php", Min: "8.2"}, {Tool: "composer"}}, [][]string{{"composer", "create-project", "laravel/laravel", "NAME", "--no-interaction"}}},
-	"next":    {"Next.js", []project.Need{{Tool: "node", Min: "20"}}, [][]string{{"npx", "--yes", "create-next-app@latest", "NAME", "--yes", "--use-npm"}}},
-	"django":  {"Django", []project.Need{{Tool: "python"}}, nil},
+	"laravel": {"Laravel", []project.Need{{Tool: "php", Min: "8.2"}, {Tool: "composer"}}, [][]string{{"composer", "create-project", "laravel/laravel", "NAME", "--no-interaction"}}, "vendor"},
+	"next":    {"Next.js", []project.Need{{Tool: "node", Min: "20"}}, [][]string{{"npx", "--yes", "create-next-app@latest", "NAME", "--yes", "--use-npm"}}, "node_modules"},
+	"django":  {"Django", []project.Need{{Tool: "python"}}, nil, ""},
 	// Rails' generator compiles gems (MSYS2) and starts a Git repository,
 	// whose .gitignore keeps config/master.key out of it. Rails' own
 	// defaults: --skip-kamal would also comment out config/database.yml's
 	// production databases, so the app couldn't be published. (Its Kamal
 	// step fails on Windows with Ruby 4.0, net-ssh wanting fiddle, but
 	// rails new carries on and the app runs.)
-	"rails":     {"Rails", []project.Need{{Tool: "ruby"}, {Tool: "msys2"}, {Tool: "git"}}, [][]string{{"gem", "install", "rails", "--no-document"}, {"rails", "new", "NAME"}}},
-	"go":        {"Go", []project.Need{{Tool: "go"}}, nil},
-	"wordpress": {"WordPress", []project.Need{{Tool: "php"}, {Tool: "mariadb"}}, nil},
-	"venturi":   {"Venturi", []project.Need{{Tool: "php", Min: "8.3"}, {Tool: "mariadb"}}, nil},
+	"rails":     {"Rails", []project.Need{{Tool: "ruby"}, {Tool: "msys2"}, {Tool: "git"}}, [][]string{{"gem", "install", "rails", "--no-document"}, {"rails", "new", "NAME"}}, ""},
+	"go":        {"Go", []project.Need{{Tool: "go"}}, nil, ""},
+	"wordpress": {"WordPress", []project.Need{{Tool: "php"}, {Tool: "mariadb"}}, nil, ""},
+	"venturi":   {"Venturi", []project.Need{{Tool: "php", Min: "8.3"}, {Tool: "mariadb"}}, nil, ""},
 }
 
 func (s *Server) templateProject(r *http.Request) (any, error) {
@@ -243,16 +241,23 @@ func (s *Server) templateProject(r *http.Request) (any, error) {
 	if !ok {
 		return nil, errors.New("pick a template")
 	}
-	dir, err := s.projectDir(strings.TrimSpace(a.Name))
+	dir, err := s.newProjectDir(a.Name)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := os.Stat(dir); err == nil {
-		return nil, errors.New("there's already a project called " + filepath.Base(dir))
-	}
 	name := filepath.Base(dir)
-	return s.startJob("project:"+name, "Making "+name+" ("+tpl.title+")", func(j *job, progress stack.Progress) error {
-		ctx := context.Background()
+	return s.startJob("project:"+name, "Making "+name+" ("+tpl.title+")", func(j *job, progress stack.Progress) (err error) {
+		defer func() {
+			if err == nil {
+				return
+			}
+			// what was cut short is finished by Run; with no project in it yet,
+			// the folder goes, and its name is free again
+			if k := project.Detect(dir).Kind; k == "folder" || k == "empty" {
+				os.RemoveAll(dir)
+			}
+		}()
+		ctx := s.work
 		root := s.stack.Settings().Projects
 		os.MkdirAll(root, 0o755)
 		// the tools it needs, in a stand-in project in the projects folder
@@ -292,10 +297,7 @@ func (s *Server) templateProject(r *http.Request) (any, error) {
 				return err
 			}
 		case "go":
-			os.MkdirAll(dir, 0o755)
-			mod := "example.com/" + siteModule(name)
-			os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module "+mod+"\n\ngo 1.26\n"), 0o644)
-			os.WriteFile(filepath.Join(dir, "main.go"), []byte(goHello), 0o644)
+			newGo(dir, name)
 		default:
 			for _, args := range tpl.args {
 				full := make([]string, len(args))
@@ -303,7 +305,12 @@ func (s *Server) templateProject(r *http.Request) (any, error) {
 					full[i] = strings.ReplaceAll(x, "NAME", name)
 				}
 				j.Step = strings.Join(full, " ")
-				if err := s.stack.RunIn(ctx, project.Info{Name: name, Dir: root}, project.Command{Show: j.Step, Args: full}); err != nil {
+				if err := s.stack.RunIn(ctx, project.Info{Name: name, Dir: root}, project.Command{Show: j.Step, Args: full, Unless: tpl.fills}); err != nil {
+					return err
+				}
+			}
+			if a.Template == "laravel" {
+				if err := s.stack.NewLaravel(dir); err != nil {
 					return err
 				}
 			}
@@ -326,6 +333,12 @@ func siteModule(name string) string {
 		return "app"
 	}
 	return strings.TrimRight(b.String(), "_")
+}
+
+func newGo(dir, name string) {
+	os.MkdirAll(dir, 0o755)
+	os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/"+siteModule(name)+"\n\ngo 1.26\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "main.go"), []byte(goHello), 0o644)
 }
 
 const goHello = `package main
@@ -355,10 +368,12 @@ func (s *Server) pulse(r *http.Request) (any, error) {
 	return s.stack.Pulse().Since(since), nil
 }
 
-// SetDark tells the window to draw its title bar dark or light; the app
-// sets it. Mica: the window is Windows 11's Mica, so the page lets it show.
+// SetLook tells the window around the page what the page wears, so its title
+// bar matches: the look the owner picked ("light", "dark", or "" to follow
+// the system), and whether that's dark now. The app sets it. Mica: the
+// window is Windows 11's Mica, so the page lets it show.
 var (
-	SetDark func(bool)
+	SetLook func(look string, dark bool)
 	Mica    bool
 )
 
@@ -375,12 +390,23 @@ func (s *Server) kitRoutes(api func(string, func(*http.Request) (any, error))) {
 		return nil, s.stack.SetGitIdentity(strings.TrimSpace(a.Name), strings.TrimSpace(a.Email))
 	})
 	api("POST /api/window", func(r *http.Request) (any, error) {
-		var a struct{ Dark bool }
+		var a struct {
+			Look *string // a new choice, which is kept
+			Dark bool
+		}
 		if err := decode(r, &a); err != nil {
 			return nil, err
 		}
-		if SetDark != nil {
-			SetDark(a.Dark)
+		if a.Look != nil {
+			if !slices.Contains([]string{"", "light", "dark"}, *a.Look) {
+				return nil, errors.New("pick light, dark or automatic")
+			}
+			if err := s.stack.Update(func(st *stack.Settings) { st.Look = *a.Look }); err != nil {
+				return nil, err
+			}
+		}
+		if SetLook != nil {
+			SetLook(s.stack.Settings().Look, a.Dark)
 		}
 		return nil, nil
 	})

@@ -16,8 +16,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
 	"github.com/zaimzamzuri/own-devkit/internal/project"
@@ -37,7 +39,7 @@ func (s *Stack) ProjectPort(name string) int {
 		taken[p] = true
 	}
 	p := firstProjectPort
-	for taken[p] || listening(p) || listening(p+1) {
+	for taken[p] || !freeNow(p) || !freeNow(p+1) {
 		p += 2
 	}
 	s.Update(func(st *Settings) {
@@ -102,10 +104,8 @@ func (s *Stack) ensureTool(ctx context.Context, t catalog.Tool, min string, prog
 	if pick == nil {
 		return "", fmt.Errorf("it needs %s %s or newer, and OWN DevKit's newest is older", t.Title, min)
 	}
-	if err := s.Install(ctx, t, *pick, progress); err != nil {
-		return "", err
-	}
-	return pick.Version, nil
+	b, err := s.Install(ctx, t, *pick, progress)
+	return b.Version, err
 }
 
 // pin keeps the version a project uses when it isn't the one in use.
@@ -130,7 +130,10 @@ func (s *Stack) pin(project, tool, version string) {
 func (s *Stack) Prepare(ctx context.Context, in project.Info, step func(string), progress Progress) error {
 	for _, n := range in.Needs {
 		t, err := catalog.Get(n.Tool)
-		if err != nil {
+		if err != nil { // not in this system's kit: the person's own will do
+			if _, err := lookPath(n.Tool); err != nil {
+				return errNotHere(n.Tool)
+			}
 			continue
 		}
 		if v := s.versionFor(t.Name, in.Dir); v != "" && atLeast(v, n.Min) {
@@ -175,11 +178,31 @@ func (s *Stack) Prepare(ctx context.Context, in project.Info, step func(string),
 	return nil
 }
 
+// errNotHere is for a project that needs a tool the kit doesn't have on
+// this system.
+func errNotHere(tool string) error {
+	name := map[string]string{"ruby": "Ruby", "msys2": "MSYS2"}[tool]
+	if name == "" {
+		name = tool
+	}
+	return fmt.Errorf("it needs %[1]s, which OWN DevKit doesn't bring to %[2]s yet. Install %[1]s yourself, and OWN DevKit uses yours", name, systemName)
+}
+
 func (s *Stack) markerDir(name string) string {
 	return filepath.Join(s.DataDir("projects"), siteName(name))
 }
 
+// begun is there from when a setup step's command begins until it has done
+// its work. One that was cut short (OWN DevKit quit, the connection broke) is
+// done again, though the folder that tells it's done is there.
+func (s *Stack) begun(name, unless string) string {
+	return filepath.Join(s.markerDir(name), "begun-"+strings.ReplaceAll(unless, "/", "-"))
+}
+
 func (s *Stack) stepDone(in project.Info, c project.Command) bool {
+	if c.Unless != "" && fileExists(s.begun(in.Name, c.Unless)) {
+		return false
+	}
 	switch c.Unless {
 	case "":
 		return false
@@ -189,6 +212,13 @@ func (s *Stack) stepDone(in project.Info, c project.Command) bool {
 		return fileExists(filepath.Join(s.markerDir(in.Name), c.Unless))
 	}
 	return fileExists(filepath.Join(in.Dir, filepath.FromSlash(c.Unless)))
+}
+
+// writeIfNew writes a text file, unless it says that already.
+func writeIfNew(path, text string) {
+	if readFile(path) != text {
+		os.WriteFile(path, []byte(text), 0o644)
+	}
 }
 
 func readFile(p string) string {
@@ -204,7 +234,8 @@ func (s *Stack) ProjectEnv(in project.Info) ([]string, error) {
 		return nil, err
 	}
 	port := s.ProjectPort(in.Name)
-	extra := []string{"PORT=" + strconv.Itoa(port), "BROWSER=none"}
+	extra := []string{"PORT=" + strconv.Itoa(port), "BROWSER=none",
+		"COREPACK_ENABLE_AUTO_PIN=0", "COREPACK_ENABLE_DOWNLOAD_PROMPT=0"} // package.json stays as it is, and nothing asks
 	dbhost := ""
 	if t, err := catalog.Get(in.DBTool); err == nil && t.Service != nil {
 		dbhost = "127.0.0.1:" + strconv.Itoa(s.portOf(t))
@@ -253,7 +284,7 @@ func lookPathIn(env []string, name string) (string, error) {
 	for _, dir := range filepath.SplitList(path) {
 		for _, x := range exts {
 			p := filepath.Join(dir, name+x)
-			if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			if st, err := os.Stat(p); err == nil && !st.IsDir() && usable(p) {
 				return p, nil
 			}
 		}
@@ -270,27 +301,65 @@ func (s *Stack) command(ctx context.Context, in project.Info, args []string) (*e
 	args = s.expand(in, args)
 	prog, err := lookPathIn(env, args[0])
 	if err != nil && (args[0] == "pnpm" || args[0] == "yarn") {
-		// Node.js brings them through Corepack.
-		if cp, cerr := lookPathIn(env, "corepack"); cerr == nil {
-			c := exec.CommandContext(ctx, cp, "enable")
-			c.Env = env
-			hide(c)
-			c.Run()
-			prog, err = lookPathIn(env, args[0])
+		if cerr := s.enableCorepack(ctx, in, env); cerr != nil {
+			return nil, fmt.Errorf("%s couldn't be added: %w", args[0], cerr)
 		}
+		prog, err = lookPathIn(env, args[0])
 	}
 	if err != nil {
 		return nil, err
 	}
-	var cmd *exec.Cmd
-	if ctx != nil {
-		cmd = exec.CommandContext(ctx, prog, args[1:]...)
-	} else {
-		cmd = exec.Command(prog, args[1:]...)
-	}
-	cmd.Dir, cmd.Env = in.Dir, env
+	cmd := exec.CommandContext(ctx, prog, args[1:]...)
+	cmd.Dir, cmd.Env = in.Dir, s.rubyEnv(prog, env)
 	hide(cmd)
 	return cmd, nil
+}
+
+// enableCorepack puts pnpm and yarn beside the kit's Node.js that a project
+// uses. They're Corepack's, which gets the version the project's
+// package.json asks for, or else the newest. Node.js itself brought Corepack
+// up to version 24; a newer one gets it with npm, the first time.
+func (s *Stack) enableCorepack(ctx context.Context, in project.Info, env []string) error {
+	node, err := lookPathIn(env, "node")
+	if err != nil {
+		return err
+	}
+	dir := filepath.Dir(node)
+	if exeSuffix == "" {
+		dir = filepath.Dir(dir) // it's in bin there
+	}
+	if !strings.HasPrefix(dir, filepath.Join(s.Root, "tools")) {
+		return errors.New("add Node.js to your kit first") // not into someone's own
+	}
+	done, err := s.alone(ctx, "corepack", nil)
+	if err != nil {
+		return err
+	}
+	defer done()
+	run := func(name string, args ...string) error {
+		prog, err := lookPathIn(env, name)
+		if err != nil {
+			return err
+		}
+		cmd := exec.CommandContext(ctx, prog, args...)
+		cmd.Dir, cmd.Env = in.Dir, env
+		hide(cmd)
+		out, err := cmd.CombinedOutput()
+		if log, e := os.OpenFile(s.projectLog(in.Name, ""), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); e == nil {
+			fmt.Fprintf(log, "\n$ %s %s\n%s", name, strings.Join(args, " "), out)
+			log.Close()
+		}
+		if err != nil {
+			return fmt.Errorf("%v: %s", err, lastLines(string(out), 3))
+		}
+		return nil
+	}
+	if _, err := lookPathIn(env, "corepack"); err != nil {
+		if err := run("npm", "install", "--global", "--prefix", dir, "corepack"); err != nil {
+			return err
+		}
+	}
+	return run("corepack", "enable")
 }
 
 // projectLog is the log of a project's setup, or of one of its commands.
@@ -323,14 +392,19 @@ func (s *Stack) runStep(ctx context.Context, in project.Info, c project.Command)
 	}
 	fmt.Fprintf(log, "\n$ %s\n", c.Show)
 	cmd.Stdout, cmd.Stderr = log, log
+	begun := s.begun(in.Name, c.Unless)
+	if c.Unless != "" {
+		os.MkdirAll(filepath.Dir(begun), 0o755)
+		os.WriteFile(begun, nil, 0o644)
+	}
 	err = cmd.Run()
 	log.Close()
 	if err != nil {
 		return fmt.Errorf("%v: %s", err, lastLines(tail(s.projectLog(in.Name, ""), 4096), 3))
 	}
+	os.Remove(begun)
 	switch c.Unless {
 	case "migrated", "bundled":
-		os.MkdirAll(s.markerDir(in.Name), 0o755)
 		os.WriteFile(filepath.Join(s.markerDir(in.Name), c.Unless), nil, 0o644)
 	case ".venv/.own-installed":
 		os.WriteFile(filepath.Join(in.Dir, ".venv", ".own-installed"), nil, 0o644)
@@ -358,7 +432,21 @@ func tail(path string, n int64) string {
 // copyEnv makes .env from .env.example, pointed at OWN DevKit's database,
 // mail catcher and the project's own address.
 func (s *Stack) copyEnv(in project.Info) error {
-	text := readFile(filepath.Join(in.Dir, ".env.example"))
+	return s.kitsEnv(in, readFile(filepath.Join(in.Dir, ".env.example")))
+}
+
+// NewLaravel does the same for a Laravel project just made, whose .env is
+// Laravel's own: its address would be http://localhost:8000, and uploads and
+// links in emails are named after that.
+func (s *Stack) NewLaravel(dir string) error {
+	text := readFile(filepath.Join(dir, ".env"))
+	if text == "" {
+		return nil
+	}
+	return s.kitsEnv(s.DetectProject(dir), text)
+}
+
+func (s *Stack) kitsEnv(in project.Info, text string) error {
 	set := map[string]string{"APP_URL": s.SiteURL(in.Name)}
 	if t, err := catalog.Get(in.DBTool); err == nil && t.Service != nil {
 		user := "root"
@@ -416,11 +504,7 @@ func (s *Stack) createDatabase(ctx context.Context, tool, name string) error {
 	port := strconv.Itoa(s.portOf(t))
 	switch tool {
 	case "mariadb", "mysql":
-		client := filepath.Join(bin, "mariadb"+exeSuffix)
-		if !fileExists(client) {
-			client = filepath.Join(bin, "mysql"+exeSuffix)
-		}
-		return s.run(ctx, tool, client, "-u", "root", "-h", "127.0.0.1", "-P", port, "-e",
+		return s.run(ctx, tool, s.sqlClient(tool), "-u", "root", "-h", "127.0.0.1", "-P", port, "-e",
 			"CREATE DATABASE IF NOT EXISTS `"+name+"` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci")
 	case "postgresql":
 		out, _ := exec.CommandContext(ctx, filepath.Join(bin, "psql"+exeSuffix), "-U", "postgres", "-h", "127.0.0.1", "-p", port, "-d", "postgres", "-tAc",
@@ -439,9 +523,15 @@ func procPrefix(name string) string { return "proj-" + siteName(name) + "--" }
 // RunProject starts a project's dev servers (after Prepare), then has the
 // web server pick up its address.
 func (s *Stack) RunProject(ctx context.Context, in project.Info) error {
+	if in.Twin != "" {
+		return SameAddress(in.Name, in.Twin)
+	}
 	s.StopProject(in.Name)
+	if p := s.Settings().ProjectPorts[in.Name]; p > 0 && len(in.Dev) > 0 && !(freeNow(p) && freeNow(p+1)) {
+		s.Update(func(st *Settings) { delete(st.ProjectPorts, in.Name) }) // another program has it by now: the next one, then
+	}
 	for _, c := range in.Dev {
-		cmd, err := s.command(nil, in, c.Args)
+		cmd, err := s.command(context.Background(), in, c.Args) // (it goes on when ctx ends)
 		if err != nil {
 			return err
 		}
@@ -450,8 +540,37 @@ func (s *Stack) RunProject(ctx context.Context, in project.Info) error {
 		}
 	}
 	if in.Serve != "" {
-		return s.RefreshWeb(ctx)
+		if err := s.RefreshWeb(ctx); err != nil {
+			return err
+		}
 	}
+	return s.answers(ctx, in, 30*time.Second)
+}
+
+// answers waits until a project's own server does, for wait at most, so that
+// it's only said to run when it does. One that ended instead is an error.
+func (s *Stack) answers(ctx context.Context, in project.Info, wait time.Duration) error {
+	i := slices.IndexFunc(in.Dev, func(c project.Command) bool { return c.Serves })
+	if i < 0 {
+		return nil
+	}
+	c, port := in.Dev[i], s.ProjectPort(in.Name)
+	seen := time.Now() // when it was last there
+	for end := seen.Add(wait); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+		if ctx.Err() != nil || listening(port) {
+			return nil
+		}
+		if s.pidAlive(procPrefix(in.Name) + c.Name) {
+			seen = time.Now()
+		} else if time.Since(seen) > time.Second { // (one that only starts a server ends just before that answers)
+			return fmt.Errorf("%s started, but ended again: its log says why", c.Show)
+		}
+	}
+	say := fmt.Sprintf("%s runs, but nothing answers on port %d yet.", c.Show, port)
+	if !strings.Contains(strings.Join(c.Args, " "), "{port}") {
+		say += " It's given that port in PORT: a server that uses another one can't open at its .localhost address."
+	}
+	s.note(say)
 	return nil
 }
 
@@ -473,11 +592,13 @@ type ProjectState struct {
 	Port    int         `json:"port,omitempty"`
 	// Pending are its setup steps still to do.
 	Pending []string `json:"pending,omitempty"`
+	// Cut: its database's last pull was cut short; saved here is how it was.
+	Cut string `json:"cut,omitempty"`
 }
 
 // ProjectStatus says what of a project runs.
 func (s *Stack) ProjectStatus(in project.Info) ProjectState {
-	st := ProjectState{Procs: []ProcState{}}
+	st := ProjectState{Procs: []ProcState{}, Cut: s.cutShort(in.DBTool, in.Database)}
 	for _, c := range in.Dev {
 		p := ProcState{Name: c.Name, Show: c.Show, Serves: c.Serves, Running: s.pidAlive(procPrefix(in.Name) + c.Name)}
 		st.Running = st.Running || p.Running
@@ -500,12 +621,7 @@ func (s *Stack) ProjectStatus(in project.Info) ProjectState {
 }
 
 func (s *Stack) pidAlive(name string) bool {
-	b, err := os.ReadFile(filepath.Join(s.Root, "run", name+".pid"))
-	if err != nil {
-		return false
-	}
-	pid, err := strconv.Atoi(strings.TrimSpace(string(b)))
-	return err == nil && pid > 0 && alive(pid)
+	return livePID(filepath.Join(s.Root, "run", name+".pid")) != 0
 }
 
 // spawnCmd starts a prepared command in the background, its output in a
@@ -521,9 +637,8 @@ func (s *Stack) spawnCmd(name, logPath string, cmd *exec.Cmd, show string) error
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	pid := cmd.Process.Pid
-	cmd.Process.Release()
-	return os.WriteFile(filepath.Join(s.Root, "run", name+".pid"), []byte(strconv.Itoa(pid)), 0o644)
+	defer detach(cmd)
+	return s.keepPID(name, cmd.Process.Pid)
 }
 
 // ProjectLog is the end of a project's logs: its setup, then each command.

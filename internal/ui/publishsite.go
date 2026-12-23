@@ -36,7 +36,7 @@ func (s *Server) publishStaging(r *http.Request) (any, error) {
 		return nil, err
 	}
 	return s.startJob("publish:"+in.Name, "Making a staging copy for "+in.Name, func(j *job, _ stack.Progress) error {
-		made, err := s.stack.MakeStaging(context.Background(), in.Name, a.Domain, a.Link, func(t string) {
+		made, err := s.stack.MakeStaging(s.work, in.Name, a.Domain, a.Link, func(t string) {
 			s.mu.Lock()
 			j.Step = t
 			s.mu.Unlock()
@@ -66,7 +66,7 @@ func (s *Server) publishStagingPush(r *http.Request) (any, error) {
 		return nil, errors.New("choose what to push: its files, its databases, or both")
 	}
 	return s.startJob("publish:"+in.Name, "Pushing "+in.Name+"'s staging copy to the live site", func(j *job, _ stack.Progress) error {
-		note, err := s.stack.PushStaging(context.Background(), in.Name, a.Files, a.Database, func(t string) {
+		note, err := s.stack.PushStaging(s.work, in.Name, a.Files, a.Database, func(t string) {
 			s.mu.Lock()
 			j.Step = t
 			s.mu.Unlock()
@@ -107,7 +107,7 @@ func (s *Server) publishMake(r *http.Request) (any, error) {
 		return nil, errors.New("give the site's domain, such as shop.example.com")
 	}
 	return s.startJob("publish:"+in.Name, "Making "+a.Domain+" for "+in.Name, func(j *job, _ stack.Progress) error {
-		made, err := s.stack.MakeSite(context.Background(), in.Name, a.Server, a.Domain, func(t string) {
+		made, err := s.stack.MakeSite(s.work, in.Name, a.Server, a.Domain, func(t string) {
 			s.mu.Lock()
 			j.Step = t
 			s.mu.Unlock()
@@ -152,7 +152,7 @@ func (s *Server) publishDatabaseRun(r *http.Request) (any, error) {
 		return nil, errors.New("pull or push")
 	}
 	return s.startJob("publish:"+in.Name, title, func(j *job, _ stack.Progress) error {
-		note, err := run(context.Background(), in.Name, func(t string) {
+		note, err := run(s.work, in.Name, func(t string) {
 			s.mu.Lock()
 			j.Step = t
 			s.mu.Unlock()

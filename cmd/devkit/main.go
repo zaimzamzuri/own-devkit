@@ -22,7 +22,6 @@ import (
 	"github.com/jchv/go-webview2"
 	"golang.org/x/sys/windows"
 
-	"github.com/zaimzamzuri/own-devkit/internal/catalog"
 	"github.com/zaimzamzuri/own-devkit/internal/stack"
 	"github.com/zaimzamzuri/own-devkit/internal/ui"
 	"github.com/zaimzamzuri/own-devkit/internal/update"
@@ -102,8 +101,14 @@ func main() {
 	trayOn := func() bool { return !st.Settings().NoTray }
 	t.show(trayOn())
 	ui.SetTray = t.show
+	ui.Quit = d.quit
+	// Quitting leaves what runs running, but not on a drive: that's about to
+	// be unplugged. The tray icon goes when it's safe to.
+	again := false
+	defer func() { ui.Leave(st.OnDrive && !again) }()
 	// After an update: the new program starts, and this one quits.
 	ui.Restart = func() {
+		again = true
 		windows.CloseHandle(mutex)
 		if err := exec.Command(exe, "--updated").Start(); err != nil {
 			message("OWN DevKit is updated. Open it again to use the new version.")
@@ -198,9 +203,10 @@ func (d *desktop) window() bool {
 		return false
 	}
 	hwnd := uintptr(w.Window())
-	styleWindow(hwnd, mica, true)
+	look := d.st.Settings().Look
+	styleWindow(hwnd, mica, look == "dark" || look == "" && systemDark())
 	ui.Mica = mica
-	ui.SetDark = func(dark bool) { w.Dispatch(func() { setDarkTitle(hwnd, dark) }) }
+	ui.SetLook = func(_ string, dark bool) { w.Dispatch(func() { setDarkTitle(hwnd, dark) }) }
 	w.SetSize(int(width), int(height), webview2.HintNone)
 	w.Navigate(d.url)
 	d.mu.Lock()
@@ -210,19 +216,9 @@ func (d *desktop) window() bool {
 	d.mu.Lock()
 	d.w = nil
 	d.mu.Unlock()
-	ui.SetDark = func(bool) {}
+	ui.SetLook = nil
 	w.Destroy()
 	return true
-}
-
-// autostart starts the services the owner asked to start with the app.
-func autostart(ctx context.Context, st *stack.Stack) {
-	auto := st.Settings().Autostart
-	for _, t := range catalog.All().Tools {
-		if t.Service != nil && auto[t.Name] && st.Active(t.Name) != "" && !st.State(t).Running {
-			st.Start(ctx, t)
-		}
-	}
 }
 
 var (

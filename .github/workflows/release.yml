@@ -1,11 +1,25 @@
 name: Release
+# A tag makes a release: OWN DevKit for Windows and for Macs, built side by
+# side and published together. GitHub has few Macs, so if theirs fails or
+# never gets one, the release goes out without it (OWN DevKit on a Mac says
+# it follows), and this run fails to say so. again.yml then tries it again,
+# and the Mac app is added to the release. By hand, with a tag, it does that
+# too.
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Build the Mac app of this release (such as v0.22.0) and add it
+        required: true
 permissions:
-  contents: write
+  contents: read
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
 jobs:
-  release:
+  windows:
+    if: github.event_name == 'push'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
@@ -68,16 +82,51 @@ jobs:
           Compress-Archive pkg\* "out\OWN-DevKit-$v-windows-x64.zip"
           Compress-Archive portable\* "out\OWN-DevKit-$v-portable.zip"
           Copy-Item install.ps1 out\
-          Push-Location out
-          Get-ChildItem -File | Where-Object Name -ne 'SHA256SUMS' | ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } | Set-Content -Encoding ascii SHA256SUMS
-          Pop-Location
-      - name: Release notes from the changelog
-        shell: bash
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-windows
+          path: out/
+
+  mac:
+    # Intel Macs are free sooner; the compiler makes the Apple silicon app on both
+    runs-on: macos-26-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Test and build
         run: |
-          awk -v v="## v$V " 'index($0, v) == 1 {on=1; next} /^## v/ {on=0} on' CHANGELOG.md > notes.md
-          test -s notes.md || echo "OWN DevKit $V" > notes.md
-      - name: Publish
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" out/* --title "OWN DevKit $V" --notes-file notes.md
+          case "$TAG" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "::error::$TAG isn't a release"; exit 1 ;; esac
+          go vet ./...
+          go test ./...
+          sh mac/build.sh "${TAG#v}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-mac
+          path: mac/OWN-DevKit-*-mac-arm64.zip
+          if-no-files-found: error
+
+  publish:
+    needs: [windows, mac]
+    if: ${{ !cancelled() && (needs.windows.result == 'success' || (github.event_name == 'workflow_dispatch' && needs.mac.result == 'success')) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: out
+      - name: Publish the release, or add the Mac app to it
+        run: bash mac/release.sh "$TAG"

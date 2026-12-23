@@ -45,7 +45,7 @@ function showPassword() {
       h('p', { class: 'small muted' }, 'Everything in the backups, databases too, is encrypted with it. OWN DevKit keeps it in the kit; write it down somewhere else too, because if the kit is lost, only this password opens the backups.'),
       h('p', { class: 'mono', style: { fontSize: '20px', letterSpacing: '.04em', userSelect: 'all', margin: '14px 0' } }, r.password),
       h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: () => navigator.clipboard.writeText(r.password).then(() => toast('Copied')) }, 'Copy'))]);
-  }).catch((e) => toast(e.message));
+  }).catch((e) => problem(e));
 }
 
 function setPassword(on) {
@@ -62,7 +62,7 @@ function backupsPage() {
   if (!st) { loadBackups(); return [h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Backups'))), h('p', { class: 'muted' }, 'Loading…')]; }
   const snaps = st.snapshots || [];
   const head = h('div', { class: 'page-head' },
-    h('div', {}, h('h1', {}, 'Backups'), h('p', {}, `Every project and its database, ${st.auto ? everyText(st.every) + ' while OWN DevKit runs, in the tray too' : 'when you press Back up now'}. Each backup is complete, yet a file that didn't change is never stored again, so months of history stay small.`)),
+    h('div', {}, h('h1', {}, 'Backups'), h('p', {}, `Every project and its database, ${st.auto ? everyText(st.every) + ` while OWN DevKit runs, in the ${tray()} too` : 'when you press Back up now'}. Each backup is complete, yet a file that didn't change is never stored again, so months of history stay small.`)),
     h('div', { class: 'row' }, st.dest && !st.kind ? h('button', { class: 'btn icon', title: 'Their folder', 'aria-label': 'Show their folder', onclick: () => act(api('POST', '/api/open', { what: 'backups' })) }, ico('folder', 15)) : null,
       h('button', { class: 'btn primary', disabled: !st.configured || st.busy, onclick: backupNow }, st.busy ? 'Backing up…' : 'Back up now')));
 
@@ -81,7 +81,7 @@ function backupsPage() {
   const schedule = h('section', { class: 'panel' },
     h('h2', {}, 'How often, and for how long'),
     h('div', { class: 'row' }, toggle(!!st.auto, 'Back up automatically', (on) => act(api('POST', '/api/backup/settings', { auto: on }), on ? `Backing up ${everyText(st.every)}` : 'Automatic backups are off').then(loadBackups)),
-      every, h('span', { class: 'small muted' }, 'while OWN DevKit runs, in the tray too'), h('span', { class: 'small muted', style: { marginLeft: 'auto' } }, `Last backup: ${ago(st.last)}`)),
+      every, h('span', { class: 'small muted' }, `while OWN DevKit runs, in the ${tray()} too`), h('span', { class: 'small muted', style: { marginLeft: 'auto' } }, `Last backup: ${ago(st.last)}`)),
     h('h3', { class: 'sub' }, 'Keep'),
     h('div', { class: 'keep' }, num('hours', 'Every backup', 'hours', 8784), num('days', 'One a day', 'days', 3660), num('weeks', 'One a week', 'weeks', 520), num('months', 'One a month', 'months', 1200), num('years', 'One a year', 'years', 100)),
     h('div', { class: 'row' }, toggle(!!k.all, 'Keep every backup, forever', (on) => { B.keep = { ...k, all: on }; render(); }),
@@ -107,7 +107,7 @@ function backupsPage() {
   return [head, where, schedule, lock, copiesPanel(), h('h2', { class: 'sec' }, 'History'), usage, list];
 }
 
-// ---- copies of Project OWN servers' backups, kept on this PC
+// ---- copies of Project OWN servers' backups, kept here
 
 async function loadCopies() {
   if (B.copiesLoading) return;
@@ -137,14 +137,14 @@ function copiesPanel() {
   let add = null;
   if (free.length) {
     const server = h('select', { 'aria-label': 'Server' }, free.map((u) => h('option', { value: u }, hostOf(u))));
-    const dest = h('input', { type: 'text', placeholder: 'D:\\Server backups', 'aria-label': 'Folder', style: { flex: '1', minWidth: '12em' } });
+    const dest = h('input', { type: 'text', placeholder: folderExample('Server backups'), 'aria-label': 'Folder', style: { flex: '1', minWidth: '12em' } });
     const every = h('select', { 'aria-label': 'How often' }, [[360, 'every 6 hours'], [720, 'every 12 hours'], [1440, 'once a day']].map(([m, t]) => h('option', { value: m }, t)));
     add = h('div', { class: 'row', style: { marginTop: '10px', flexWrap: 'wrap' } }, server, dest, every,
       h('button', { class: 'btn primary', onclick: () => task(api('POST', '/api/servercopies', { server: server.value, dest: dest.value, every: +every.value, keepDays: 30 }), `Copying ${hostOf(server.value)}'s backups`, 'Copied').then(loadCopies).catch(loadCopies) }, 'Keep a copy here'));
   }
   return h('section', { class: 'panel' },
     h('h2', {}, 'Copies of your servers\' backups'),
-    h('p', { class: 'small muted' }, 'Keep the backups of your Project OWN servers here too, on this PC, a drive or a NAS: OWN DevKit fetches what\'s new while it runs. The PC asks and the server answers, so it works behind your router, and a break-in on the server can\'t reach this copy. They stay encrypted: Open one with the server\'s recovery kit to bring a site\'s files and databases back here, so keep the kit somewhere safe. It needs Project OWN v0.29.0 or newer, and the server connected with an owner\'s or admin\'s token (read-only is enough).'),
+    h('p', { class: 'small muted' }, `Keep the backups of your Project OWN servers here too, on this ${pc()}, a drive or a NAS: OWN DevKit fetches what's new while it runs. The ${pc()} asks and the server answers, so` + ' it works behind your router, and a break-in on the server can\'t reach this copy. They stay encrypted: Open one with the server\'s recovery kit to bring a site\'s files and databases back here, so keep the kit somewhere safe. It needs Project OWN v0.29.0 or newer, and the server connected with an owner\'s or admin\'s token (read-only is enough).'),
     rows.length ? h('div', {}, rows) : null,
     add || (c.servers.length ? null : h('p', { class: 'small' }, 'Connect a server first (Settings, Project OWN servers).')));
 }
@@ -241,7 +241,7 @@ function serverOpenWindow(server) {
     close();
     follow(api('POST', '/api/servercopies/restore', { server, store: O.store.id, id: O.snap.id, paths, load: O.load }), `Bringing back ${label}`)
       .then((j) => { const r = j.result || {}; toast(`${r.name ? 'Back as ' + r.name : 'Back'}${r.note ? '. ' + r.note : ''}`); refresh(); })
-      .catch((e) => toast(e.message));
+      .catch((e) => problem(e));
   };
   show(async () => opened(await get(`/api/servercopies/open?${q({ server })}`)));
 }
@@ -296,16 +296,16 @@ function wherePanel(st) {
   const seg = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Where backups go' }, KINDS.map(([k, label]) =>
     h('button', { class: d.kind === k ? 'on' : null, role: 'radio', 'aria-checked': String(d.kind === k),
       onclick: () => { if (d.kind !== k) { d.kind = k; B.dirty = true; B.test = null; render(); } } }, label)));
-  const save = h('button', { class: 'btn', onclick: () => saveDst().then(() => toast(d.kind === 'sftp' ? 'Saved: add the key below to the server, then Test it' : 'Saved')).catch((e) => toast(e.message)) }, 'Save');
+  const save = h('button', { class: 'btn', onclick: () => saveDst().then(() => toast(d.kind === 'sftp' ? 'Saved: add the key below to the server, then Test it' : 'Saved')).catch((e) => problem(e)) }, 'Save');
   const test = h('button', { class: 'btn primary', disabled: !!st.busy, onclick: testDst }, 'Test it');
   let body;
   if (d.kind === 'folder') {
-    const dest = h('input', { type: 'text', value: d.dest, placeholder: 'D:\\Backups   E:\\   \\\\nas\\backups', 'aria-label': 'The folder backups go to', style: { flex: '1', minWidth: '240px' } });
+    const dest = h('input', { type: 'text', value: d.dest, placeholder: onMac() ? '/Volumes/Backups   /Volumes/NAS/backups' : 'D:\\Backups   E:\\   \\\\nas\\backups', 'aria-label': 'The folder backups go to', style: { flex: '1', minWidth: '240px' } });
     dest.addEventListener('input', () => { d.dest = dest.value; B.dirty = true; });
     body = [h('p', { class: 'small muted' }, 'Another drive, a USB stick or a shared folder: somewhere that survives this one. They\'re kept in a folder called OWN DevKit backups there.'),
       h('div', { class: 'row' }, dest, save)];
   } else if (d.kind === 's3') {
-    body = [h('p', { class: 'small muted' }, 'A bucket on AWS S3, Backblaze B2, Cloudflare R2, Wasabi, MinIO or other storage that speaks S3: off this PC, so losing the PC loses nothing. The first backup makes the bucket if it isn\'t there. The access key stays in the kit, never in its settings; a key that may use only this bucket is best.'),
+    body = [h('p', { class: 'small muted' }, `A bucket on AWS S3, Backblaze B2, Cloudflare R2, Wasabi, MinIO or other storage that speaks S3: off this ${pc()}, so losing the ${pc()} loses nothing.` + ' The first backup makes the bucket if it isn\'t there. The access key stays in the kit, never in its settings; a key that may use only this bucket is best.'),
       h('div', { class: 'dgrid' },
         field(d.s3, 'endpoint', 'Endpoint', { placeholder: 'https://s3.eu-central-1.amazonaws.com' }),
         field(d.s3, 'bucket', 'Bucket', { placeholder: 'my-backups' }),
@@ -316,7 +316,7 @@ function wherePanel(st) {
       h('div', { class: 'row' }, save, test)];
   } else {
     const pub = st.kind === 'sftp' ? st.sftpPublicKey : '';
-    body = [h('p', { class: 'small muted' }, 'A folder on a server you reach with SSH, off this PC. OWN DevKit signs in with a key of its own, made in the kit, so no password is kept: add its public key to that user\'s ~/.ssh/authorized_keys on the server. A Project OWN site\'s SFTP takes it too (Sign in with an SSH key instead, then Add key): give a folder beside public, such as backups, so they\'re never on the web.'),
+    body = [h('p', { class: 'small muted' }, `A folder on a server you reach with SSH, off this ${pc()}.` + ' OWN DevKit signs in with a key of its own, made in the kit, so no password is kept: add its public key to that user\'s ~/.ssh/authorized_keys on the server. A Project OWN site\'s SFTP takes it too (Sign in with an SSH key instead, then Add key): give a folder beside public, such as backups, so they\'re never on the web.'),
       h('div', { class: 'dgrid' },
         field(d.sftp, 'user', 'User', { placeholder: 'backup' }),
         field(d.sftp, 'host', 'Server', { placeholder: 'backup.example.com' }),
@@ -486,7 +486,7 @@ function restoreWindow(sn) {
         toast(inPlace ? `Put back into ${sn.project}${r.note ? '. ' + r.note : ''}` : `${n ? 'Restored into' : 'Restored as'} ${r.name}${r.note ? '. ' + r.note : ''}`);
         refresh(); loadBackups();
       })
-      .catch((e) => toast(e.message));
+      .catch((e) => problem(e));
   };
   load();
 }
@@ -576,7 +576,7 @@ function stagingBox(p, link) {
           const what = m.files && m.database ? 'files and databases' : m.files ? 'files' : 'databases';
           if (!confirm(`Replace ${st.of.domain}'s ${what} with ${link.domain}'s? The server keeps a safety snapshot of ${st.of.domain} first, and puts it back if the push fails. What changed on ${st.of.domain} since the copy was made is replaced.`)) return;
           follow(api('POST', '/api/publish/staging/push', { project: p.name, files: m.files, database: m.database }), `Pushing to ${st.of.domain}`)
-            .then((j) => toast((j.result || {}).note || 'Pushed')).catch((e) => toast(e.message));
+            .then((j) => toast((j.result || {}).note || 'Pushed')).catch((e) => problem(e));
         } }, `Push to ${st.of.domain}`)));
   }
   if (!st.canCopy) return null;
@@ -589,7 +589,7 @@ function stagingBox(p, link) {
       follow(api('POST', '/api/publish/staging', { project: p.name, domain: m.domain, link: true }), `Making ${m.domain}`)
         .then((j) => { const r = j.result || {}; B.servers = null; loadPublish(p.name);
           if (r.publicKey) deployKeyWindow(p, { domain: r.domain || m.domain, publicKey: r.publicKey, keyUrl: r.keyUrl, copy: true }); else toast(`${r.domain || m.domain} is ready: this project publishes there now`); })
-        .catch((e) => toast(e.message));
+        .catch((e) => problem(e));
     } }, 'Make the copy and publish there'));
 }
 
@@ -641,7 +641,7 @@ function makeSite(p, server, domain) {
       B.servers = null; loadPublish(p.name);
       if (m.publicKey) deployKeyWindow(p, m); else toast(m.published ? `Published: ${m.published}` : `Made ${domain}`);
     })
-    .catch((e) => { toast(e.message); B.servers = null; loadPublish(p.name); });
+    .catch((e) => { problem(e); B.servers = null; loadPublish(p.name); });
 }
 
 // deployKeyWindow shows the key a private repository needs before the
@@ -668,7 +668,7 @@ function databaseBox(p, link) {
       ? `Replace ${d.local} here with ${link.domain}'s database (${d.server})? This project's database is saved first, in the kit.`
       : `Replace ${link.domain}'s live database (${d.server}) with ${d.local} from here? The server keeps its database as it is now first.`);
     if (!ok) return;
-    try { const j = await follow(api('POST', '/api/publish/database', { project: p.name, direction }), pull ? `Pulling ${d.server}` : `Pushing ${d.local}`); toast((j.result || {}).note || 'Done'); } catch (e) { toast(e.message); }
+    try { const j = await follow(api('POST', '/api/publish/database', { project: p.name, direction }), pull ? `Pulling ${d.server}` : `Pushing ${d.local}`); toast((j.result || {}).note || 'Done'); } catch (e) { problem(e); }
   };
   return h('div', { class: 'box' }, h('div', { class: 'row', style: { justifyContent: 'space-between' } },
     h('div', { class: 'small' }, h('b', {}, 'Database'), ` ${d.local} here, ${d.server} on the server${d.wordpress ? '; WordPress\'s address is changed on the way' : ''}`),
@@ -678,7 +678,7 @@ function databaseBox(p, link) {
 function publish(name) {
   follow(api('POST', '/api/publish/run', { name }), `Publishing ${name}`)
     .then((j) => { toast(`Published: ${(j.result || {}).url || ''}`); loadPublish(name); })
-    .catch((e) => { toast(e.message); loadPublish(name); });
+    .catch((e) => { problem(e); loadPublish(name); });
 }
 
 // connectServer asks for a panel's address and a token; a panel with its

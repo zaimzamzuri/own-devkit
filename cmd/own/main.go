@@ -5,12 +5,12 @@
 //	own use php 8.3             switch the version in use
 //	own remove php 8.3.30       remove a version
 //	own path php on             put PHP on PATH for every new terminal (off to undo)
-//	own start mariadb           start, stop or restart a service
+//	own start mariadb caddy     start, stop or restart services
 //	own status                  which services are running
 //	own shell                   a shell with this folder's own.toml versions first on PATH
 //	own env                     the PATH that own shell would use, to paste into scripts
 //	own run php artisan migrate run one command with the kit's tools and settings
-//	own code [folder]           open a folder in your kit's editor, with the stack on its PATH
+//	own code [folder]           open a folder in your editor, with the stack on its PATH
 package main
 
 import (
@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
@@ -33,8 +34,17 @@ var version = "dev"
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
-		fmt.Fprintln(os.Stderr, "own:", err)
+		complain(err)
 		os.Exit(1)
+	}
+}
+
+// complain says what went wrong, and the command that helps when there is one.
+func complain(err error) {
+	fmt.Fprintln(os.Stderr, "own:", err)
+	var p *stack.PortTaken
+	if errors.As(err, &p) && p.Free != 0 && !p.HTTPS {
+		fmt.Fprintf(os.Stderr, "Port %[2]d is free: own port %[1]s %[2]d, then own start %[1]s\n", p.Tool, p.Free)
 	}
 }
 
@@ -51,6 +61,12 @@ func run(args []string) error {
 	if err != nil {
 		return err
 	}
+	st.FreshList = update.FreshList(st.KeepCatalog)
+	defer func() {
+		for _, n := range st.TakeNotes() {
+			fmt.Println(n)
+		}
+	}()
 	ctx := context.Background()
 	tool := func() (catalog.Tool, error) {
 		if len(args) < 2 {
@@ -77,7 +93,7 @@ func run(args []string) error {
 			return err
 		}
 		fmt.Printf("Installing %s %s from %s\n", t.Title, b.Version, hostOf(b.URL))
-		err = st.Install(ctx, t, b, bar)
+		b, err = st.Install(ctx, t, b, bar)
 		fmt.Println()
 		if err != nil {
 			return err
@@ -95,7 +111,7 @@ func run(args []string) error {
 		if v == "" {
 			return fmt.Errorf("%s %s isn't installed (own add %s %s)", t.Title, arg(2), t.Name, arg(2))
 		}
-		if err := st.Use(t, v); err != nil {
+		if err := st.Switch(ctx, t, v); err != nil {
 			return err
 		}
 		fmt.Printf("Now using %s %s\n", t.Title, v)
@@ -122,30 +138,56 @@ func run(args []string) error {
 			return err
 		}
 		if on {
-			fmt.Printf("%s is on PATH for new terminals: %s\n", t.Title, strings.Join(st.PathEntries(t), ";"))
+			fmt.Printf("%s is on PATH for new terminals: %s\n", t.Title, strings.Join(st.PathEntries(t), string(os.PathListSeparator)))
 		} else {
 			fmt.Printf("%s is off PATH\n", t.Title)
 		}
 	case "start", "stop", "restart":
-		t, err := tool()
-		if err != nil {
-			return err
+		if len(args) < 2 {
+			return errors.New("which services? (own status shows them)")
 		}
-		if args[0] != "start" {
-			if err := st.Stop(ctx, t); err != nil && args[0] == "stop" {
+		if args[0] == "stop" && args[1] == "all" {
+			st.StopEverything(ctx)
+			fmt.Println("Everything is stopped: projects, their shares and services")
+			return nil
+		}
+		var services []catalog.Tool
+		for _, name := range args[1:] {
+			t, err := catalog.Get(strings.ToLower(name))
+			if err != nil {
 				return err
 			}
+			services = append(services, t)
 		}
-		if args[0] != "stop" {
-			if err := st.Start(ctx, t); err != nil {
-				return err
+		var failed error
+		for _, t := range services { // the others go on when one can't
+			var err error
+			switch args[0] {
+			case "start":
+				err = st.EnsureStarted(ctx, t)
+			case "stop":
+				err = st.Stop(ctx, t)
+			case "restart":
+				err = st.Restart(ctx, t)
 			}
+			if err != nil {
+				if failed != nil {
+					complain(failed)
+				}
+				failed = err
+				continue
+			}
+			fmt.Printf("%s: %s\n", t.Title, map[bool]string{true: "running. " + st.State(t).Note, false: "stopped"}[st.State(t).Running])
 		}
-		fmt.Printf("%s: %s\n", t.Title, map[bool]string{true: "running. " + st.State(t).Note, false: "stopped"}[st.State(t).Running])
+		return failed
 	case "port":
 		t, err := tool()
 		if err != nil {
 			return err
+		}
+		if arg(2) == "" && t.Service != nil {
+			fmt.Printf("%s uses port %d\n", t.Title, st.State(t).Port)
+			return nil
 		}
 		var p int
 		fmt.Sscan(arg(2), &p)
@@ -172,18 +214,8 @@ func run(args []string) error {
 		for _, n := range notes {
 			fmt.Println(n)
 		}
-		shell := os.Getenv("COMSPEC")
-		if runtime.GOOS != "windows" {
-			shell = os.Getenv("SHELL")
-		}
-		if p, err := exec.LookPath("pwsh"); err == nil && runtime.GOOS == "windows" {
-			shell = p
-		}
-		cmd := exec.Command(shell)
-		cmd.Dir, cmd.Env = dir, env
-		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 		fmt.Println("A shell with your stack first on PATH; exit to leave it.")
-		return cmd.Run()
+		return stack.Become(st.Shell(dir, env))
 	case "run", "exec":
 		if len(args) < 2 {
 			return fmt.Errorf("run what? own run php artisan migrate")
@@ -200,13 +232,15 @@ func run(args []string) error {
 				os.Setenv("PATH", v)
 			}
 		}
-		if p, err := exec.LookPath(prog); err == nil {
-			prog = p
+		p, err := stack.LookPath(prog)
+		if err != nil {
+			return fmt.Errorf("%s isn't in your kit, or anywhere else on PATH (own list shows what you can add)", prog)
 		}
+		prog = p
 		cmd := exec.Command(prog, args[2:]...)
+		stack.Batch(cmd)
 		cmd.Env = env
-		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-		if err := cmd.Run(); err != nil {
+		if err := stack.Become(cmd); err != nil {
 			if x, ok := err.(*exec.ExitError); ok {
 				os.Exit(x.ExitCode())
 			}
@@ -219,7 +253,10 @@ func run(args []string) error {
 		}
 		t, ok := st.Editor()
 		if !ok {
-			return fmt.Errorf("no editor in the kit yet: own add vscode (or vscodium, sublime, neovim, phpstorm…)")
+			if runtime.GOOS == "darwin" {
+				return fmt.Errorf("no editor found in Applications: get one, such as VS Code, and own code opens folders in it")
+			}
+			return fmt.Errorf("no editor found, on this PC or in the kit: own add vscode (or vscodium, sublime, neovim, phpstorm…)")
 		}
 		exe, err := st.EditorExe(t)
 		if err != nil {
@@ -229,11 +266,12 @@ func run(args []string) error {
 		if err != nil {
 			return err
 		}
-		cmd := exec.Command(exe, ".")
-		cmd.Dir, cmd.Env = dir, env
+		if dir, err = filepath.Abs(dir); err != nil {
+			return err
+		}
+		cmd := st.EditorCommand(t, exe, dir, env)
 		if t.Editor.Terminal { // Neovim: right here, in this terminal
-			cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-			return cmd.Run()
+			return stack.Become(cmd)
 		}
 		fmt.Printf("Opening %s in %s\n", dir, t.Title)
 		return cmd.Start()
@@ -307,7 +345,7 @@ func run(args []string) error {
 			return err
 		}
 		if arg(2) == "" || arg(3) == "" {
-			return fmt.Errorf("own add-local %s VERSION FOLDER-OR-ZIP", t.Name)
+			return fmt.Errorf("own add-local %s VERSION FOLDER-OR-ARCHIVE", t.Name)
 		}
 		if err := st.AddLocal(t, arg(2), arg(3)); err != nil {
 			return err
@@ -315,10 +353,7 @@ func run(args []string) error {
 		fmt.Printf("Your %s %s is added. In use: %s\n", t.Title, arg(2), st.Active(t.Name))
 	case "catalog":
 		if arg(1) == "update" {
-			data, sig, err := update.FetchCatalog(ctx)
-			if err == nil {
-				err = st.KeepCatalog(data, sig)
-			}
+			err := st.FreshList(ctx)
 			switch {
 			case errors.Is(err, catalog.ErrNotNewer):
 				fmt.Println("The tool list in use is the newest.")
@@ -378,7 +413,7 @@ func setUp(ctx context.Context, st *stack.Stack, wants []want, start []string) e
 				return err
 			}
 			fmt.Printf("Installing %s %s\n", w.tool.Title, b.Version)
-			err = st.Install(ctx, w.tool, b, bar)
+			b, err = st.Install(ctx, w.tool, b, bar)
 			fmt.Println()
 			if err != nil {
 				return err
@@ -386,7 +421,7 @@ func setUp(ctx context.Context, st *stack.Stack, wants []want, start []string) e
 			v = b.Version
 		}
 		if w.use && st.Active(w.tool.Name) != v {
-			if err := st.Use(w.tool, v); err != nil {
+			if err := st.Switch(ctx, w.tool, v); err != nil {
 				return err
 			}
 		}
@@ -483,7 +518,7 @@ func without(l []string, s string) []string {
 	return out
 }
 
-const usage = `OWN DevKit: your web dev stack on Windows. Pick only what you need.
+const usage = `OWN DevKit: your web dev stack, on your own computer. Pick only what you need.
 
   own list                    what's installed, in use and on PATH
   own add TOOL [VERSION]      install a version: own add php 8.4, own add node 22
@@ -491,17 +526,18 @@ const usage = `OWN DevKit: your web dev stack on Windows. Pick only what you nee
   own remove TOOL VERSION     remove a version
   own path TOOL on|off        put a tool on PATH for every new terminal, or take it off
   own start|stop|restart SVC  mariadb, postgresql, mailpit, caddy
-  own port SVC PORT           give a service another port (when MySQL has 3306, say)
+  own stop all                every project, its shares and every service
+  own port SVC [PORT]         a service's port, or give it another (when MySQL has 3306, say)
   own status                  which services are running
   own shell [DIR]             a shell with the versions own.toml asks for first on PATH
   own env                     the PATH own shell would use, for scripts
   own run CMD [ARGS]          run one command with the kit's tools and settings: own run php -v
-  own code [DIR]              open a folder in your kit's editor (VS Code, Neovim, PhpStorm...)
+  own code [DIR]              open a folder in your editor (VS Code, Neovim, PhpStorm...)
   own where                   where everything lives
   own preset [NAME]           ready-made stacks: laravel, wordpress, node-postgres...
   own stack save [FILE]       save your stack (versions and services) to share
   own stack load FILE         set up a stack someone saved
-  own add-local TOOL VER PATH your own build, from a folder or a zip
+  own add-local TOOL VER PATH your own build, from a folder, a .zip or a .tar.gz
   own ext [on|off NAME]       the PHP in use's extensions
   own catalog [update]        the tool list in use, or fetch the newest signed one
 

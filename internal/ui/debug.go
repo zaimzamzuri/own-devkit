@@ -41,12 +41,12 @@ func (s *Server) setXdebug(r *http.Request) (any, error) {
 	}
 	title := map[bool]string{true: "Turning Xdebug on for PHP ", false: "Turning Xdebug off for PHP "}[a.On] + a.Version
 	return s.startJob("php", title, func(j *job, progress stack.Progress) error {
-		ctx := context.Background()
+		ctx := s.work
 		// PHP's workers hold the extension while they run: stop the web
 		// server, change it, and start it again
 		restart := s.webRunning()
 		if restart {
-			s.stopWeb(ctx)
+			s.pauseWeb(ctx)
 		}
 		err := s.stack.SetXdebug(ctx, a.Version, a.On, progress)
 		if restart {
@@ -68,7 +68,7 @@ func (s *Server) vscodeDebug(r *http.Request) (any, error) {
 		return nil, err
 	}
 	return s.startJob("project:"+in.Name, "Setting VS Code up to debug "+in.Name, func(j *job, _ stack.Progress) error {
-		did, err := s.stack.SetUpVSCodeDebug(context.Background(), in.Dir)
+		did, err := s.stack.SetUpVSCodeDebug(s.work, in.Dir)
 		s.mu.Lock()
 		j.Result = map[string]string{"did": did}
 		s.mu.Unlock()
@@ -104,7 +104,7 @@ func (s *Server) importSQL(r *http.Request) (any, error) {
 		s.mu.Lock()
 		j.Step = "Loading it into " + in.Database
 		s.mu.Unlock()
-		return s.stack.ImportSQL(context.Background(), in.DBTool, in.Database, file)
+		return s.stack.ImportSQL(s.work, in.DBTool, in.Database, file)
 	})
 }
 
@@ -113,8 +113,8 @@ func (s *Server) webRunning() bool {
 	return err == nil && s.stack.State(t).Running
 }
 
-func (s *Server) stopWeb(ctx context.Context) {
+func (s *Server) pauseWeb(ctx context.Context) {
 	if t, err := catalog.Get("caddy"); err == nil {
-		s.stack.Stop(ctx, t)
+		s.stack.Pause(ctx, t)
 	}
 }

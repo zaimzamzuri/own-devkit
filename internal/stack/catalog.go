@@ -15,7 +15,7 @@ import (
 
 func (s *Stack) catalogFiles() (string, string) {
 	dir := s.DataDir("catalog")
-	return filepath.Join(dir, "catalog.json"), filepath.Join(dir, "catalog.json.sig")
+	return filepath.Join(dir, catalog.File), filepath.Join(dir, catalog.File+".sig")
 }
 
 // LoadCatalog puts the kept tool list into use, if its signature checks out

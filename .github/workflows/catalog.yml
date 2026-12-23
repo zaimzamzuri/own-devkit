@@ -1,8 +1,8 @@
 name: Tool list
-# Once a day: the tool list made again (tools/catalog-gen, each build pinned
-# to its SHA-256), signed with the CATALOG_SIGNING_KEY secret, checked as
-# OWN DevKit checks it, and published on the "catalog" release when a tool
-# has a new version. OWN DevKit takes newer tool versions from it between
+# Once a day: the tool lists, Windows' and the Mac's, made again
+# (tools/catalog-gen, each build pinned to its SHA-256), signed with the
+# CATALOG_SIGNING_KEY secret, checked as OWN DevKit checks them, and
+# published on the "catalog" release when a tool has a new version. OWN DevKit takes newer tool versions from it between
 # its own releases (internal/catalog/signed.go). The "catalog" release is a
 # prerelease and never "latest": OWN DevKit's own update check reads the
 # latest release, which stays the newest vX.Y.Z.
@@ -17,6 +17,16 @@ concurrency:
   cancel-in-progress: false
 jobs:
   catalog:
+    strategy:
+      fail-fast: false
+      max-parallel: 1 # they share a release
+      matrix:
+        include:
+          - {name: Windows, list: catalog.json, make: ''}
+          - {name: Mac, list: catalog-mac.json, make: '-mac'}
+    name: ${{ matrix.name }}
+    env:
+      LIST: ${{ matrix.list }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -51,13 +61,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p prev
-          lists=internal/catalog/catalog.json
-          if gh release download catalog -p catalog.json -p catalog.json.sig -D prev 2>/dev/null; then
-            if openssl pkeyutl -verify -pubin -inkey internal/catalog/catalog-key.pem -rawin -in prev/catalog.json -sigfile prev/catalog.json.sig >/dev/null; then
-              lists="prev/catalog.json,$lists"
+          lists="internal/catalog/$LIST"
+          if gh release download catalog -p "$LIST" -p "$LIST.sig" -D prev 2>/dev/null && [ -f "prev/$LIST" ]; then
+            if openssl pkeyutl -verify -pubin -inkey internal/catalog/catalog-key.pem -rawin -in "prev/$LIST" -sigfile "prev/$LIST.sig" >/dev/null; then
+              lists="prev/$LIST,$lists"
             else
               echo "::warning::The published list's signature doesn't check out, so nothing in it is reused."
-              rm -f prev/catalog.json
+              rm -f "prev/$LIST"
             fi
           fi
           echo "PREV=$lists" >> "$GITHUB_ENV"
@@ -67,13 +77,13 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         # Downloads only what it hasn't pinned before (-prev); a tool whose
         # source is down keeps its last versions (-tolerant).
-        run: go run ./tools/catalog-gen -tolerant -prev "$PREV" -out out/catalog.json
+        run: go run ./tools/catalog-gen ${{ matrix.make }} -tolerant -prev "$PREV" -out "out/$LIST"
       - name: Anything new?
         id: changed
         if: steps.key.outputs.ready == 'true'
         run: |
           strip='del(.generated, .cacert.version)'
-          if [ -f prev/catalog.json ] && cmp -s <(jq -S "$strip" prev/catalog.json) <(jq -S "$strip" out/catalog.json); then
+          if [ -f "prev/$LIST" ] && cmp -s <(jq -S "$strip" "prev/$LIST") <(jq -S "$strip" "out/$LIST"); then
             echo "No tool has a new version since the published list."
             echo "new=false" >> "$GITHUB_OUTPUT"
           else
@@ -87,12 +97,12 @@ jobs:
           key=$(mktemp)
           trap 'rm -f "$key"' EXIT
           printf '%s\n' "$CATALOG_SIGNING_KEY" > "$key"
-          openssl pkeyutl -sign -inkey "$key" -rawin -in out/catalog.json -out out/catalog.json.sig
+          openssl pkeyutl -sign -inkey "$key" -rawin -in "out/$LIST" -out "out/$LIST.sig"
           rm -f "$key"
-          openssl pkeyutl -verify -pubin -inkey internal/catalog/catalog-key.pem -rawin -in out/catalog.json -sigfile out/catalog.json.sig
-          go run ./tools/catalog-gen -verify out/catalog.json
+          openssl pkeyutl -verify -pubin -inkey internal/catalog/catalog-key.pem -rawin -in "out/$LIST" -sigfile "out/$LIST.sig"
+          go run ./tools/catalog-gen -verify "out/$LIST"
           # a list changed after signing must be refused
-          cp out/catalog.json /tmp/changed.json && cp out/catalog.json.sig /tmp/changed.json.sig
+          cp "out/$LIST" /tmp/changed.json && cp "out/$LIST.sig" /tmp/changed.json.sig
           echo ' ' >> /tmp/changed.json
           if go run ./tools/catalog-gen -verify /tmp/changed.json >/dev/null 2>&1; then
             echo "::error::A changed list passed the check."
@@ -105,9 +115,9 @@ jobs:
         run: |
           if ! gh release view catalog >/dev/null 2>&1; then
             gh release create catalog --prerelease --latest=false --target "$GITHUB_SHA" --title "Tool list" \
-              --notes "The signed list of tool versions that OWN DevKit takes newer versions from between its own releases. Made once a day by .github/workflows/catalog.yml, and replaced when a tool has a new version. Not something to download: OWN DevKit fetches it, and checks its signature (catalog.json.sig) with the key built into it. See the README for checking it by hand."
+              --notes "The signed list of tool versions that OWN DevKit takes newer versions from between its own releases. Made once a day by .github/workflows/catalog.yml, and replaced when a tool has a new version. Not something to download: OWN DevKit fetches it, and checks its signature (catalog.json.sig, and catalog-mac.json.sig for Macs) with the key built into it. See the README for checking it by hand."
           fi
-          gh release upload catalog out/catalog.json out/catalog.json.sig --clobber
+          gh release upload catalog "out/$LIST" "out/$LIST.sig" --clobber
           # OWN DevKit's own update check reads the latest release: it must still be a real one
           latest=$(gh api "repos/${{ github.repository }}/releases/latest" --jq .tag_name)
           case "$latest" in

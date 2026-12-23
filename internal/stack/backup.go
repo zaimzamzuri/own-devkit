@@ -197,13 +197,25 @@ func (s *Stack) SetBackupPassword(ctx context.Context, on bool) error {
 	if on == !s.Settings().Backup.NoPassword {
 		return nil
 	}
+	ctx, done, err := s.whole(ctx) // ended in between, only one of the two opens them, and which?
+	if err != nil {
+		return err
+	}
+	defer done()
 	pwFile := filepath.Join(s.backupDir(), "password")
-	if s.repoReady() {
+	opens := func(noPassword bool) bool {
+		return s.resticWith(ctx, noPassword, "cat", "config", "--no-lock").Run() == nil
+	}
+	// changed: only the new way opens them, also when the change went wrong
+	// after that, or was cut short last time
+	changed := func() bool { return (!on || fileExists(pwFile)) && !opens(on) && opens(!on) }
+	if s.repoReady() && !changed() {
 		args := []string{"key", "passwd", "--new-insecure-no-password"}
+		stamp := time.Now().Format("20060102-150405")
 		if on {
 			// a new password, never one shown before it was turned off (that
 			// one is set aside, not deleted)
-			os.Rename(pwFile, pwFile+".old")
+			os.Rename(pwFile, pwFile+".before-"+stamp)
 			if _, err := s.BackupPassword(); err != nil {
 				return err
 			}
@@ -213,12 +225,14 @@ func (s *Stack) SetBackupPassword(ctx context.Context, on bool) error {
 		// password when taking it off
 		s.resticWith(ctx, on, "unlock").Run() // locks left by a restic stopped halfway
 		cmd := s.resticWith(ctx, on, append(args, "--retry-lock", "1m")...)
-		if out, err := cmd.CombinedOutput(); err != nil {
-			if on {
-				os.Remove(pwFile)
-				os.Rename(pwFile+".old", pwFile)
+		if out, err := cmd.CombinedOutput(); err != nil && !changed() {
+			if on { // set aside too: should it open them after all, nobody could tell it again
+				os.Rename(pwFile, pwFile+".new-"+stamp)
+				os.Rename(pwFile+".before-"+stamp, pwFile)
 			}
-			return fmt.Errorf("restic key passwd: %s", resticErr(string(out)))
+			if !changed() { // (the change cut short last time, still under way then, isn't any more)
+				return fmt.Errorf("restic key passwd: %s", resticErr(string(out)))
+			}
 		}
 	}
 	if err := s.Update(func(st *Settings) { st.Backup.NoPassword = !on }); err != nil {
@@ -422,6 +436,9 @@ func (s *Stack) backupPaths(ctx context.Context, at time.Time, tags []string, pa
 // BackupNow backs every project up, then the kit's databases and settings.
 func (s *Stack) BackupNow(ctx context.Context, step func(string), progress Progress) (res BackupResult, err error) {
 	defer func() {
+		if err != nil && ctx.Err() != nil {
+			err = errors.New("OWN DevKit was quit before it was done")
+		}
 		s.Update(func(st *Settings) {
 			if err != nil {
 				st.Backup.Error = err.Error()
@@ -877,6 +894,11 @@ func (s *Stack) Restore(ctx context.Context, id string, paths []string, inPlace 
 				return res, err
 			}
 		}
+		var done func()
+		if ctx, done, err = s.whole(ctx); err != nil { // a project that's half of then and half of now runs like neither
+			return res, err
+		}
+		defer done()
 	} else {
 		res.Dir = freeDir(filepath.Join(s.Settings().Projects, fmt.Sprintf("%s-restored-%s", sn.Project, stamp)))
 	}

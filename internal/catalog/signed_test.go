@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -33,7 +34,16 @@ func withKey(t *testing.T) func(Catalog) ([]byte, []byte) {
 
 const sum = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
-// newerList is the built-in catalog a day later, with a newer PHP.
+// later is a moment after the built-in list was made.
+func later(d time.Duration) time.Time {
+	at, ok := generatedAt(builtin.Generated)
+	if !ok {
+		panic("the built-in list has no date")
+	}
+	return at.Add(d)
+}
+
+// newerList is the built-in catalog as made at when, with a newer PHP.
 func newerList(when time.Time) Catalog {
 	c := builtin
 	c.Generated = when.UTC().Format(time.RFC3339)
@@ -59,7 +69,7 @@ func phpHas(v string) bool {
 
 func TestSignedListAccepted(t *testing.T) {
 	sign := withKey(t)
-	data, sig := sign(newerList(time.Now().Add(-time.Hour)))
+	data, sig := sign(newerList(later(2 * time.Hour)))
 	if err := Accept(data, sig); err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +83,7 @@ func TestSignedListAccepted(t *testing.T) {
 
 func TestTamperedListRefused(t *testing.T) {
 	sign := withKey(t)
-	data, sig := sign(newerList(time.Now().Add(-time.Hour)))
+	data, sig := sign(newerList(later(2 * time.Hour)))
 	bad := []byte(strings.Replace(string(data), sum, strings.Repeat("f", 64), 1))
 	if err := Accept(bad, sig); err == nil {
 		t.Fatal("a changed list was accepted")
@@ -92,10 +102,79 @@ func TestTamperedListRefused(t *testing.T) {
 	}
 }
 
+// Windows' list and the Mac's are signed with the same key: each system
+// takes only its own.
+func TestOtherSystemsListRefused(t *testing.T) {
+	sign := withKey(t)
+	other := newerList(later(2 * time.Hour))
+	other.Platform += "-other"
+	if err := Accept(sign(other)); err == nil || !strings.Contains(err.Error(), "another system") {
+		t.Fatalf("a list for another system: %v", err)
+	}
+	if phpHas("8.4.99") {
+		t.Fatal("a refused list changed what's in use")
+	}
+}
+
+// Every list here names its system, and says so in its own file.
+func TestListsNameTheirSystem(t *testing.T) {
+	for file, want := range map[string]string{"catalog.json": "", "catalog-mac.json": "mac-arm64"} {
+		b, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var c Catalog
+		if err := json.Unmarshal(b, &c); err != nil {
+			t.Fatal(err)
+		}
+		if c.Platform != want {
+			t.Errorf("%s is for %q", file, c.Platform)
+		}
+		for _, tl := range c.Tools {
+			if len(tl.Versions) == 0 {
+				t.Errorf("%s: %s has no versions", file, tl.Name)
+			}
+			for _, v := range tl.Versions {
+				if !Usable(v) {
+					t.Errorf("%s: %s %s can't be installed from this list", file, tl.Name, v.Version)
+				}
+			}
+		}
+	}
+}
+
+// The Mac's PHP and MariaDB are made by this project's own workflows: a
+// stand-in from a try must never be released in their place.
+func TestMacBuildsAreReal(t *testing.T) {
+	b, err := os.ReadFile("catalog-mac.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var c Catalog
+	if err := json.Unmarshal(b, &c); err != nil {
+		t.Fatal(err)
+	}
+	seen := 0
+	for _, tool := range c.Tools {
+		for _, v := range tool.Versions {
+			if !strings.Contains(v.URL, "/own-devkit/releases/download/") {
+				continue
+			}
+			seen++
+			if v.Size < 30<<20 || !strings.Contains(v.URL, "/"+tool.Name+"-"+v.Version+"-b") || strings.HasSuffix(v.Version, ".0-b0") || strings.Contains(v.URL, "-b0-") {
+				t.Errorf("%s %s isn't a real build: %d bytes at %s", tool.Title, v.Version, v.Size, v.URL)
+			}
+		}
+	}
+	if seen < 6 {
+		t.Errorf("only %d of our own builds are in the Mac's list", seen)
+	}
+}
+
 func TestRollbackRefused(t *testing.T) {
 	sign := withKey(t)
-	newer, newerSig := sign(newerList(time.Now().Add(-time.Hour)))
-	older, olderSig := sign(newerList(time.Now().Add(-48 * time.Hour)))
+	newer, newerSig := sign(newerList(later(2 * time.Hour)))
+	older, olderSig := sign(newerList(later(time.Hour)))
 	if err := Accept(newer, newerSig); err != nil {
 		t.Fatal(err)
 	}

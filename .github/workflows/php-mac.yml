@@ -1,0 +1,172 @@
+name: PHP for Mac
+
+# php.net has no build of PHP for Macs, so OWN DevKit brings its own: PHP's
+# own source and its libraries' sources, built here on GitHub's Apple-silicon
+# Macs with StaticPHP (github.com/crazywhalecc/static-php-cli, MIT). Each
+# version is one folder that needs nothing else on the Mac: php, php-fpm and
+# Xdebug. The release also carries the sources of the libraries in it that
+# are under the LGPL.
+#
+# Once a day it looks at php.net and builds only the versions that aren't on
+# the "php-mac" release yet; what passes the tests goes there. The day's tool
+# list (catalog.yml, later that night) then pins its SHA-256, and every OWN
+# DevKit on a Mac has it. A build that got no Mac is tried again (again.yml),
+# at the latest the next day.
+
+on:
+  schedule:
+    - cron: '23 22 * * *'
+  workflow_dispatch:
+    inputs:
+      all:
+        description: Build every version again, also those that are there (a new OpenSSL, say)
+        type: boolean
+        default: false
+      run:
+        description: Or build nothing, and publish what this earlier run built (its number)
+        default: ''
+  push:
+    branches: [mac]
+    paths: ['mac/php/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: php-mac-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  LINES_OF_PHP: '8.6 8.5 8.4 8.3 8.2'
+  SPC: 3.0.1
+  SPC_SHA256: a69cdcfa0386dcc95e1899a9dcc35af5cb50ee520fc522f36886214efbdf4a47
+  # What PHP apps expect, and the ones the Windows builds have.
+  EXTENSIONS: apcu,bcmath,bz2,calendar,ctype,curl,dba,dom,exif,fileinfo,filter,ftp,gd,gettext,gmp,iconv,igbinary,intl,mbregex,mbstring,mysqli,mysqlnd,opcache,openssl,pcntl,pdo,pdo_mysql,pdo_pgsql,pdo_sqlite,pgsql,phar,posix,readline,redis,session,shmop,simplexml,soap,sockets,sodium,sqlite3,sysvmsg,sysvsem,sysvshm,tidy,tokenizer,xml,xmlreader,xmlwriter,xsl,zip,zlib
+  # Libraries those can do without, and what they give: named one by one, as
+  # StaticPHP's own "with-suggests" adds extensions nobody asked for too.
+  PACKAGES: libssh2,brotli,nghttp3,ngtcp2,nghttp2,zstd,libcares,ldap,libunistring,idn2,krb5,qdbm,libaom,libwebp,libjpeg,libavif,freetype,liblz4
+  # The libraries among them under the LGPL (config/pkg/lib in StaticPHP).
+  LGPL: gettext gmp idn2 libiconv libunistring qdbm
+
+jobs:
+  look:
+    name: What's new
+    if: ${{ !inputs.run }}
+    runs-on: ubuntu-latest
+    outputs:
+      builds: ${{ steps.new.outputs.builds }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: new
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ALL: ${{ (inputs.all || github.event_name == 'push') && '1' || '' }}
+        run: |
+          b=$(bash mac/whatsnew.sh php)
+          echo "builds=$b" | tee -a "$GITHUB_OUTPUT"
+
+  build:
+    needs: look
+    if: needs.look.outputs.builds != '[]'
+    strategy:
+      fail-fast: false
+      max-parallel: 3 # there are few of these Macs, and other jobs here want one
+      matrix:
+        include: ${{ fromJSON(needs.look.outputs.builds) }}
+    name: PHP ${{ matrix.php }}
+    runs-on: macos-latest # the one with the most machines: the others can take hours to get
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+      - name: StaticPHP, pinned
+        run: |
+          curl -fsSLO --retry 5 "https://github.com/crazywhalecc/static-php-cli/releases/download/$SPC/spc-macos-aarch64.tar.gz"
+          echo "$SPC_SHA256  spc-macos-aarch64.tar.gz" | shasum -a 256 -c -
+          tar -xzf spc-macos-aarch64.tar.gz && chmod +x spc && ./spc --version
+      - name: Build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          # only macOS 15.4 and newer have this one: libidn2 has its own, for the others
+          ac_cv_func_strchrnul: 'no'
+        run: |
+          shared=xdebug
+          # not ready for PHP 8.6 yet
+          if [ '${{ matrix.php }}' = 8.6 ]; then shared=; EXTENSIONS=${EXTENSIONS/igbinary,/}; fi
+          cat > craft.yml <<EOF
+          php-version: ${{ matrix.php }}
+          extensions: "$EXTENSIONS"
+          packages: "$PACKAGES"
+          sapi: [cli, fpm]
+          build-options:
+            with-suggests: false
+            build-shared: "$shared"
+          download-options:
+            parallel: 8
+            retry: 5
+            prefer-binary: false
+          extra-env:
+            # extensions loaded from files (Xdebug) use PHP's own functions:
+            # the linker keeps them all, also those PHP itself doesn't call
+            SPC_CMD_VAR_PHP_MAKE_EXTRA_LDFLAGS: "-Wl,-export_dynamic"
+          EOF
+          cat craft.yml
+          ./spc craft
+      - name: Put it in one folder
+        run: bash mac/php/pack.sh
+      - name: It needs nothing else on the Mac, and works from another folder
+        run: bash mac/php/try.sh php-*-mac-arm64.tar.gz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: php-${{ matrix.php }}
+          path: |
+            php-*-mac-arm64.tar.gz*
+            sources/*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: failed-${{ matrix.php }}
+          path: |
+            php-*-mac-arm64.tar.gz
+            log/
+          retention-days: 5
+
+  # On a release of its own, never the latest one: OWN DevKit's update check
+  # reads that. What passed goes out, also when another version didn't. Files
+  # there are never replaced or deleted: tool lists name them, by SHA-256.
+  publish:
+    needs: [look, build]
+    if: ${{ !cancelled() && (inputs.run || (github.event_name != 'push' && needs.build.result != 'skipped')) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: php-*
+          merge-multiple: true
+          path: out
+          run-id: ${{ inputs.run || github.run_id }}
+          github-token: ${{ github.token }}
+      - id: check
+        run: |
+          if ! ls out/php-*-mac-arm64.tar.gz; then echo "::warning::No version was built this time."; exit 0; fi
+          cd out && mv sources/* . && rmdir sources
+          for f in php-*-mac-arm64.tar.gz; do sha256sum -c "$f.sha256"; done
+          echo "files=yes" >> "$GITHUB_OUTPUT"
+      # anyone can check that a file comes from here:  gh attestation verify FILE -R zaimzamzuri/own-devkit
+      - if: steps.check.outputs.files
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: out/php-*-mac-arm64.tar.gz
+      - if: steps.check.outputs.files
+        run: |
+          bash mac/publish.sh php-mac "PHP for Macs" "PHP for Macs with Apple silicon, built from its own source by .github/workflows/php-mac.yml for OWN DevKit, because php.net has no build for Macs. BUILT.txt in each file says what it's made from, and the sources of the libraries in it that are under the LGPL are here too. Not something to download by hand: OWN DevKit fetches it, and checks it against the SHA-256 in its signed tool list."

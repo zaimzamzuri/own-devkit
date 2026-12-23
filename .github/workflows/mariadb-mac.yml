@@ -1,0 +1,253 @@
+name: MariaDB for Mac
+
+# mariadb.org has no build of MariaDB for Macs, so OWN DevKit brings its own:
+# MariaDB's own source, pinned, built here on GitHub's Apple-silicon Macs with
+# what a development kit needs. The result is one folder that needs nothing
+# else on the Mac and runs from anywhere. MariaDB is GPL-2.0: the release
+# carries the source it was built from too.
+#
+# Once a day it looks at mariadb.org and builds only the versions that aren't
+# on the "mariadb-mac" release yet; what passes the tests goes there. The
+# day's tool list (catalog.yml, later that night) then pins its SHA-256, and
+# every OWN DevKit on a Mac has it. A build that got no Mac is tried again
+# (again.yml), at the latest the next day.
+
+on:
+  schedule:
+    - cron: '43 21 * * *'
+  workflow_dispatch:
+    inputs:
+      all:
+        description: Build every version again, also those that are there (a new OpenSSL, say)
+        type: boolean
+        default: false
+      run:
+        description: Or build nothing, and publish what this earlier run built (its number)
+        default: ''
+  push:
+    branches: [mac]
+    paths: ['.github/workflows/mariadb-mac.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mariadb-mac-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MACOSX_DEPLOYMENT_TARGET: '13.0'
+
+jobs:
+  look:
+    name: What's new
+    if: ${{ !inputs.run }}
+    runs-on: ubuntu-latest
+    outputs:
+      builds: ${{ steps.new.outputs.builds }}
+      openssl: ${{ steps.new.outputs.openssl }}
+      openssl_sha256: ${{ steps.new.outputs.openssl_sha256 }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: new
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ALL: ${{ (inputs.all || github.event_name == 'push') && '1' || '' }}
+        run: |
+          # the lines the Windows kit has, too
+          b=$(bash mac/whatsnew.sh mariadb)
+          # OpenSSL's long-term line, to build in, and the SHA-256 GitHub has for its source
+          gh api 'repos/openssl/openssl/releases?per_page=60' --jq '[.[] | select(.prerelease | not) | select(.tag_name | test("^openssl-3\\.5\\.[0-9]+$"))][0]
+            | "openssl=" + (.tag_name | ltrimstr("openssl-")), "openssl_sha256=" + (.assets[] | select(.name | test("^openssl-3\\.5\\.[0-9]+\\.tar\\.gz$")) | .digest | ltrimstr("sha256:"))' > ssl
+          grep -E '^openssl=3\.5\.[0-9]+$' ssl; grep -E '^openssl_sha256=[0-9a-f]{64}$' ssl
+          cat ssl >> "$GITHUB_OUTPUT"
+          echo "builds=$b" | tee -a "$GITHUB_OUTPUT"
+
+  build:
+    needs: look
+    if: needs.look.outputs.builds != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.look.outputs.builds) }}
+    name: MariaDB ${{ matrix.version }}
+    runs-on: macos-latest # the one with the most machines: the others can take hours to get
+    timeout-minutes: 180
+    env:
+      VERSION: ${{ matrix.version }}
+      OPENSSL: ${{ needs.look.outputs.openssl }}
+      OPENSSL_SHA256: ${{ needs.look.outputs.openssl_sha256 }}
+    steps:
+      - name: Sources, pinned
+        run: |
+          set -eux
+          curl -fsSL --retry 5 -o openssl.tar.gz "https://github.com/openssl/openssl/releases/download/openssl-$OPENSSL/openssl-$OPENSSL.tar.gz"
+          curl -fsSL --retry 5 -o mariadb.tar.gz "https://downloads.mariadb.org/rest-api/mariadb/$VERSION/mariadb-$VERSION.tar.gz"
+          printf '%s  %s\n' "$OPENSSL_SHA256" openssl.tar.gz '${{ matrix.sha256 }}' mariadb.tar.gz | shasum -a 256 -c -
+          mkdir openssl mariadb
+          tar -xzf openssl.tar.gz -C openssl --strip-components 1
+          tar -xzf mariadb.tar.gz -C mariadb --strip-components 1
+          brew install --quiet bison
+          cmake --version; sw_vers
+      - name: OpenSSL, to build in
+        run: |
+          set -eux
+          cd openssl
+          ./Configure darwin64-arm64-cc no-shared no-tests no-apps no-docs no-legacy --prefix="$RUNNER_TEMP/ssl" --openssldir=/private/etc/ssl
+          make -j"$(sysctl -n hw.ncpu)" > "$RUNNER_TEMP/openssl.log" 2>&1 || { tail -60 "$RUNNER_TEMP/openssl.log"; exit 1; }
+          make install_sw > /dev/null
+          ls -la "$RUNNER_TEMP/ssl/lib"
+      - name: Set up
+        run: |
+          set -eux
+          off=; for p in ROCKSDB MROONGA SPIDER CONNECT COLUMNSTORE S3 OQGRAPH SPHINX EXAMPLE DAEMON_EXAMPLE TEST_SQL_DISCOVERY \
+            AUTH_GSSAPI AUTH_PAM HASHICORP_KEY_MANAGEMENT AWS_KEY_MANAGEMENT \
+            PROVIDER_BZIP2 PROVIDER_LZ4 PROVIDER_LZMA PROVIDER_LZO PROVIDER_SNAPPY; do off="$off -DPLUGIN_$p=NO"; done
+          cmake -S mariadb -B build -G 'Unix Makefiles' \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_IGNORE_PREFIX_PATH='/opt/homebrew;/usr/local' \
+            -DBISON_EXECUTABLE="$(brew --prefix bison)/bin/bison" \
+            -DCMAKE_INSTALL_PREFIX=/opt/own-devkit/mariadb -DINSTALL_LAYOUT=STANDALONE \
+            -DWITH_SSL="$RUNNER_TEMP/ssl" -DOPENSSL_ROOT_DIR="$RUNNER_TEMP/ssl" -DOPENSSL_USE_STATIC_LIBS=TRUE \
+            -DWITH_ZLIB=bundled -DWITH_PCRE=bundled -DWITH_LIBFMT=bundled \
+            -DWITH_UNIT_TESTS=OFF -DCONC_WITH_UNIT_TESTS=OFF -DWITH_WSREP=OFF -DWITH_MARIABACKUP=OFF -DWITH_EMBEDDED_SERVER=OFF \
+            -DCOMPILATION_COMMENT='built for OWN DevKit' $off
+          grep -iE '^(WITH_|PLUGIN_|OPENSSL_|ZLIB|CURSES|LIBFMT)' build/CMakeCache.txt | sort | head -120
+      - name: Build
+        run: |
+          cmake --build build --parallel "$(sysctl -n hw.ncpu)" > build.log 2>&1 || { grep -nE 'error:|Error [0-9]' build.log | head -30; tail -60 build.log; exit 1; }
+          tail -3 build.log
+      - name: Put it in one folder
+        run: |
+          set -eux
+          n="mariadb-$VERSION-mac-arm64"
+          DESTDIR="$PWD/dest" cmake --install build --strip > install.log 2>&1 || { tail -40 install.log; exit 1; }
+          mv dest/opt/own-devkit/mariadb "$n"
+          ls "$n" "$n/scripts" "$n/lib" "$n/lib/plugin"; ls -laS "$n/bin"
+          # what only MariaDB's own tests and people who write programs in C use
+          rm -rf "$n"/mariadb-test "$n"/mysql-test "$n"/sql-bench "$n"/man "$n"/include "$n"/docs "$n"/support-files "$n"/data
+          rm -f "$n"/share/pam_user_map.so "$n"/share/user_map.conf
+          # the programs people use, under both names; not the ones for
+          # clusters, copies of servers and broken table files
+          keep=' mariadbd mysqld mariadb mysql mariadb-admin mysqladmin mariadb-dump mysqldump mariadb-import mysqlimport mariadb-check mysqlcheck mariadb-upgrade mysql_upgrade mariadb-show mysqlshow mariadb-binlog mysqlbinlog mariadb-tzinfo-to-sql mysql_tzinfo_to_sql mariadb-secure-installation mysql_secure_installation my_print_defaults resolveip perror aria_chk '
+          for f in "$n"/bin/*; do case "$keep" in *" $(basename "$f") "*) ;; *) rm "$f" ;; esac; done
+          ls -la "$n/bin"
+          find "$n" \( -name '*.a' -o -name '*test*' -o -name '*example*' \) -not -path '*/share/*' -exec rm -rf {} +
+          mkdir -p "$n/licenses"
+          cp mariadb/COPYING "$n/licenses/MariaDB-COPYING.txt"; cp mariadb/THIRDPARTY "$n/licenses/MariaDB-THIRDPARTY.txt"
+          cp openssl/LICENSE.txt "$n/licenses/OpenSSL-LICENSE.txt"
+          for d in pcre2 libfmt; do f=$(find build/extra -ipath "*$d*" \( -name 'LICEN*' \) -type f | head -1); [ -z "$f" ] || cp "$f" "$n/licenses/$d-LICENSE.txt"; done
+          {
+            echo "MariaDB $VERSION for Macs with Apple silicon, built for OWN DevKit (https://github.com/$GITHUB_REPOSITORY)."
+            echo
+            echo "Source: https://downloads.mariadb.org/rest-api/mariadb/$VERSION/mariadb-$VERSION.tar.gz"
+            echo "        SHA-256 ${{ matrix.sha256 }}"
+            echo "        and, built in, https://github.com/openssl/openssl/releases/download/openssl-$OPENSSL/openssl-$OPENSSL.tar.gz"
+            echo "        SHA-256 $OPENSSL_SHA256"
+            echo "How:    https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/.github/workflows/mariadb-mac.yml"
+            echo
+            echo "The same source is on the release this file came from. Nothing in it was changed."
+          } > "$n/BUILT.txt"
+          find "$n" -type f | while read -r f; do if file -b "$f" | grep -q Mach-O; then codesign --force --sign - "$f"; fi; done
+          du -sh "$n"; du -sh "$n"/* | sort -h | tail -8
+          # the same version may be built again (a new OpenSSL, say): bNUMBER says which build it is
+          f="mariadb-$VERSION-b$GITHUB_RUN_NUMBER-mac-arm64.tar.gz"
+          tar -czf "$f" "$n"; shasum -a 256 "$f" | tee "$f.sha256"; ls -la "$f"
+      - name: It needs nothing else on the Mac
+        run: |
+          set -eu
+          n="mariadb-$VERSION-mac-arm64"; bad=0
+          find "$n" -type f | while read -r f; do if file -b "$f" | grep -q Mach-O; then echo "$f"; fi; done > machos.txt; wc -l machos.txt
+          say() { if [ -n "$2" ]; then echo "$1: $2"; bad=1; fi; }
+          while read -r f; do
+            say "$f loads" "$(otool -L "$f" | tail -n +2 | awk '{print $1}' | grep -vE '^(/usr/lib/|/System/)' | grep -v "$(basename "$f")" | tr '\n' ' ')"
+            say "$f is made for" "$(vtool -show-build "$f" | grep minos | grep -v " $MACOSX_DEPLOYMENT_TARGET" | tr '\n' ' ')"
+            # a function only newer systems have: it would crash on macOS 13
+            say "$f may miss" "$(nm -mu "$f" 2>/dev/null | grep 'weak external' | grep -vE '__Z|___cxa|_\$s' | tr '\n' ' ')"
+          done < machos.txt
+          exit $bad
+      - name: Try it, from another folder
+        run: |
+          set -eux
+          t=$(mktemp -d "/tmp/own mariadb XXXX"); tar -xzf mariadb-"$VERSION"-b*-mac-arm64.tar.gz -C "$t"
+          b="$t/mariadb-$VERSION-mac-arm64"; d="$t/data"; s=/tmp/own-mariadb.sock
+          # from its own folder: the script can't read a path with a space in it
+          (cd "$b" && scripts/mariadb-install-db --no-defaults --basedir=. --datadir="$d" --auth-root-authentication-method=normal --skip-test-db --skip-name-resolve > "$t/setup.txt" 2>&1) || { cat "$t/setup.txt"; exit 1; }
+          "$b/bin/mariadbd" --no-defaults --basedir="$b" --datadir="$d" --socket=$s --port=3399 --bind-address=127.0.0.1 > "$t/out.log" 2>&1 &
+          for i in $(seq 1 60); do "$b/bin/mariadb-admin" --no-defaults -u root -h 127.0.0.1 -P 3399 ping && break; [ "$i" != 60 ] || { cat "$t/out.log"; exit 1; }; sleep 1; done
+          q() { "$b/bin/mariadb" --no-defaults -u root -h 127.0.0.1 -P 3399 --table "$@"; }
+          q -e "SELECT VERSION(), @@version_comment, @@version_ssl_library, @@character_set_server, @@collation_server, @@pid_file"
+          q -e "SHOW ENGINES"; q -e "SELECT plugin_name, plugin_library FROM information_schema.plugins WHERE plugin_library IS NOT NULL"
+          q -e "CREATE DATABASE shop; CREATE TABLE shop.t (id INT PRIMARY KEY AUTO_INCREMENT, name VARCHAR(50), j JSON, FULLTEXT(name)) ENGINE=InnoDB;
+                INSERT INTO shop.t (name, j) VALUES ('Größe', '{\"a\": 1}'), ('电脑', '{\"a\": 2}');
+                SELECT id, name, JSON_VALUE(j, '$.a'), name REGEXP '^Gr' FROM shop.t"
+          "$b/bin/mariadb-dump" --no-defaults -u root -h 127.0.0.1 -P 3399 --single-transaction --routines shop > dump.sql; grep -c 'INSERT INTO' dump.sql
+          q -e "CREATE DATABASE copy"; "$b/bin/mariadb" --no-defaults -u root -h 127.0.0.1 -P 3399 copy < dump.sql
+          q -e "SELECT COUNT(*) FROM copy.t"
+          "$b/bin/mariadb-upgrade" --no-defaults -u root -h 127.0.0.1 -P 3399 --force | tail -3
+          "$b/bin/mariadb-admin" --no-defaults -u root -h 127.0.0.1 -P 3399 shutdown; wait
+          grep -iE 'error|warning' "$t/out.log" | head -20 || true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mariadb-${{ matrix.version }}
+          path: mariadb-*-mac-arm64.tar.gz*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: failed-${{ matrix.version }}
+          path: |
+            mariadb-*-mac-arm64.tar.gz
+            *.log
+          retention-days: 5
+
+  # On a release of its own, never the latest one: OWN DevKit's update check
+  # reads that. What passed goes out, also when another version didn't. Files
+  # there are never replaced or deleted: tool lists name them, by SHA-256.
+  publish:
+    needs: [look, build]
+    if: ${{ !cancelled() && (inputs.run || (github.event_name != 'push' && needs.build.result != 'skipped')) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: mariadb-*
+          merge-multiple: true
+          path: out
+          run-id: ${{ inputs.run || github.run_id }}
+          github-token: ${{ github.token }}
+      - id: check
+        name: Check, and add the sources
+        run: |
+          if ! ls out/mariadb-*-mac-arm64.tar.gz; then echo "::warning::No version was built this time."; exit 0; fi
+          cd out
+          for f in mariadb-*-mac-arm64.tar.gz; do
+            sha256sum -c "$f.sha256"
+            # its BUILT.txt names each source, then that source's SHA-256
+            tar -xzOf "$f" --wildcards '*/BUILT.txt' | tee ../built.txt
+            grep -oE 'https://[^ ]+\.tar\.gz|SHA-256 [0-9a-f]{64}' ../built.txt | sed 's/^SHA-256 //' | paste - - > ../from.txt
+            [ "$(wc -l < ../from.txt)" = 2 ]
+            while read -r url sum; do
+              n=$(basename "$url"); [ -f "$n" ] || curl -fsSL --retry 5 -o "$n" "$url"
+              echo "$sum  $n" | sha256sum -c -
+            done < ../from.txt
+          done
+          echo "files=yes" >> "$GITHUB_OUTPUT"
+      # anyone can check that a file comes from here:  gh attestation verify FILE -R zaimzamzuri/own-devkit
+      - if: steps.check.outputs.files
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: out/mariadb-*-mac-arm64.tar.gz
+      - if: steps.check.outputs.files
+        run: |
+          bash mac/publish.sh mariadb-mac "MariaDB for Macs" "MariaDB for Macs with Apple silicon, built from its own source by .github/workflows/mariadb-mac.yml for OWN DevKit, because mariadb.org has no build for Macs. The sources it's built from are here too (MariaDB is GPL-2.0). Not something to download by hand: OWN DevKit fetches it, and checks it against the SHA-256 in its signed tool list."

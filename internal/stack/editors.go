@@ -19,7 +19,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
 	"github.com/zaimzamzuri/own-devkit/internal/files"
@@ -115,11 +117,22 @@ func jetbrainsPortable(props, name string) error {
 	return os.WriteFile(props, []byte(strings.TrimRight(text, "\r\n")+"\n"+add), 0o644)
 }
 
-// Editors are the editors installed, in the catalog's order.
+// onPC begins the names of the editors found on a Windows PC, outside the
+// kit.
+const onPC = "pc-"
+
+// Editors are the editors to open projects in: the ones in the kit, in the
+// catalog's order (on Windows), and those found on the PC or the Mac.
 func (s *Stack) Editors() []catalog.Tool {
 	var out []catalog.Tool
 	for _, t := range catalog.All().Tools {
 		if t.Editor != nil && s.Active(t.Name) != "" {
+			out = append(out, t)
+		}
+	}
+	for _, t := range systemEditors() {
+		// (Windows may know the kit's own, and that's above)
+		if r, err := filepath.Rel(s.Root, t.Editor.Exe); err != nil || strings.HasPrefix(r, "..") {
 			out = append(out, t)
 		}
 	}
@@ -144,6 +157,9 @@ func (s *Stack) Editor() (catalog.Tool, bool) {
 
 // EditorExe is the program that opens a folder in an editor.
 func (s *Stack) EditorExe(t catalog.Tool) (string, error) {
+	if t.Editor != nil && filepath.IsAbs(t.Editor.Exe) {
+		return t.Editor.Exe, nil // the PC's own, or an app on the Mac
+	}
 	v := s.Active(t.Name)
 	if t.Editor == nil || v == "" {
 		return "", errors.New(t.Title + " isn't installed")
@@ -166,10 +182,50 @@ func withEnv(env, set []string) []string {
 	return env
 }
 
-// kitEnv is what a portable kit's terminals and editors are told, so the
-// rest of your setup travels too: Git's settings (your name and email),
-// and Neovim's (and other XDG programs') settings and plugins.
-func (s *Stack) kitEnv() []string {
+// without is env less the variables called names.
+func without(env []string, names ...string) []string {
+	return slices.DeleteFunc(slices.Clone(env), func(kv string) bool {
+		k, _, _ := strings.Cut(kv, "=")
+		return slices.ContainsFunc(names, func(n string) bool { return strings.EqualFold(k, n) })
+	})
+}
+
+// npmCache is where npm keeps what it downloads for a portable kit: with the
+// rest, unless the kit's drive keeps a file's time to two seconds only, as
+// FAT32 does. There npx, and npm create with it, take their own lock for
+// someone else's and stop, so the computer's temporary folder has it.
+func (s *Stack) npmCache(inKit string) string {
+	s.npmOnce.Do(func() {
+		s.npmDir = inKit
+		// (never /tmp, which other users can write to)
+		if t := os.TempDir(); t != "/tmp" && evenSeconds(s.Root) {
+			s.npmDir = filepath.Join(t, "own-devkit-npm")
+		}
+	})
+	return s.npmDir
+}
+
+func evenSeconds(dir string) bool {
+	f, err := os.CreateTemp(dir, ".own-time-*")
+	if err != nil {
+		return false
+	}
+	f.Close()
+	defer os.Remove(f.Name())
+	odd := time.Unix(1700000001, 0)
+	if os.Chtimes(f.Name(), odd, odd) != nil {
+		return false
+	}
+	fi, err := os.Stat(f.Name())
+	return err == nil && fi.ModTime().Unix() != odd.Unix()
+}
+
+// kitEnv is what a portable kit's terminals and editors are told, for a
+// folder, so the rest of your setup travels too, and nothing stays on the
+// computer: Git's settings (your name and email), Neovim's (and other XDG
+// programs') settings and plugins, and what the package managers download
+// and remember.
+func (s *Stack) kitEnv(dir string) []string {
 	var env []string
 	// with HTTPS on, Node.js trusts the web server's authority too, so a
 	// project can call https://NAME.localhost (Node doesn't read Windows'
@@ -185,11 +241,35 @@ func (s *Stack) kitEnv() []string {
 	home := filepath.Join(s.Root, "data", "home")
 	git := filepath.Join(s.Root, "data", "git")
 	os.MkdirAll(git, 0o755)
-	return append(env,
+	at := func(name ...string) string { return filepath.Join(append([]string{home}, name...)...) }
+	env = append(env,
 		"GIT_CONFIG_GLOBAL="+filepath.Join(git, "gitconfig"),
-		"XDG_CONFIG_HOME="+filepath.Join(home, "config"),
-		"XDG_DATA_HOME="+filepath.Join(home, "share"),
-		"XDG_STATE_HOME="+filepath.Join(home, "state"),
-		"XDG_CACHE_HOME="+filepath.Join(home, "cache"),
+		"XDG_CONFIG_HOME="+at("config"),
+		"XDG_DATA_HOME="+at("share"),
+		"XDG_STATE_HOME="+at("state"),
+		"XDG_CACHE_HOME="+at("cache"),
+		"npm_config_cache="+s.npmCache(at("cache", "npm")),
+		"COREPACK_HOME="+at("cache", "corepack"),
+		"YARN_GLOBAL_FOLDER="+at("cache", "yarn"),
+		"BUN_INSTALL="+at("bun"),
+		"DENO_DIR="+at("cache", "deno"),
+		"COMPOSER_HOME="+at("composer"),
+		"WP_CLI_CACHE_DIR="+at("cache", "wp-cli"),
+		"WP_CLI_PACKAGES_DIR="+at("wp-cli", "packages"),
+		"PIP_CACHE_DIR="+at("cache", "pip"),
+		"GOPATH="+at("go"),
+		"GOCACHE="+at("cache", "go-build"),
+		"BUNDLE_USER_HOME="+at("bundle"),
+		"GRADLE_USER_HOME="+at("gradle"),
+		"MAVEN_USER_HOME="+at("maven"),
 	)
+	if repo := at("maven", "repository"); !strings.ContainsAny(repo, " \t") {
+		env = append(env, "MAVEN_ARGS=-Dmaven.repo.local="+repo) // (it can't take a space)
+	}
+	// Yarn 1 has only this; a newer Yarn would take it over a project's own
+	// setting, and look for the packages kept in the project elsewhere
+	if strings.Contains(readFile(filepath.Join(dir, "yarn.lock")), "# yarn lockfile v1") {
+		env = append(env, "YARN_CACHE_FOLDER="+at("cache", "yarn1"))
+	}
+	return env
 }

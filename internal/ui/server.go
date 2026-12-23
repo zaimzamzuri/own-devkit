@@ -4,6 +4,7 @@
 package ui
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
@@ -20,12 +21,15 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
+	"github.com/zaimzamzuri/own-devkit/internal/project"
 	"github.com/zaimzamzuri/own-devkit/internal/stack"
+	"github.com/zaimzamzuri/own-devkit/internal/update"
 )
 
 //go:embed web
@@ -41,6 +45,9 @@ type Server struct {
 	mu   sync.Mutex
 	jobs map[string]*job
 	busy map[string]bool // tools with a job running
+	// work is what jobs run under: it ends when OWN DevKit leaves a drive.
+	work    context.Context
+	endWork context.CancelFunc
 
 	upd updateState
 }
@@ -54,6 +61,10 @@ type job struct {
 	Step   string `json:"step,omitempty"`
 	Error  string `json:"error,omitempty"`
 	Result any    `json:"result,omitempty"`
+	// Taken: it failed because another program has a service's port.
+	Taken *stack.PortTaken `json:"taken,omitempty"`
+	// Note is something to tell about what was done.
+	Note string `json:"note,omitempty"`
 }
 
 func randomHex(n int) string {
@@ -70,6 +81,8 @@ func Start(ctx context.Context, st *stack.Stack, version string) (string, error)
 		return "", err
 	}
 	s := &Server{stack: st, token: randomHex(24), addr: ln.Addr().String(), version: version, jobs: map[string]*job{}, busy: map[string]bool{}}
+	s.work, s.endWork = context.WithCancel(context.Background())
+	st.FreshList = update.FreshList(st.KeepCatalog)
 	srv := &http.Server{Handler: s.routes(), ReadHeaderTimeout: 10 * time.Second}
 	current = s
 	go srv.Serve(ln)
@@ -88,12 +101,19 @@ func (s *Server) routes() http.Handler {
 	m := http.NewServeMux()
 	static, _ := fs.Sub(webFS, "web")
 	files := http.FileServer(http.FS(static))
+	page, _ := fs.ReadFile(static, "index.html")
 	m.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		// The first visit brings the token in the address; it becomes a
 		// cookie only this window has.
 		if t := r.URL.Query().Get("t"); t != "" && subtle.ConstantTimeCompare([]byte(t), []byte(s.token)) == 1 {
 			http.SetCookie(w, &http.Cookie{Name: "devkit", Value: s.token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
 			http.Redirect(w, r, "/", http.StatusFound)
+			return
+		}
+		if r.URL.Path == "/" { // the page starts with its look on, so nothing flashes
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Header().Set("Cache-Control", "no-store")
+			w.Write(bytes.Replace(page, []byte(`<html lang="en">`), []byte(`<html lang="en" data-look="`+s.stack.Settings().Look+`">`), 1))
 			return
 		}
 		files.ServeHTTP(w, r)
@@ -109,7 +129,7 @@ func (s *Server) routes() http.Handler {
 			w.Header().Set("Cache-Control", "no-store")
 			if err != nil {
 				w.WriteHeader(http.StatusBadRequest)
-				json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+				json.NewEncoder(w).Encode(map[string]string{"error": explained(err.Error())})
 				return
 			}
 			if out == nil {
@@ -182,6 +202,7 @@ type toolView struct {
 	State    stack.ServiceState `json:"state"`
 	Auto     bool               `json:"autostart"`
 	Busy     bool               `json:"busy"`
+	TakesOwn bool               `json:"takesOwn"` // your own build of it
 }
 
 type projectView struct {
@@ -195,7 +216,7 @@ func (s *Server) state(r *http.Request) (any, error) {
 	set := s.stack.Settings()
 	var tools []toolView
 	for _, t := range catalog.All().Tools {
-		v := toolView{Tool: t, Active: s.stack.Active(t.Name), Path: set.Path[t.Name], Auto: set.Autostart[t.Name], PathDirs: s.stack.PathEntries(t)}
+		v := toolView{Tool: t, Active: s.stack.Active(t.Name), Path: set.Path[t.Name], Auto: set.Autostart[t.Name], PathDirs: s.stack.PathEntries(t), TakesOwn: stack.TakesOwn(t.Name)}
 		installed := map[string]bool{}
 		for _, iv := range s.stack.Installed(t.Name) {
 			installed[iv] = true
@@ -230,13 +251,29 @@ func (s *Server) state(r *http.Request) (any, error) {
 		want, _ := stack.ProjectVersions(dir)
 		projects = append(projects, projectView{Name: p, Dir: dir, URL: s.stack.SiteURL(p), Versions: want})
 	}
-	editor := ""
+	editor, apps := "", []catalog.Tool{}
 	if t, ok := s.stack.Editor(); ok {
 		editor = t.Name
 	}
-	return map[string]any{"version": s.version, "root": s.stack.Root, "portable": s.stack.Portable, "catalog": catalog.All().Generated,
+	for _, t := range s.stack.Editors() {
+		if filepath.IsAbs(t.Editor.Exe) { // the PC's own, or the Mac's apps
+			apps = append(apps, t)
+		}
+	}
+	var starts []string // the templates whose tools this system's kit has
+	for id, t := range templates {
+		if !slices.ContainsFunc(t.needs, func(n project.Need) bool { _, err := catalog.Get(n.Tool); return err != nil }) {
+			starts = append(starts, id)
+		}
+	}
+	home := "" // to say ~ for, on a Mac
+	if runtime.GOOS != "windows" {
+		home, _ = os.UserHomeDir()
+	}
+	return map[string]any{"version": s.version, "backupTrouble": backupTrouble(set), "root": s.stack.Root, "home": home, "portable": s.stack.Portable, "onDrive": s.stack.OnDrive, "catalog": catalog.All().Generated,
 		"editor": editor, "update": s.updateView(), "noLinks": s.stack.NoLinks, "mica": Mica, "desktop": s.desktopView(), "https": s.httpsView(), "phpServer": set.PHPServer, "xdebug": s.xdebugView(),
-		"projectsDir": set.Projects, "webPort": set.WebPort, "tools": tools, "projects": projects, "windows": runtime.GOOS == "windows"}, nil
+		"projectsDir": set.Projects, "webPort": set.WebPort, "tools": tools, "projects": projects, "windows": runtime.GOOS == "windows",
+		"mac": runtime.GOOS == "darwin", "apps": apps, "templates": starts, "apacheInKit": stack.ApacheInKit}, nil
 }
 
 func (s *Server) getJob(r *http.Request) (any, error) {
@@ -249,6 +286,9 @@ func (s *Server) getJob(r *http.Request) (any, error) {
 	c := *j
 	return c, nil
 }
+
+// explained is an error with what it leaves out.
+func explained(said string) string { return said + stack.NetworkHint(said) }
 
 // startJob runs work in the background, one job per tool at a time.
 func (s *Server) startJob(tool, title string, work func(j *job, progress stack.Progress) error) (any, error) {
@@ -270,8 +310,10 @@ func (s *Server) startJob(tool, title string, work func(j *job, progress stack.P
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		delete(s.busy, tool)
+		j.Note = strings.Join(s.stack.TakeNotes(), " ")
 		if err != nil {
-			j.Status, j.Error = "failed", err.Error()
+			j.Status, j.Error = "failed", explained(err.Error())
+			errors.As(err, &j.Taken)
 		} else {
 			j.Status = "done"
 		}
@@ -307,7 +349,8 @@ func (s *Server) install(r *http.Request) (any, error) {
 	}
 	return s.startJob(t.Name, "Installing "+t.Title+" "+b.Version, func(j *job, progress stack.Progress) error {
 		j.Step = "Downloading from " + hostOf(b.URL)
-		return s.stack.Install(context.Background(), t, b, progress)
+		_, err := s.stack.Install(s.work, t, b, progress)
+		return err
 	})
 }
 
@@ -324,7 +367,12 @@ func (s *Server) use(r *http.Request) (any, error) {
 	if t.Service != nil && s.stack.State(t).Running {
 		return nil, fmt.Errorf("stop %s first, then switch", t.Title)
 	}
-	return nil, s.stack.Use(t, a.Version)
+	if s.stack.WebServes(t.Name) { // projects go on with it: that takes a moment
+		return s.startJob(t.Name, "Switching to "+t.Title+" "+a.Version, func(j *job, _ stack.Progress) error {
+			return s.stack.Switch(s.work, t, a.Version)
+		})
+	}
+	return nil, s.stack.Switch(r.Context(), t, a.Version)
 }
 
 func (s *Server) remove(r *http.Request) (any, error) {
@@ -334,6 +382,9 @@ func (s *Server) remove(r *http.Request) (any, error) {
 	}
 	if t.Service != nil && s.stack.State(t).Running && s.stack.Active(t.Name) == a.Version {
 		return nil, fmt.Errorf("stop %s first", t.Title)
+	}
+	if s.stack.WebServes(t.Name) {
+		return s.startJob(t.Name, "Removing "+t.Title+" "+a.Version, func(j *job, _ stack.Progress) error { return s.stack.Remove(t, a.Version) })
 	}
 	return nil, s.stack.Remove(t, a.Version)
 }
@@ -353,14 +404,11 @@ func (s *Server) service(r *http.Request) (any, error) {
 	}
 	switch a.Action {
 	case "start":
-		return s.startJob(t.Name, "Starting "+t.Title, func(j *job, _ stack.Progress) error { return s.stack.Start(context.Background(), t) })
+		return s.startJob(t.Name, "Starting "+t.Title, func(j *job, _ stack.Progress) error { return s.stack.Start(s.work, t) })
 	case "stop":
 		return s.startJob(t.Name, "Stopping "+t.Title, func(j *job, _ stack.Progress) error { return s.stack.Stop(context.Background(), t) })
 	case "restart":
-		return s.startJob(t.Name, "Restarting "+t.Title, func(j *job, _ stack.Progress) error {
-			s.stack.Stop(context.Background(), t)
-			return s.stack.Start(context.Background(), t)
-		})
+		return s.startJob(t.Name, "Restarting "+t.Title, func(j *job, _ stack.Progress) error { return s.stack.Restart(s.work, t) })
 	case "autostart":
 		return nil, s.stack.Update(func(st *stack.Settings) { st.Autostart[t.Name] = a.On })
 	case "port":
@@ -456,13 +504,31 @@ func (s *Server) open(r *http.Request) (any, error) {
 	return nil, openPath(target)
 }
 
+// projectDir is the folder of a project that's there, whatever it's called.
+func (s *Server) projectDir(name string) (string, error) {
+	if !slices.Contains(s.stack.Projects(), name) {
+		return "", fmt.Errorf("there's no project called %s", name)
+	}
+	return s.stack.ProjectDir(name), nil
+}
+
 var projectName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ._-]{0,60}$`)
 
-func (s *Server) projectDir(name string) (string, error) {
+// newProjectDir is the folder for a new project: with a name that every
+// tool can take, and an address that's still free.
+func (s *Server) newProjectDir(name string) (string, error) {
+	name = strings.TrimRight(strings.TrimSpace(name), ".") // (Windows leaves dots out at the end)
 	if !projectName.MatchString(name) || strings.Contains(name, "..") {
-		return "", errors.New("that isn't a project name")
+		return "", errors.New("a new project's name has letters from a to z, digits, spaces, dots, _ and -, and begins with a letter or a digit")
 	}
-	return filepath.Join(s.stack.Settings().Projects, name), nil
+	dir := s.stack.ProjectDir(name)
+	if _, err := os.Stat(dir); err == nil {
+		return "", fmt.Errorf("there's already a project called %s", name)
+	}
+	if o := s.stack.Twin(name); o != "" {
+		return "", fmt.Errorf("%s has the address %s already: take another name", o, strings.TrimPrefix(s.stack.SiteURL(name), "http://"))
+	}
+	return dir, nil
 }
 
 // terminal opens a terminal with the stack on PATH (the versions a
@@ -484,7 +550,7 @@ func (s *Server) terminal(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return nil, openTerminal(dir, env)
+	return nil, openTerminal(s.stack, dir, env)
 }
 
 func (s *Server) newProject(r *http.Request) (any, error) {
@@ -496,13 +562,11 @@ func (s *Server) newProject(r *http.Request) (any, error) {
 	if err := decode(r, &a); err != nil {
 		return nil, err
 	}
-	dir, err := s.projectDir(strings.TrimSpace(a.Name))
+	dir, err := s.newProjectDir(a.Name)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := os.Stat(dir); err == nil {
-		return nil, errors.New("there's already a project called " + a.Name)
-	}
+	a.Name = filepath.Base(dir)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
 	}
@@ -535,29 +599,26 @@ func (s *Server) settings(r *http.Request) (any, error) {
 	if err := decode(r, &a); err != nil {
 		return nil, err
 	}
-	if a.WebPort != 0 && (a.WebPort < 80 || a.WebPort > 65535) {
-		return nil, errors.New("pick a port from 80 to 65535")
-	}
-	if a.Editor != "" {
-		t, err := catalog.Get(a.Editor)
-		if err != nil || t.Editor == nil || s.stack.Active(t.Name) == "" {
-			return nil, errors.New("pick an installed editor")
-		}
+	if a.Editor != "" && !slices.ContainsFunc(s.stack.Editors(), func(t catalog.Tool) bool { return t.Name == a.Editor }) {
+		return nil, errors.New("pick an installed editor")
 	}
 	if a.Projects != "" {
 		if !filepath.IsAbs(a.Projects) {
-			return nil, errors.New("the projects folder must be a full path, such as D:\\Code")
+			return nil, errors.New("the projects folder must be a full path, such as " + stack.ExamplePath("Code"))
 		}
 		if err := os.MkdirAll(a.Projects, 0o755); err != nil {
 			return nil, err
 		}
 	}
-	return nil, s.stack.Update(func(st *stack.Settings) {
+	now := s.stack.Settings()
+	if a.WebPort != 0 {
+		if err := s.stack.SetWebPort(a.WebPort); err != nil {
+			return nil, err
+		}
+	}
+	err := s.stack.Update(func(st *stack.Settings) {
 		if a.Projects != "" {
 			st.Projects = a.Projects
-		}
-		if a.WebPort != 0 {
-			st.WebPort = a.WebPort
 		}
 		if a.Editor != "" {
 			st.Editor = a.Editor
@@ -566,6 +627,10 @@ func (s *Server) settings(r *http.Request) (any, error) {
 			st.NoUpdateCheck = !*a.UpdateCheck
 		}
 	})
+	if set := s.stack.Settings(); err == nil && (set.WebPort != now.WebPort || set.Projects != now.Projects) {
+		err = s.restartWeb(s.work)
+	}
+	return map[string]string{"note": strings.Join(s.stack.TakeNotes(), " ")}, err
 }
 
 // openEditor opens a folder in the editor projects open in, with the kit's
@@ -573,6 +638,9 @@ func (s *Server) settings(r *http.Request) (any, error) {
 func (s *Server) openEditor(dir string) error {
 	t, ok := s.stack.Editor()
 	if !ok {
+		if runtime.GOOS == "darwin" {
+			return errors.New("no editor found in Applications: get one, such as VS Code, and OWN DevKit opens projects in it")
+		}
 		return launch("code", dir) // an editor installed the usual way, if any
 	}
 	exe, err := s.stack.EditorExe(t)
@@ -583,11 +651,12 @@ func (s *Server) openEditor(dir string) error {
 	if err != nil {
 		return err
 	}
-	return startEditor(exe, dir, env, t.Editor.Terminal)
+	return startEditor(s.stack, t, exe, dir, env)
 }
 
 func launch(prog string, args ...string) error {
 	cmd := exec.Command(prog, args...)
+	stack.Batch(cmd)
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("couldn't start %s: is it installed and on PATH?", prog)
 	}

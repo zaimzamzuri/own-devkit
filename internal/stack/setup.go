@@ -5,6 +5,7 @@ package stack
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -20,6 +21,9 @@ import (
 func afterInstall(ctx context.Context, t catalog.Tool, dir string) error {
 	switch t.Name {
 	case "python":
+		if runtime.GOOS != "windows" {
+			return nil // the Mac's comes with pip and pip3
+		}
 		// pip ships as a module; pip and pip3 commands that find python.exe
 		// next to them, so they still work if a portable folder moves.
 		os.MkdirAll(filepath.Join(dir, "Scripts"), 0o755)
@@ -31,22 +35,61 @@ func afterInstall(ctx context.Context, t catalog.Tool, dir string) error {
 		return nil
 	case "restic":
 		// the release names it after its version: restic_0.20.0_windows_amd64.exe
-		found, _ := filepath.Glob(filepath.Join(dir, "restic_*"))
-		for _, f := range found {
+		for _, f := range files.In(dir, "restic_*") {
 			if strings.HasSuffix(strings.ToLower(f), ".exe") || !strings.Contains(filepath.Base(f), ".") {
 				return files.Move(f, filepath.Join(dir, "restic"+exeSuffix))
 			}
 		}
 		return nil
-	case "composer":
-		// composer and composer.bat, so "composer install" works anywhere
-		// PHP is on PATH (cmd, PowerShell, Git Bash).
-		if err := os.WriteFile(filepath.Join(dir, "composer.bat"), []byte("@php \"%~dp0composer.phar\" %*\r\n"), 0o755); err != nil {
-			return err
+	case "git":
+		if runtime.GOOS != "windows" {
+			return gitCommand(dir)
 		}
-		return os.WriteFile(filepath.Join(dir, "composer"), []byte("#!/bin/sh\nphp \"$(dirname \"$0\")/composer.phar\" \"$@\"\n"), 0o755)
+		return nil
+	case "composer":
+		return pharCommand(dir, "composer", "composer.phar")
+	case "wpcli":
+		return pharCommand(dir, "wp", "wp-cli.phar")
 	}
 	return nil
+}
+
+// pharCommand makes composer and composer.bat (for composer.phar), say, so
+// "composer install" works anywhere PHP is on PATH (cmd, PowerShell, Git
+// Bash; a Mac's shells).
+func pharCommand(dir, name, phar string) error {
+	if runtime.GOOS == "windows" {
+		if err := os.WriteFile(filepath.Join(dir, name+".bat"), []byte("@php \"%~dp0"+phar+"\" %*\r\n"), 0o755); err != nil {
+			return err
+		}
+	}
+	return os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\nphp \"$(dirname \"$0\")/"+phar+"\" \"$@\"\n"), 0o755)
+}
+
+// gitCommand makes cmd/git for the Mac's Git, which has to be told where
+// its own parts are: it was built to run from any folder.
+func gitCommand(dir string) error {
+	os.MkdirAll(filepath.Join(dir, "cmd"), 0o755)
+	for _, n := range []string{"git", "scalar"} {
+		if !fileExists(filepath.Join(dir, "bin", n)) {
+			continue
+		}
+		text := "#!/bin/sh\nd=$(cd \"$(dirname \"$0\")/..\" && pwd -P)\n" +
+			"GIT_EXEC_PATH=$d/libexec/git-core GIT_TEMPLATE_DIR=$d/share/git-core/templates GIT_CONFIG_SYSTEM=$d/etc/gitconfig\n" +
+			"export GIT_EXEC_PATH GIT_TEMPLATE_DIR GIT_CONFIG_SYSTEM\nexec \"$d/bin/" + n + "\" \"$@\"\n"
+		if err := os.WriteFile(filepath.Join(dir, "cmd", n), []byte(text), 0o755); err != nil {
+			return err
+		}
+	}
+	// It comes with the helper that signs you in to GitHub and others in
+	// your browser and keeps that in the Mac's keychain, but doesn't use it
+	// unless told, as Git for Windows is.
+	conf := filepath.Join(dir, "etc", "gitconfig")
+	b, err := os.ReadFile(conf)
+	if err != nil || !fileExists(filepath.Join(dir, "libexec", "git-core", "git-credential-manager")) || strings.Contains(string(b), "helper = manager") {
+		return nil
+	}
+	return os.WriteFile(conf, append(b, "\n# from OWN DevKit: sign in in the browser\n[credential]\n\thelper = manager\n"...), 0o644)
 }
 
 // afterPlace runs once a version is in its final folder.
@@ -59,7 +102,7 @@ func (s *Stack) afterPlace(ctx context.Context, t catalog.Tool, dir string) erro
 		if err := s.phpCAList(ctx, dir); err != nil {
 			return err
 		}
-		return PHPIni(dir)
+		return s.PHPIni(dir)
 	case "python":
 		// pip's launchers hold the full path to python.exe, so pip goes in
 		// here, in the final folder. (python -m pip works even if it moves.)
@@ -81,17 +124,16 @@ func (s *Stack) afterPlace(ctx context.Context, t catalog.Tool, dir string) erro
 // phpExtensions are turned on in php.ini, as most PHP apps expect them.
 var phpExtensions = []string{"curl", "fileinfo", "gd", "intl", "mbstring", "exif", "mysqli", "openssl", "pdo_mysql", "pdo_pgsql", "pdo_sqlite", "pgsql", "sqlite3", "sodium", "zip"}
 
-// phpSettings suit development: room for real uploads and imports.
+// phpSettings suit development: room for real uploads and imports. (Its
+// mail() goes to Mailpit: see phpMail.)
 var phpSettings = map[string]string{
 	"memory_limit": "512M", "upload_max_filesize": "64M", "post_max_size": "64M",
 	"max_execution_time": "120", "date.timezone": "UTC",
-	// mail() goes to Mailpit, where you see every email an app sends.
-	"SMTP": "127.0.0.1", "smtp_port": "1025", "sendmail_from": "devkit@localhost",
 }
 
 // phpCAList puts Mozilla's list of trusted certificates, pinned in the
 // catalog, into a PHP's extras\ssl, where PHPIni points curl and OpenSSL:
-// Windows builds of PHP have none, so every HTTPS request from PHP would fail.
+// the builds have none, so every HTTPS request from PHP would fail.
 func (s *Stack) phpCAList(ctx context.Context, dir string) error {
 	ca := catalog.All().CACert
 	if ca == nil {
@@ -122,8 +164,11 @@ func SetPHPIni(dir string, kv map[string]string) error {
 		if loc := re.FindStringIndex(text); loc != nil {
 			text = text[:loc[0]] + line + text[loc[1]:]
 		} else {
-			text += "\r\n" + line + "\r\n"
+			text += eol + line + eol
 		}
+	}
+	if text == string(b) {
+		return nil
 	}
 	return os.WriteFile(ini, []byte(text), 0o644)
 }
@@ -131,7 +176,7 @@ func SetPHPIni(dir string, kv map[string]string) error {
 // PHPIni writes php.ini from php.ini-development the first time, and keeps
 // extension_dir (and the CA bundle, if there is one) pointing at this
 // folder: they're absolute paths, so they follow a portable folder that moved.
-func PHPIni(dir string) error {
+func (s *Stack) PHPIni(dir string) error {
 	ini := filepath.Join(dir, "php.ini")
 	b, err := os.ReadFile(ini)
 	fresh := err != nil
@@ -153,7 +198,7 @@ func PHPIni(dir string) error {
 	set("extension_dir", `"`+filepath.Join(dir, "ext")+`"`)
 	if fresh {
 		for _, ext := range phpExtensions {
-			if fileExists(filepath.Join(dir, "ext", "php_"+ext+".dll")) {
+			if fileExists(filepath.Join(dir, "ext", extFile(ext))) {
 				// (some lines carry a note: ";extension=exif ; Must be after mbstring")
 				text = regexp.MustCompile(`(?m)^;extension=`+regexp.QuoteMeta(ext)+`(\s*;.*)?\s*$`).ReplaceAllString(text, "extension="+ext+"$1")
 			}
@@ -161,16 +206,37 @@ func PHPIni(dir string) error {
 		for k, v := range phpSettings {
 			set(k, v)
 		}
+		for k, v := range s.phpServices() {
+			set(k, v)
+		}
 	}
 	if ca := filepath.Join(dir, "extras", "ssl", "cacert.pem"); fileExists(ca) {
 		set("curl.cainfo", `"`+ca+`"`)
 		set("openssl.cafile", `"`+ca+`"`)
 	}
-	out := strings.ReplaceAll(text, "\n", "\r\n")
+	out := strings.ReplaceAll(text, "\n", eol)
 	if !fresh && out == string(b) {
 		return nil
 	}
 	return os.WriteFile(ini, []byte(out), 0o644)
+}
+
+// phpServices are a new PHP's settings for the kit's services as they are now:
+// the port Mailpit has, and the socket of the database that runs. (When one
+// of them starts, every PHP is told again.)
+func (s *Stack) phpServices() map[string]string {
+	mail := 1025
+	if t, err := catalog.Get("mailpit"); err == nil {
+		mail = s.portOf(t)
+	}
+	kv := s.phpMail(mail)
+	for _, name := range []string{"mariadb", "mysql"} {
+		if t, err := catalog.Get(name); err == nil && s.ours(t) {
+			maps.Copy(kv, s.phpSocket(name))
+			break
+		}
+	}
+	return kv
 }
 
 // Repair puts back what a moved portable folder breaks: the junctions to
@@ -189,7 +255,7 @@ func (s *Stack) Repair() {
 		}
 		if t.Name == "php" {
 			for _, iv := range s.Installed("php") {
-				PHPIni(s.ToolDir("php", iv))
+				s.PHPIni(s.ToolDir("php", iv))
 			}
 		}
 	}

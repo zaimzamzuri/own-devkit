@@ -24,6 +24,8 @@ var (
 	SetTray func(on bool)
 	// Exe is this program.
 	Exe string
+	// Quit ends OWN DevKit, and on a Mac has the kit's drive ejected then.
+	Quit func()
 )
 
 // current is the window's server, for the tray.
@@ -31,6 +33,7 @@ var current *Server
 
 func (s *Server) desktopRoutes(api func(string, func(*http.Request) (any, error))) {
 	api("POST /api/desktop", s.desktopSettings)
+	api("POST /api/stop-all", s.stopAll)
 }
 
 // desktopView is what the Settings page shows about the tray and starting
@@ -122,7 +125,9 @@ func Summary() string {
 	} else if n > 1 {
 		out = fmt.Sprintf("%d projects running", n)
 	}
-	if set.Backup.Configured() && !set.Backup.Last.IsZero() {
+	if t := backupTrouble(set); t != "" {
+		out += " · " + strings.ToLower(t[:1]) + t[1:]
+	} else if set.Backup.Configured() && !set.Backup.Last.IsZero() {
 		out += " · backed up " + agoText(set.Backup.Last)
 	}
 	return out
@@ -154,19 +159,63 @@ func BackupNow() {
 	}
 }
 
-// StopEverything stops every project, its shares, and every service.
-func StopEverything() {
-	s := current
-	if s == nil {
-		return
+// stopAll stops everything, and quits when that's asked for: with a kit on a
+// drive, that's how the drive can come out.
+func (s *Server) stopAll(r *http.Request) (any, error) {
+	var a struct {
+		Quit bool `json:"quit"`
 	}
-	ctx := context.Background()
-	off := false
-	for _, in := range project.Scan(s.stack.Settings().Projects) {
-		s.stack.StopProject(in.Name)
-		if sh := s.stack.Settings().Shares[in.Name]; sh.Network || sh.Public {
-			s.stack.SetShare(ctx, in.Name, &off, &off, nil)
+	if err := decode(r, &a); err != nil {
+		return nil, err
+	}
+	if a.Quit && Quit == nil {
+		return nil, errors.New("only OWN DevKit's own window can quit")
+	}
+	return s.startJob("everything", "Stopping everything", func(*job, stack.Progress) error {
+		if a.Quit {
+			s.endJobs()
+		}
+		s.stack.StopEverything(context.Background())
+		if a.Quit {
+			time.AfterFunc(700*time.Millisecond, Quit) // the page hears that it's done first
+		}
+		return nil
+	})
+}
+
+// Leave ends what's being done (a backup, a download) before OWN DevKit
+// quits; and with everything, what runs too: a drive with a kit on it goes.
+func Leave(everything bool) {
+	if s := current; s != nil {
+		s.endJobs()
+		if everything {
+			s.stack.StopEverything(context.Background())
 		}
 	}
-	s.stack.StopAll(ctx)
+}
+
+// endJobs has the jobs stop where they are, and gives them a moment for it;
+// those that can't be left halfway are finished.
+func (s *Server) endJobs() {
+	s.endWork()
+	for i := 0; i < 50; i++ {
+		s.mu.Lock()
+		busy := len(s.busy)
+		if s.busy["everything"] {
+			busy-- // the one that asks
+		}
+		s.mu.Unlock()
+		if busy == 0 {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	s.stack.Finish()
+}
+
+// StopEverything stops every project, its shares, and every service.
+func StopEverything() {
+	if s := current; s != nil {
+		s.stack.StopEverything(context.Background())
+	}
 }

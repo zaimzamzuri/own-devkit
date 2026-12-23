@@ -2,8 +2,8 @@
 // OWN DevKit's window. Projects first: each project is a card (what it is,
 // whether it runs, its Git state), and its sheet runs it, shares it and
 // shows its output. Pulse is what every project does, live. My kit is your
-// editors, tools and identity. Ctrl+K runs anything. Everything goes
-// through the app's own API on 127.0.0.1.
+// editors, tools and identity. Ctrl+K (⌘K on a Mac) runs anything.
+// Everything goes through the app's own API on 127.0.0.1.
 
 // ------------------------------------------------------------ helpers
 
@@ -55,12 +55,32 @@ async function api(method, path, body) {
   return d;
 }
 
+const hush = () => document.querySelectorAll('.toast').forEach((t) => t.remove());
+
 function toast(msg) {
-  document.querySelectorAll('.toast').forEach((t) => t.remove());
+  hush();
   const t = h('div', { class: 'toast', role: 'status' }, msg);
   document.body.append(t);
   setTimeout(() => t.remove(), 4000);
 }
+
+// problem says what went wrong, until it's read and closed, or something
+// else is said. When another program has a service's port, one press moves
+// the service to a free one, then does what was asked again.
+function problem(e, again) {
+  hush();
+  const p = e.taken, move = p && p.free && again;
+  document.body.append(h('div', { class: 'toast bad', role: e.fine ? 'status' : 'alert' }, h('span', {}, e.message),
+    move ? h('button', { onclick: async () => {
+      hush();
+      try { await (p.https ? api('POST', '/api/https', { on: true, port: p.free }) : api('POST', '/api/service', { tool: p.tool, action: 'port', port: p.free })); } catch (x) { problem(x); return; }
+      again();
+    } }, `Use port ${p.free}`) : null,
+    h('button', { class: 'x', 'aria-label': 'Close', onclick: hush }, '✕')));
+}
+
+// tell says something worth reading, until it's closed.
+const tell = (message) => problem({ message, fine: true });
 
 function modal(kids, cls) {
   const bg = h('div', { class: 'modal-bg' }, h('div', { class: cls ? 'modal ' + cls : 'modal', role: 'dialog', 'aria-modal': 'true' }, kids));
@@ -89,21 +109,41 @@ function follow(promise, title) {
         else { barBox.className = 'bar indet'; step.textContent = j.step || 'Working…'; }
         if (j.status === 'running') { setTimeout(poll, 500); return; }
         close();
-        if (j.status === 'done') resolve(j); else reject(new Error(j.error || 'It failed'));
+        if (j.status !== 'done') { reject(Object.assign(new Error([j.error || 'It failed', j.note].filter(Boolean).join('. ')), { taken: j.taken })); return; }
+        resolve(j);
+        if (j.note) setTimeout(() => tell(j.note)); // in place of a short "done"
       };
       poll();
     }).catch(reject);
   });
 }
 
-async function task(promise, title, done) {
-  try { await follow(promise, title); if (done) toast(done); } catch (e) { toast(e.message); }
+// task does something that takes a while. Given as a function, it can be
+// done again after what was in its way is gone.
+async function task(what, title, done) {
+  const again = typeof what === 'function' ? () => task(what, title, done) : null;
+  let fine = true;
+  try { await follow(again ? what() : what, title); if (done) toast(done); } catch (e) { fine = false; problem(e, again); }
   refresh();
+  return fine;
+}
+
+// run starts a project; when that didn't work out, its log is there to read.
+async function run(p) {
+  if (!await task(() => api('POST', '/api/projects/run', { name: p.name }), `Running ${p.name}`, `${p.name} is running`)) openSheet(p.name);
 }
 
 function act(promise, done) {
-  return promise.then((r) => { if (done) toast(done); refresh(); return r; }).catch((e) => { toast(e.message); refresh(); });
+  return promise.then((r) => { if (r && r.note) tell(r.note); else if (done) toast(done); refresh(); return r; }).catch((e) => { problem(e); refresh(); });
 }
+
+// actOrTask is for what may take a moment: the web server starts again when
+// projects are served with it.
+function actOrTask(promise, title, done) {
+  return promise.then((r) => (r && r.job ? task(Promise.resolve(r), title, done) : act(Promise.resolve(r), done)), (e) => act(Promise.reject(e)));
+}
+
+const use = (t, version) => actOrTask(api('POST', '/api/use', { tool: t.name, version }), `Switching to ${t.title} ${version}`, `Now using ${t.title} ${version}`);
 
 function toggle(checked, label, onchange, title) {
   const box = h('input', { type: 'checkbox', checked, 'aria-label': label || title || '' });
@@ -118,7 +158,14 @@ const MARK = { php: 'php', node: 'js', python: 'py', go: 'go', java: 'jdk', bun:
   git: 'git', cloudflared: 'cf', vscode: 'VS', vscodium: 'Vo', sublime: 'ST', notepadpp: 'N++', neovim: 'nv', phpstorm: 'PS', webstorm: 'WS', pycharm: 'PC', intellij: 'IJ', goland: 'GO' };
 const tool = (name) => S.d && S.d.tools.find((t) => t.name === name);
 const installedOf = (t) => t.versions.filter((v) => v.installed);
-const editorTitle = () => (tool(S.d.editor) || { title: 'VS Code' }).title;
+// Windows or a Mac: the few words that differ.
+const onMac = () => !!(S.d && S.d.mac);
+const pc = () => (onMac() ? 'Mac' : 'PC');
+const tray = () => (onMac() ? 'menu bar' : 'tray');
+const folderExample = (name) => (onMac() ? '/Volumes/Work/' : 'D:\\') + name;
+// Editors: the kit's own (on Windows), and the ones found on the PC or Mac.
+const apps = () => (S.d && S.d.apps) || [];
+const editorTitle = () => (tool(S.d.editor) || apps().find((t) => t.name === S.d.editor) || { title: onMac() ? 'Editor' : 'VS Code' }).title;
 
 async function refresh() {
   try {
@@ -156,41 +203,69 @@ function render() {
   app.replaceChildren(
     h('header', { class: 'top' },
       h('div', { class: 'brand' }, h('img', { src: 'icon.svg', alt: '' }), h('div', {}, h('b', {}, 'OWN DevKit'), h('small', {}, d.version))),
-      h('button', { class: 'cmdbar', onclick: openPalette, 'aria-label': 'Run anything (Ctrl K)' }, h('span', {}, ico('search'), 'Run, switch, share, open anything…'), h('kbd', {}, 'Ctrl K')),
+      h('button', { class: 'cmdbar', onclick: openPalette, 'aria-label': `Run anything (${onMac() ? 'Command' : 'Ctrl'} K)` }, h('span', {}, ico('search'), 'Run, switch, share, open anything…'), h('kbd', {}, onMac() ? '⌘K' : 'Ctrl K')),
       h('div', { class: 'right' },
         h('button', { class: 'btn', onclick: () => go('pulse'), title: 'Pulse' }, h('span', { class: running ? 'dot ok' : 'dot' }), h('span', { class: 'mono small' }, running ? `live · ${running} running` : 'nothing running')),
         h('button', { class: 'btn', onclick: () => go('kit') }, ico('kit'), h('span', { class: 'mono small' }, d.portable ? kitDrive(d.root) : 'Installed')),
-        h('button', { class: 'btn icon', onclick: toggleTheme, title: 'Light or dark', 'aria-label': 'Light or dark' }, ico('sun')))),
+        h('button', { class: 'btn icon', onclick: toggleTheme, title: isDark() ? 'Light' : 'Dark', 'aria-label': isDark() ? 'Switch to light' : 'Switch to dark' }, ico('sun')))),
     h('div', { class: 'body' },
       h('nav', { class: 'side', 'aria-label': 'Pages' },
         navBtn('projects', 'Projects', 'folder', S.projects.length || null),
         navBtn('pulse', 'Pulse', 'pulse', null, running ? h('span', { class: 'dot ok' }) : null),
         navBtn('kit', 'My kit', 'kit'),
-        navBtn('backups', 'Backups', 'history', null, B.state && B.state.busy ? h('span', { class: 'dot ok' }) : null),
+        navBtn('backups', 'Backups', 'history', null, B.state && B.state.busy ? h('span', { class: 'dot ok' }) : S.d.backupTrouble ? h('span', { class: 'dot bad', role: 'img', title: S.d.backupTrouble, 'aria-label': S.d.backupTrouble }) : null),
         navBtn('settings', 'Settings', 'gear'),
         h('div', { class: 'kitbox' }, h('span', {}, d.portable ? 'This kit runs from' : 'Installed for you in'), h('b', { title: d.root }, shortPath(d.root)),
-          h('span', {}, d.portable ? 'Plug it in anywhere: tools, editor, projects and you come along.' : 'Your own AppData, no admin rights.'))),
+          h('span', {}, d.portable ? (onMac() ? 'Plug it into any Mac: your tools and projects come along.' : 'Plug it in anywhere: tools, editor, projects and you come along.') : onMac() ? 'Your own folder, no administrator needed.' : 'Your own AppData, no admin rights.'),
+          d.onDrive ? h('button', { class: 'btn sm', title: 'Stops everything that runs from this drive, then quits OWN DevKit' + (onMac() ? ' and ejects the drive' : ''), onclick: leaveDrive }, leaving()) : null)),
       h('main', {}, h('div', { class: 'page' }, banner(d), page), S.view !== 'pulse' ? dock() : null)));
   const p = document.querySelector('.page');
   if (p) p.scrollTop = scroll;
   drawSheet();
 }
 
-// shortPath keeps a long folder readable: its drive and last two parts.
-function shortPath(p) { const sep = '\\'; const parts = p.split(sep); return parts.length > 4 ? parts[0] + sep + '…' + sep + parts.slice(-2).join(sep) : p; }
+// shortPath keeps a long folder readable: its drive and last two parts; on a
+// Mac, ~ for your home folder, as its terminal says it.
+function shortPath(p) { const home = S.d && S.d.home; if (home && p.startsWith(home + '/')) p = '~' + p.slice(home.length); const sep = p.includes('\\') ? '\\' : '/'; const parts = p.split(sep); return parts.length > 4 ? parts[0] + sep + '…' + sep + parts.slice(-2).join(sep) : p; }
 
-function kitDrive(root) { return (root.match(/^[A-Za-z]:\\/) || [root])[0] + ' kit'; }
+// leaveDrive: before a drive with a kit on it is unplugged, everything that
+// runs from it stops, and OWN DevKit quits (and a Mac ejects the drive).
+const leaving = () => (onMac() ? 'Eject the drive' : 'Stop everything and quit');
+const leaveDrive = () => task(() => api('POST', '/api/stop-all', { quit: true }), 'Stopping everything on this drive', onMac() ? 'Ejecting the drive' : 'You can eject the drive now');
+
+// kitDrive: E:\ kit, and on a Mac, the drive's or the folder's name.
+function kitDrive(root) {
+  const m = root.match(/^[A-Za-z]:\\/) || root.match(/^\/Volumes\/([^/]+)/);
+  return (m ? m[1] || m[0] : root.split(/[\\/]/).pop()) + ' kit';
+}
 
 function navBtn(view, label, icon, n, extra) {
   return h('button', { class: S.view === view ? 'nav on' : 'nav', 'aria-current': S.view === view ? 'page' : null, onclick: () => go(view) },
     ico(icon, 18), h('span', { class: 'grow' }, label), n ? h('span', { class: 'n' }, n) : null, extra || null);
 }
 
-function toggleTheme() {
-  const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
-  document.documentElement.dataset.theme = next;
-  try { localStorage.setItem('theme', next); } catch (_) { /* fine */ }
-  api('POST', '/api/window', { dark: next === 'dark' }).catch(() => {});
+// ---- light or dark (look.js puts it on): the owner's choice, kept in the
+// kit, or '' to follow the system. The window's title bar goes along.
+const looks = () => [['', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']];
+const isDark = () => document.documentElement.dataset.theme !== 'light';
+function setLook(look) {
+  document.documentElement.dataset.look = look;
+  wear();
+  render();
+  api('POST', '/api/window', { look, dark: isDark() }).catch(problem);
+}
+bright.addEventListener('change', () => {
+  if (document.documentElement.dataset.look) return;
+  wear();
+  api('POST', '/api/window', { dark: isDark() }).catch(() => {});
+});
+const toggleTheme = () => setLook(isDark() ? 'light' : 'dark');
+
+function lookPanel() {
+  const now = document.documentElement.dataset.look || '';
+  return h('section', { class: 'panel' }, h('h2', {}, 'Look'),
+    h('div', { class: 'seg', role: 'group', 'aria-label': 'Look' }, looks().map(([id, t]) => h('button', { class: now === id ? 'on' : '', 'aria-pressed': String(now === id), onclick: () => setLook(id) }, t))),
+    h('p', { class: 'small muted', style: { marginBottom: 0 } }, `Automatic is light or dark as your ${pc()} is, and changes with it.`));
 }
 
 function banner(d) {
@@ -205,7 +280,7 @@ async function updateNow() {
   try {
     await follow(api('POST', '/api/update', {}), 'Updating OWN DevKit');
     modal([h('h3', {}, 'Restarting'), h('p', { class: 'small muted' }, 'The new OWN DevKit opens in a moment. Your services and projects keep running.')]);
-  } catch (e) { toast(e.message); }
+  } catch (e) { problem(e); }
 }
 
 // ------------------------------------------------------------ projects
@@ -285,16 +360,19 @@ const TEMPLATES = [
   ['django', 'Django', 'Python, its own .venv'], ['rails', 'Rails', 'Ruby, SQLite, its compilers'], ['go', 'Go', 'A small web server'], ['php', 'PHP page', 'index.php'], ['html', 'HTML page', 'index.html'], ['', 'Empty folder', 'Bring your own'],
 ];
 
+// templatesHere: the ones whose tools this system's kit has.
+const templatesHere = () => TEMPLATES.filter(([id]) => ['php', 'html', ''].includes(id) || !S.d.templates || S.d.templates.includes(id));
+
 function newProject(pick) {
   let chosen = typeof pick === 'string' ? pick : 'laravel';
   const name = h('input', { type: 'text', placeholder: 'my-shop', 'aria-label': 'Project name' });
   const err = h('div', { class: 'notice bad', hidden: true });
   const tiles = h('div', { class: 'tpls' });
-  const draw = () => tiles.replaceChildren(...TEMPLATES.map(([id, t, s]) => h('button', { class: chosen === id ? 'tpl on' : 'tpl', 'aria-pressed': chosen === id ? 'true' : 'false', onclick: () => { chosen = id; draw(); } }, h('b', {}, t), h('span', {}, s))));
+  const draw = () => tiles.replaceChildren(...templatesHere().map(([id, t, s]) => h('button', { class: chosen === id ? 'tpl on' : 'tpl', 'aria-pressed': chosen === id ? 'true' : 'false', onclick: () => { chosen = id; draw(); } }, h('b', {}, t), h('span', {}, s))));
   draw();
   const close = modal([h('h3', {}, 'New project'),
     h('div', { class: 'field' }, h('label', {}, 'Name'), name), h('div', { class: 'field' }, h('label', {}, 'Start from'), tiles),
-    h('p', { class: 'small muted' }, 'Laravel, Next.js, Django and Rails come from their makers\' own starters (composer, npx, pip, gem), WordPress from wordpress.org, Venturi from its own releases; what they need is installed first.'),
+    h('p', { class: 'small muted' }, (templatesHere().some(([id]) => id === 'rails') ? 'Laravel, Next.js, Django and Rails come from their makers\' own starters (composer, npx, pip, gem)' : 'Laravel, Next.js and Django come from their makers\' own starters (composer, npx, pip)') + ', WordPress from wordpress.org, Venturi from its own releases; what they need is installed first.'),
     err,
     h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: () => close() }, 'Cancel'), h('button', { class: 'btn primary', onclick: async () => {
       const n = name.value.trim();
@@ -343,7 +421,7 @@ function drawSheet() {
   const ready = p.state.running && !p.state.procs.length;
   const runBtn = ready ? null : p.state.procs.length || p.serve || (p.dev && p.dev.length)
     ? (running ? h('button',{ class: 'btn', onclick: () => act(api('POST', '/api/projects/stop', { name: p.name }), `${p.name} stopped`) }, ico('stop', 15), 'Stop')
-      : h('button', { class: 'btn primary', disabled: p.busy, onclick: () => task(api('POST', '/api/projects/run', { name: p.name }), `Running ${p.name}`, `${p.name} is running`) }, ico('play', 15), p.state.pending && p.state.pending.length ? 'Set up and run' : 'Run'))
+      : h('button', { class: 'btn primary', disabled: p.busy, onclick: () => run(p) }, ico('play', 15), p.state.pending && p.state.pending.length ? 'Set up and run' : 'Run'))
     : null;
   const sheet = h('aside', { class: 'sheet', 'aria-label': p.name },
     h('div', { class: 'sheet-head' },
@@ -374,6 +452,7 @@ function runTab(p) {
     out.push(h('div', { class: 'box proc' }, h('span', { class: db.state && db.state.running ? 'dot ok' : 'dot' }),
       h('div', { class: 'what' }, h('code', {}, p.database), h('span', { class: 'small muted' }, `its database, in ${db.title}`)),
       h('div', { class: 'row' }, dbButtons(p.dbTool, p.database), h('button', { class: 'btn sm', onclick: () => importSQL(p) }, 'Import .sql…'))));
+    if (p.state.cut) out.push(h('div', { class: 'notice' }, 'Pulling this database from the server was cut short, so it may not be whole. Pull it again (under Publish), or import it as it was before: ', h('code', {}, p.state.cut)));
   }
   if (p.serve === 'php') out.push(debugRow(p));
   if (p.state.pending && p.state.pending.length) out.push(h('div', { class: 'notice soft' }, 'The first run sets it up: ', h('code', {}, p.state.pending.join(' · '))));
@@ -395,6 +474,7 @@ function runTab(p) {
 
 function describe(p) {
   if (p.kind === 'empty') return 'An empty folder: put a project in it, or start one from a template.';
+  if (p.twin) return `${p.title}.`;
   if (p.kind === 'folder') return 'A folder OWN DevKit doesn\'t recognise: Caddy serves its files as they are.';
   const how = p.serve === 'proxy' ? `Its dev server runs in the background, and ${p.url} forwards to it.` : p.serve ? `Caddy serves it at ${p.url}.` : 'There\'s nothing to open: it has no dev server.';
   return `${p.title}, read from its own files. ${how}`;
@@ -409,13 +489,13 @@ function shareTab(p) {
     h('div', { class: 'head' }, h('div', {}, h('b', {}, 'Your networks'), h('span', { class: 'small muted' }, 'Phones and laptops on the same Wi-Fi, and your Tailscale devices')),
       toggle(sh.network, '', (on) => set('network', on), 'Share on your networks')),
     sh.network ? [(sh.lan || []).map((u) => h('span', { class: 'addr' }, u)), sh.tailnet ? h('span', { class: 'addr' }, sh.tailnet) : null,
-      !(sh.lan || []).length ? h('span', { class: 'small muted' }, 'This PC isn\'t on a network right now.') : null,
-      h('span', { class: 'small dim' }, 'Windows may ask once whether Caddy may accept connections: allow it on private networks.')] : null,
-    !sh.tailscale ? h('span', { class: 'small dim' }, 'With Tailscale on this PC, your own devices reach it from anywhere too.') : null));
+      !(sh.lan || []).length ? h('span', { class: 'small muted' }, `This ${pc()} isn't on a network right now.`) : null,
+      h('span', { class: 'small dim' }, onMac() ? 'If the Mac\'s firewall is on, it may ask once whether Caddy may accept connections: allow it.' : 'Windows may ask once whether Caddy may accept connections: allow it on private networks.')] : null,
+    !sh.tailscale ? h('span', { class: 'small dim' }, `With Tailscale on this ${pc()}, your own devices reach it from anywhere too.`) : null));
   out.push(h('div', { class: 'box share' },
     h('div', { class: 'head' }, h('div', {}, h('b', {}, 'A public link'), h('span', { class: 'small muted' }, 'Anyone with the link, anywhere, through a Cloudflare tunnel: no account, no router settings.')),
       toggle(sh.public, '', (on) => set('public', on), 'A public link')),
-    sh.public ? (sh.publicUrl ? h('span', { class: 'addr' }, sh.publicUrl) : h('span', { class: 'small muted' }, sh.publicDown ? 'Not running: turn it off and on for a new link.' : 'Starting…')) : null));
+    sh.public ? (sh.publicUrl ? h('span', { class: 'addr' }, sh.publicUrl) : h('span', { class: 'small muted' }, sh.publicDown ? 'Not running. It starts again with the web server; or turn it off and on for a new link.' : 'Getting it ready: a new link takes up to 20 seconds until anyone can open it…')) : null));
   if (sh.qr) {
     const code = h('div', { class: 'code', role: 'img', 'aria-label': `QR code for ${sh.qrFor}` });
     code.innerHTML = sh.qr; // our own SVG, drawn from the address
@@ -476,25 +556,41 @@ function drawFeeds() {
 function kitPage() {
   const tabs = [['editors', 'Editors'], ['tools', 'Tools'], ['stacks', 'Stacks'], ['you', 'You']];
   return [h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'My kit'),
-    h('p', {}, S.d.portable ? 'Your editors with their extensions, your tools, your Git identity and your projects, all in this folder. Plug it into any Windows PC and open OWN DevKit: nothing to install, nothing left behind.'
+    h('p', {}, onMac() ? (S.d.portable ? 'Your tools, databases, Git identity and projects, all in this folder. Plug its drive into another Mac and open OWN DevKit there. ' : 'Your tools, editors and identity. ') + 'Official builds, each checked against a SHA-256 pinned in this release; PHP and MariaDB, which have none for Macs, are built from their own source.'
+      : S.d.portable ? 'Your editors with their extensions, your tools, your Git identity and your projects, all in this folder. Plug it into any Windows PC and open OWN DevKit: nothing to install, nothing left behind.'
       : 'Your editors, tools and identity. Official builds, each checked against a SHA-256 pinned in this release.'))),
   h('div', { class: 'tabs', role: 'tablist', style: { marginBottom: '16px' } }, tabs.map(([id, t]) => h('button', { class: S.kit === id ? 'tab on' : 'tab', role: 'tab', 'aria-selected': S.kit === id ? 'true' : 'false', onclick: () => { S.kit = id; render(); } }, t))),
   { editors: editorsTab, tools: toolsTab, stacks: stacksTab, you: youTab }[S.kit]()];
 }
 
+// editorCtl opens projects in an editor from now on, or says it does.
+const editorCtl = (t) => h('div', { class: 'ctl' }, t.name === S.d.editor ? h('span', { class: 'chip accent' }, 'Opens projects')
+  : h('button', { class: 'btn sm', onclick: () => act(api('POST', '/api/settings', { editor: t.name }), `Projects open in ${t.title}`) }, 'Open projects in it'));
+
+// foundEditors are the ones the PC or the Mac has, found by themselves.
+const foundEditors = () => h('div', { class: 'list' }, apps().map((t) => h('div', { class: 'trow' }, h('span', { class: 'mark k-editor' }, MARK[t.name.replace(/^pc-/, '')] || t.title.slice(0, 2)),
+  h('div', { class: 'nm' }, h('b', {}, t.title), h('span', {}, t.name === S.d.editor ? 'projects open in it' : onMac() ? 'in Applications' : 'with its own settings')), h('span'), editorCtl(t))));
+
+function macEditorsTab() {
+  return [apps().length ? foundEditors()
+    : h('div', { class: 'notice soft' }, 'No editor found in Applications. Get the one you like, and OWN DevKit finds it by itself.'),
+  h('p', { class: 'small muted' }, 'The editors in your Applications folder: VS Code, VSCodium, Cursor, Windsurf, Antigravity IDE, Zed, Sublime Text, Nova, BBEdit, Xcode, the JetBrains ones and more. A project opened from here has your kit\'s tools in the editor\'s own terminal.')];
+}
+
 function editorsTab() {
+  if (onMac()) return macEditorsTab();
   const eds = S.d.tools.filter((t) => t.kind === 'editor');
   const have = eds.filter((t) => t.active), rest = eds.filter((t) => !t.active);
   return [
     have.length ? h('div', { class: 'list' }, have.map((t) => h('div', { class: 'trow' }, h('span', { class: 'mark k-editor' }, MARK[t.name] || t.name.slice(0, 2)),
       h('div', { class: 'nm' }, h('b', {}, t.title), h('span', {}, `${t.active} · ${t.name === S.d.editor ? 'projects open in it' : 'kept portable'}`)),
-      h('span', { class: 'small muted' }, t.license),
-      h('div', { class: 'ctl' }, t.name === S.d.editor ? h('span', { class: 'chip accent' }, 'Opens projects')
-        : h('button', { class: 'btn sm', onclick: () => act(api('POST', '/api/settings', { editor: t.name }), `Projects open in ${t.title}`) }, 'Open projects in it')))))
-      : h('div', { class: 'notice soft' }, 'No editor in the kit yet. Add one: its extensions and settings stay in the kit, the same on every PC.'),
+      h('span', { class: 'small muted' }, t.license), editorCtl(t))))
+      : h('div', { class: 'notice soft' }, apps().length ? 'No editor in the kit yet: projects open in one this PC has. One you add here travels with the kit, its extensions and settings too.'
+        : 'No editor in the kit yet. Add one: its extensions and settings stay in the kit, the same on every PC.'),
+    apps().length ? [h('h2', { class: 'sec' }, 'On this PC'), foundEditors()] : null,
     h('h2', { class: 'sec' }, 'Add an editor'),
     h('div', { class: 'addgrid' }, rest.map(addCard)),
-    h('p', { class: 'small muted' }, 'Cursor, Zed or anything else: install it, then add its folder as your own build under Tools.')];
+    h('p', { class: 'small muted' }, 'Editors installed on this PC are found by themselves: VS Code, VSCodium, Cursor, Windsurf, Antigravity IDE, Zed, Sublime Text, Notepad++ and the JetBrains ones. They keep their own settings; a project opened from here has your kit\'s tools in the editor\'s own terminal.')];
 }
 
 function addCard(t) {
@@ -518,9 +614,9 @@ function toolRow(t) {
   const inst = installedOf(t);
   const open = S.open === t.name;
   const sel = h('select', { 'aria-label': `${t.title} version in use`, disabled: t.busy || inst.length < 2 }, inst.map((v) => h('option', { value: v.version, selected: v.active }, v.version)));
-  sel.addEventListener('change', () => act(api('POST', '/api/use', { tool: t.name, version: sel.value }), `Now using ${t.title} ${sel.value}`));
+  sel.addEventListener('change', () => use(t, sel.value));
   const svc = t.service ? [h('span', { class: 'pill' }, h('span', { class: t.state.running ? 'dot ok' : t.state.taken ? 'dot warn' : 'dot' }), t.state.running ? `running :${t.state.port}` : t.state.taken ? `port ${t.state.port} taken` : 'stopped'),
-    h('button', { class: t.state.running ? 'btn sm' : 'btn sm primary', disabled: t.busy, onclick: () => task(api('POST', '/api/service', { tool: t.name, action: t.state.running ? 'stop' : 'start' }), `${t.state.running ? 'Stopping' : 'Starting'} ${t.title}`) }, t.state.running ? 'Stop' : 'Start')] : [];
+    h('button', { class: t.state.running ? 'btn sm' : 'btn sm primary', disabled: t.busy, onclick: () => task(() => api('POST', '/api/service', { tool: t.name, action: t.state.running ? 'stop' : 'start' }), `${t.state.running ? 'Stopping' : 'Starting'} ${t.title}`) }, t.state.running ? 'Stop' : 'Start')] : [];
   const row = h('div', { class: 'trow' }, h('span', { class: `mark k-${t.kind}` }, MARK[t.name] || t.name.slice(0, 3)),
     h('div', { class: 'nm' }, h('b', {}, t.title), h('span', {}, inst.length > 1 ? `${inst.length} versions` : t.license || '')),
     h('div', { class: 'row' }, svc),
@@ -541,11 +637,12 @@ function toolDetails(t) {
     if (['mariadb', 'mysql', 'postgresql'].includes(t.name)) out.push(h('div', { class: 'row', style: { margin: '6px 0' } }, dbButtons(t.name, '')));
   }
   out.push(h('div', { class: 'chips', style: { margin: '6px 0' } }, inst.map((v) => h('span', { class: 'chip' }, v.version, v.sizeMb ? ` · ${v.sizeMb} MB` : '', v.active ? ' · in use' : '',
-    !v.active ? h('button', { class: 'link', style: { marginLeft: '6px' }, 'aria-label': `Remove ${t.title} ${v.version}`, onclick: () => { if (confirm(`Remove ${t.title} ${v.version}?`)) act(api('POST', '/api/remove', { tool: t.name, version: v.version }), 'Removed'); } }, 'remove') : null))));
+    !v.active ? h('button', { class: 'link', style: { marginLeft: '6px' }, 'aria-label': `Remove ${t.title} ${v.version}`, onclick: () => { if (confirm(`Remove ${t.title} ${v.version}?`)) actOrTask(api('POST', '/api/remove', { tool: t.name, version: v.version }), `Removing ${t.title} ${v.version}`, 'Removed'); } }, 'remove') : null))));
   if (avail.length) {
     const add = h('select', { 'aria-label': `${t.title} version to add` }, avail.map((v) => h('option', { value: v.version }, v.version)));
-    out.push(h('div', { class: 'row' }, add, h('button', { class: 'btn sm', disabled: t.busy, onclick: () => install(t, add.value) }, 'Add this version'), h('button', { class: 'link', onclick: () => ownBuild(t) }, 'or your own build')));
-  } else out.push(h('button', { class: 'link', onclick: () => ownBuild(t) }, 'Add your own build'));
+    out.push(h('div', { class: 'row' }, add, h('button', { class: 'btn sm', disabled: t.busy, onclick: () => install(t, add.value) }, 'Add this version'),
+      t.takesOwn ? h('button', { class: 'link', onclick: () => ownBuild(t) }, 'or your own build') : null));
+  } else if (t.takesOwn) out.push(h('button', { class: 'link', onclick: () => ownBuild(t) }, 'Add your own build'));
   if (t.name === 'php') out.push(h('div', { class: 'row', style: { margin: '6px 0' } }, h('b', { class: 'small' }, 'Step debugging (Xdebug)'),
     inst.map((v) => toggle(!!(S.d.xdebug || {})[v.version], `PHP ${v.version}`, (on) => setXdebug(v.version, on))),
     h('span', { class: 'small muted' }, 'listens on port 9003, as VS Code\'s PHP Debug does')));
@@ -565,20 +662,21 @@ function extensionsBlock(t) {
     const list = S.ext[v];
     if (!list) { grid.replaceChildren(h('span', { class: 'small muted' }, 'Loading…')); return; }
     const q = filter.value.trim().toLowerCase();
-    grid.replaceChildren(...list.filter((x) => q ? x.name.includes(q) : S.extAll || x.on).map((x) => toggle(x.on, x.name, (on) => { x.on = on; act(api('POST', '/api/php/extension', { version: v, name: x.name, on }), `${x.name} ${on ? 'on' : 'off'} (restart Caddy to use it in sites)`); })));
+    const mine = list.filter((x) => !x.builtIn), always = list.filter((x) => x.builtIn && (!q || x.name.includes(q)));
+    grid.replaceChildren(always.length ? h('span', { class: 'small muted' }, `Part of this PHP, always on: ${always.map((x) => x.name).join(', ')}`) : '', ...mine.filter((x) => q ? x.name.includes(q) : S.extAll || x.on).map((x) => toggle(x.on, x.name, (on) => { x.on = on; act(api('POST', '/api/php/extension', { version: v, name: x.name, on }), `${x.name} ${on ? 'on' : 'off'} (restart Caddy to use it in sites)`); })));
   };
   filter.addEventListener('input', draw);
   if (!S.ext[v]) api('GET', `/api/php/${encodeURIComponent(v)}/extensions`).then((l) => { S.ext[v] = l; draw(); }).catch(() => {});
   draw();
-  return h('div', {}, h('div', { class: 'row' }, h('b', { class: 'small' }, `PHP ${v} extensions`), filter, h('button', { class: 'link', onclick: () => { S.extAll = !S.extAll; draw(); } }, S.extAll ? 'only the ones on' : 'all of them')), grid);
+  return h('div', {}, h('div', { class: 'row' }, h('b', { class: 'small' }, `PHP ${v} extensions`), filter, onMac() ? null : h('button', { class: 'link', onclick: () => { S.extAll = !S.extAll; draw(); } }, S.extAll ? 'only the ones on' : 'all of them')), grid);
 }
 
 function ownBuild(t) {
   const version = h('input', { type: 'text', placeholder: '1.0.0-mine', 'aria-label': 'Version' });
-  const path = h('input', { type: 'text', placeholder: 'D:\\Builds\\' + t.name, 'aria-label': 'Folder or zip' });
+  const path = h('input', { type: 'text', placeholder: folderExample(onMac() ? 'builds/' + t.name : 'Builds\\' + t.name), 'aria-label': 'Folder or archive' });
   const err = h('div', { class: 'notice bad', hidden: true });
-  const close = modal([h('h3', {}, `Your own ${t.title}`), h('p', { class: 'small muted' }, 'A folder or a .zip with it inside. It becomes a version of its own.'),
-    h('div', { class: 'field' }, h('label', {}, 'Folder or zip (full path)'), path), h('div', { class: 'field' }, h('label', {}, 'Call this version'), version), err,
+  const close = modal([h('h3', {}, `Your own ${t.title}`), h('p', { class: 'small muted' }, 'A folder, or a .zip or .tar.gz with it inside. It becomes a version of its own.'),
+    h('div', { class: 'field' }, h('label', {}, 'Folder or archive (full path)'), path), h('div', { class: 'field' }, h('label', {}, 'Call this version'), version), err,
     h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: () => close() }, 'Cancel'), h('button', { class: 'btn primary', onclick: async () => {
       try { const p = api('POST', '/api/local', { tool: t.name, version: version.value.trim(), path: path.value.trim() }); await p; close(); task(p, `Adding your ${t.title}`, 'Added'); }
       catch (e) { err.textContent = e.message; err.hidden = false; }
@@ -597,12 +695,12 @@ function stacksTab() {
       const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(st, null, 2)], { type: 'application/json' })), download: 'own-stack.json' });
       document.body.append(a); a.click(); a.remove();
       toast('Saved own-stack.json: a teammate loads it here');
-    } catch (e) { toast(e.message); }
+    } catch (e) { problem(e); }
   };
   return [h('div', { class: 'row', style: { marginBottom: '12px' } }, h('button', { class: 'btn', onclick: save }, 'Save my stack'), h('button', { class: 'btn', onclick: () => file.click() }, 'Load a stack file'), file),
     h('div', { class: 'list' }, (S.presets || []).map((p) => h('div', { class: 'trow', style: { gridTemplateColumns: 'minmax(0,1fr) auto' } },
       h('div', { class: 'nm' }, h('b', {}, p.title), h('span', {}, p.description)),
-      h('button', { class: p.ready ? 'btn sm' : 'btn sm primary', onclick: () => task(api('POST', '/api/presets', { id: p.id }), `Setting up ${p.title}`, `${p.title} is ready`) }, p.ready ? 'Start its services' : 'Set it up'))))];
+      h('button', { class: p.ready ? 'btn sm' : 'btn sm primary', onclick: () => task(() => api('POST', '/api/presets', { id: p.id }), `Setting up ${p.title}`, `${p.title} is ready`) }, p.ready ? 'Start its services' : 'Set it up'))))];
 }
 
 function youTab() {
@@ -611,12 +709,14 @@ function youTab() {
   api('GET', '/api/git/identity').then((r) => { name.value = r.name || ''; email.value = r.email || ''; }).catch(() => {});
   return [h('div', { class: 'split' },
     h('section', { class: 'panel' }, h('h2', {}, 'Who you are, to Git'),
-      h('p', { class: 'small muted' }, S.d.portable ? 'Kept in the kit (data\\git\\gitconfig), so your commits are yours on any PC; the PC\'s own Git settings are left alone.' : 'Your Git name and email on this PC.'),
+      h('p', { class: 'small muted' }, S.d.portable ? `Kept in the kit (${onMac() ? 'data/git/gitconfig' : 'data\\git\\gitconfig'}), so your commits are yours on any ${pc()}; the ${pc()}'s own Git settings are left alone.` : `Your Git name and email on this ${pc()}.`),
       h('div', { class: 'field' }, h('label', {}, 'Name'), name), h('div', { class: 'field' }, h('label', {}, 'Email'), email),
       h('button', { class: 'btn primary', onclick: () => act(api('POST', '/api/git/identity', { name: name.value, email: email.value }), 'Saved') }, 'Save')),
     h('section', { class: 'panel' }, h('h2', {}, 'Where it lives'), h('p', {}, h('code', {}, S.d.root)),
       h('p', { class: 'small muted' }, S.d.portable ? 'Portable: everything is in this folder. Terminals and editors opened from here get your tools, your Git identity and your editor\'s settings.' + (S.d.noLinks ? ' This drive can\'t hold folder links (exFAT or FAT32), so PATH names each version itself; that\'s fine.' : '')
-        : 'Installed for you, with no admin rights. For a portable kit, put OWN DevKit in a folder with an empty portable.txt beside it.'),
+          + (!S.d.onDrive ? '' : onMac() ? ' Eject the drive as you always do: OWN DevKit stops everything that runs from it, and quits.' : ' Before you unplug the drive, quit OWN DevKit in the menu of its tray icon: that stops everything that runs from it.')
+        : onMac() ? 'Installed for you, no administrator needed: your tools, databases and settings are all in this folder. For a kit on a drive of its own, see the README.'
+          : 'Installed for you, with no admin rights. For a portable kit, put OWN DevKit in a folder with an empty portable.txt beside it.'),
       h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: () => act(api('POST', '/api/open', { what: 'root' })) }, 'Open folder'), h('button', { class: 'btn sm', onclick: () => act(api('POST', '/api/open', { what: 'logs' })) }, 'Open logs'))))];
 }
 
@@ -637,7 +737,7 @@ function debugRow(p) {
   return h('div', { class: 'box proc' }, h('span', { class: on ? 'dot ok' : 'dot' }),
     h('div', { class: 'what' }, h('b', { class: 'small' }, 'Step debugging'), h('span', { class: 'small muted' }, on ? `Xdebug is on for PHP ${v}: every page stops at your breakpoints while your editor listens on port 9003` : `Xdebug, for PHP ${v}`)),
     h('div', { class: 'row' }, toggle(on, 'Xdebug', (o) => setXdebug(v, o)),
-      h('button', { class: 'btn sm', onclick: () => follow(api('POST', '/api/projects/vscode-debug', { name: p.name }), 'Setting VS Code up').then((j) => toast((j.result || {}).did || 'Done')).catch((e) => toast(e.message)) }, 'Set VS Code up')));
+      h('button', { class: 'btn sm', onclick: () => follow(api('POST', '/api/projects/vscode-debug', { name: p.name }), 'Setting VS Code up').then((j) => toast((j.result || {}).did || 'Done')).catch((e) => problem(e)) }, 'Set VS Code up')));
 }
 
 // importSQL loads a .sql file the person picks into a project's database.
@@ -678,11 +778,11 @@ function dbButtons(dbTool, database) {
 }
 
 function trustCA(on) {
-  act(api('POST', '/api/https/trust', { on }), on ? 'Trusted on this PC: reload your pages' : 'No longer trusted on this PC');
+  act(api('POST', '/api/https/trust', { on }), on ? `Trusted on this ${pc()}: reload your pages` : `No longer trusted on this ${pc()}`);
 }
 
 // httpsPanel: projects over HTTPS, with the web server's own certificate
-// authority, which this Windows user trusts once.
+// authority, which this user trusts once.
 function httpsPanel(d) {
   const x = d.https || {}, ca = x.ca;
   const port = h('input', { type: 'number', min: 443, max: 65535, value: x.port || 443, style: { width: '110px' }, 'aria-label': 'HTTPS port' });
@@ -691,23 +791,24 @@ function httpsPanel(d) {
     h('div', { class: 'row' }, toggle(!!x.on, 'Projects answer over HTTPS too', (on) => act(api('POST', '/api/https', { on, port: +port.value }), on ? `Projects answer at ${where}` : 'HTTPS is off')),
       h('span', { class: 'small muted' }, 'on port'), port,
       h('button', { class: 'btn sm', onclick: () => act(api('POST', '/api/https', { on: !!x.on, port: +port.value }), `HTTPS uses port ${port.value}`) }, 'Change port')),
-    h('p', { class: 'small muted' }, `Each project also answers at ${where}, with a certificate from a certificate authority of OWN DevKit's own, made in the kit: secure cookies, sign-in callbacks and service workers work as they do online, and the project's links use HTTPS. If something else has port 443 (IIS, another web server), use 8443.`),
+    h('p', { class: 'small muted' }, `Each project also answers at ${where}, with a certificate from a certificate authority of OWN DevKit's own, made in the kit: secure cookies, sign-in callbacks and service workers work as they do online, and the project's links use HTTPS. If something else has port 443 (${onMac() ? '' : 'IIS, '}another web server), use 8443.`),
     x.on ? (ca ? [
-      h('div', { class: 'row' }, h('span', { class: 'pill' }, h('span', { class: ca.trusted ? 'dot ok' : 'dot warn' }), ca.trusted ? 'Trusted on this PC' : 'Not trusted on this PC yet'),
-        ca.trusted ? h('button', { class: 'btn sm', onclick: () => trustCA(false) }, 'Stop trusting it') : h('button', { class: 'btn sm primary', onclick: () => trustCA(true) }, 'Trust it on this PC')),
-      h('p', { class: 'small muted', style: { marginBottom: 0 } }, `Trusting it is for this Windows user only, and Windows asks you to confirm. Edge and Chrome then show the padlock, and Node.js projects started from OWN DevKit trust it too. On another PC, a portable kit asks again. ${ca.name}, until ${new Date(ca.until).toLocaleDateString()}; SHA-256 fingerprint ${ca.fingerprint.match(/.{2}/g).join(':').toUpperCase()}.`)]
+      h('div', { class: 'row' }, h('span', { class: 'pill' }, h('span', { class: ca.trusted ? 'dot ok' : 'dot warn' }), ca.trusted ? `Trusted on this ${pc()}` : `Not trusted on this ${pc()} yet`),
+        ca.trusted ? h('button', { class: 'btn sm', onclick: () => trustCA(false) }, 'Stop trusting it') : h('button', { class: 'btn sm primary', onclick: () => trustCA(true) }, `Trust it on this ${pc()}`)),
+      h('p', { class: 'small muted', style: { marginBottom: 0 } }, `Trusting it is for ${onMac() ? 'you only, in your own keychain, and the Mac asks for your password. Safari' : 'this Windows user only, and Windows asks you to confirm. Edge'} and Chrome then show the padlock, and Node.js projects started from OWN DevKit trust it too. On another ${pc()}, a portable kit asks again. ${ca.name}, until ${new Date(ca.until).toLocaleDateString()}; SHA-256 fingerprint ${ca.fingerprint.match(/.{2}/g).join(':').toUpperCase()}.`)]
       : h('p', { class: 'small muted', style: { marginBottom: 0 } }, 'The web server makes the certificate authority when it next starts: start Caddy (or run a project), then trust it here.')) : null);
 }
 
-// desktopPanel: the tray icon, and starting with Windows.
+// desktopPanel: the tray icon (a Mac's menu bar), and starting at sign-in.
 function desktopPanel(d) {
   const dk = d.desktop || {};
   if (!dk.supported) return null;
-  return h('section', { class: 'panel' }, h('h2', {}, 'Tray and startup'),
-    h('div', { class: 'row' }, toggle(!!dk.tray, 'Keep running in the tray when the window is closed', (on) => act(api('POST', '/api/desktop', { tray: on }), on ? 'OWN DevKit stays in the tray when you close it' : 'Closing the window quits OWN DevKit'))),
-    h('p', { class: 'small muted' }, 'In the tray, backups keep their schedule and what you run keeps running. Click the tray icon, or start OWN DevKit again, to open the window; its menu backs up, stops everything or quits.'),
-    h('div', { class: 'row' }, toggle(!!dk.startWithWindows, 'Start with Windows', (on) => act(api('POST', '/api/desktop', { startWithWindows: on }), on ? 'OWN DevKit starts in the tray when you sign in' : 'OWN DevKit no longer starts with Windows'))),
-    h('p', { class: 'small muted', style: { marginBottom: 0 } }, `It starts in the tray when you sign in, with the services you set to start with it.${d.portable ? ' From a USB stick, it starts when the stick is in; on another drive letter, it finds itself again the next time you open it.' : ''}${dk.other ? ` Turning it on replaces the other OWN DevKit set to start with Windows (${dk.other}).` : ''}`));
+  return h('section', { class: 'panel' }, h('h2', {}, onMac() ? 'Menu bar and startup' : 'Tray and startup'),
+    h('div', { class: 'row' }, toggle(!!dk.tray, `Keep running in the ${tray()} when the window is closed`, (on) => act(api('POST', '/api/desktop', { tray: on }), on ? `OWN DevKit stays in the ${tray()} when you close it` : 'Closing the window quits OWN DevKit'))),
+    h('p', { class: 'small muted' }, onMac() ? 'In the menu bar, backups keep their schedule and what you run keeps running. Click its icon there, or open OWN DevKit again, to see the window; its menu backs up, stops everything or quits.'
+      : 'In the tray, backups keep their schedule and what you run keeps running. Click the tray icon, or start OWN DevKit again, to open the window; its menu backs up, stops everything or quits.'),
+    h('div', { class: 'row' }, toggle(!!dk.startWithWindows, onMac() ? 'Open when you sign in' : 'Start with Windows', (on) => act(api('POST', '/api/desktop', { startWithWindows: on }), on ? `OWN DevKit starts in the ${tray()} when you sign in` : onMac() ? 'OWN DevKit no longer opens when you sign in' : 'OWN DevKit no longer starts with Windows'))),
+    h('p', { class: 'small muted', style: { marginBottom: 0 } }, `It starts in the ${tray()} when you sign in, with the services you set to start with it.${!d.portable ? '' : onMac() ? ' From an external drive, it opens only if the drive is there when you sign in.' : ' From a USB stick, it starts when the stick is in; on another drive letter, it finds itself again the next time you open it.'}${dk.other ? ` Turning it on replaces the other OWN DevKit set to ${onMac() ? 'open at sign-in' : 'start with Windows'} (${dk.other}).` : ''}`));
 }
 
 function settingsPage() {
@@ -720,24 +821,25 @@ function settingsPage() {
       h('div', { class: 'field' }, h('label', {}, 'Projects folder: each folder in it is a project'), projects),
       h('div', { class: 'field' }, h('label', {}, 'Web port: 80 gives plain http://NAME.localhost; 8080 if something else has 80'), port),
       h('button', { class: 'btn primary', onclick: () => act(api('POST', '/api/settings', { projects: projects.value.trim(), webPort: +port.value }), 'Saved') }, 'Save'),
-      h('div', { class: 'row', style: { marginTop: '16px' } }, toggle(d.phpServer === 'apache', 'Serve PHP projects with Apache, so their .htaccess rules work', (on) => task(api('POST', '/api/phpserver', { apache: on }),
+      h('div', { class: 'row', style: { marginTop: '16px' } }, toggle(d.phpServer === 'apache', 'Serve PHP projects with Apache, so their .htaccess rules work', (on) => task(() => api('POST', '/api/phpserver', { apache: on }),
         on ? 'Serving PHP with Apache' : 'Serving PHP with Caddy', on ? 'PHP projects are served by Apache' : 'PHP projects are served by Caddy'))),
-      h('p', { class: 'small muted', style: { marginBottom: 0 } }, 'For WordPress permalinks and older PHP apps. Caddy stays in front (NAME.localhost, HTTPS, sharing) and hands PHP projects to Apache, which reads their .htaccess. Apache is added the first time, a 12 MB download. php_value lines in .htaccess are for mod_php, which Windows\' PHP doesn\'t have: put those settings in php.ini.')),
+      h('p', { class: 'small muted', style: { marginBottom: 0 } }, 'For WordPress permalinks and older PHP apps. Caddy stays in front (NAME.localhost, HTTPS, sharing) and hands PHP projects to Apache, which reads their .htaccess. ' + (d.apacheInKit ? 'Apache is added the first time, a 12 MB download. php_value lines in .htaccess are for mod_php, which Windows\' PHP doesn\'t have' : 'It\'s the Apache the Mac already has, so there\'s nothing to add. php_value lines in .htaccess are for mod_php, which this PHP doesn\'t have') + ': put those settings in php.ini.')),
     httpsPanel(d),
     desktopPanel(d),
+    lookPanel(),
     h('section', { class: 'panel' }, h('h2', {}, 'Updates'),
       u.dev ? h('p', { class: 'small muted' }, 'A development build, which doesn\'t update itself.') : [
-        h('p', {}, u.available ? `OWN DevKit ${u.available.version} is out.` : u.error ? `Couldn't check: ${u.error}` : when ? `Up to date (checked ${when}).` : 'Not checked yet.'),
+        h('p', {}, u.available ? `OWN DevKit ${u.available.version} is out.` : u.soon ? `${u.soon}.` : u.error ? `Couldn't check: ${u.error}` : when ? `Up to date (checked ${when}).` : 'Not checked yet.'),
         h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: () => act(api('POST', '/api/update/check', {})) }, 'Check now'),
           u.available && !u.via ? h('button', { class: 'btn sm primary', onclick: updateNow }, 'Update and restart') : null,
           toggle(u.auto, 'Check once a day', (on) => act(api('POST', '/api/settings', { updateCheck: on })))),
         u.via ? h('p', { class: 'small' }, 'Installed with a package manager, which updates it: ', h('code', {}, u.via), '.') : null,
-        h('p', { class: 'small muted' }, 'A check asks GitHub which release is the latest; nothing about you or this PC is sent. An update is checked against its SHA-256 list.')],
+        h('p', { class: 'small muted' }, `A check asks GitHub which release is the latest; nothing about you or this ${pc()} is sent. An update is checked against its SHA-256 list.`)],
       toolsRow(u.tools)),
     serversPanel(),
     h('section', { class: 'panel' }, h('h2', {}, 'About'),
       h('p', {}, `OWN DevKit ${d.version}, part of Project OWN (Open Web Node). Free and open source under the AGPL-3.0.`),
-      h('p', { class: 'small muted' }, `Tools come from their makers' own downloads, each checked against a SHA-256 pinned in the tool list (of ${(d.catalog || '').slice(0, 10)}). Apart from those, the update check and the links you turn on, nothing is sent anywhere, and nothing runs as administrator.`))];
+      h('p', { class: 'small muted' }, `Tools come from their makers' own downloads${onMac() ? ' (PHP and MariaDB, which have none for Macs, are built from their source on GitHub)' : ''}, each checked against a SHA-256 pinned in the tool list (of ${(d.catalog || '').slice(0, 10)}). Apart from those, the update check and the links you turn on, nothing is sent anywhere, and nothing runs as administrator.`))];
 }
 
 // toolsRow is the tool list's date, and a look for newer tool versions.
@@ -753,7 +855,7 @@ function toolsRow(t) {
     h('p', { class: 'small muted' }, 'Once a day, with the update check, OWN DevKit fetches the tool list from GitHub. It takes newer versions of its tools from it only when the list\'s signature checks out with the key built into OWN DevKit, and each download is still checked against its SHA-256.'));
 }
 
-// ------------------------------------------------------------ Ctrl+K
+// ------------------------------------------------------------ Ctrl+K, ⌘K
 
 let pal = null;
 
@@ -762,7 +864,7 @@ function commands() {
   const add = (group, label, hint, run) => out.push({ group, label, hint, run });
   for (const p of S.projects) {
     if (p.state.running && p.state.procs.length) add('Stop', `Stop ${p.name}`, p.title, () => act(api('POST', '/api/projects/stop', { name: p.name }), `${p.name} stopped`));
-    else if (p.serve || p.state.procs.length) add('Run', `Run ${p.name}`, p.title, () => task(api('POST', '/api/projects/run', { name: p.name }), `Running ${p.name}`, `${p.name} is running`));
+    else if (p.serve || p.state.procs.length) add('Run', `Run ${p.name}`, p.title, () => run(p));
     if (p.url) add('Open', `Open ${p.name} in the browser`, p.url.replace(/^https?:\/\//, ''), () => act(api('POST', '/api/open', { what: 'browser', name: p.name })));
     if (p.database && ['mariadb', 'mysql', 'postgresql'].includes(p.dbTool)) for (const name of DBTOOLS) {
       const t = tool(name);
@@ -777,17 +879,20 @@ function commands() {
     add('Project', `Show ${p.name}`, p.title, () => openSheet(p.name));
   }
   add('Backups', 'Back up now', 'every project and database', () => { go('backups'); backupNow(); });
-  for (const [id, t] of TEMPLATES) if (id) add('New', `New ${t} project`, '', () => newProject(id));
+  add('Stop', 'Stop everything', 'projects, their shares and services', () => task(() => api('POST', '/api/stop-all', {}), 'Stopping everything', 'Everything is stopped'));
+  if (S.d.onDrive) add('Stop', leaving(), 'before you unplug the drive', leaveDrive);
+  for (const [id, t] of templatesHere()) if (id) add('New', `New ${t} project`, '', () => newProject(id));
   add('New', 'Clone from Git…', '', () => { go('projects'); setTimeout(() => document.querySelector('.clone input')?.focus(), 30); });
   for (const t of S.d.tools) {
-    if (t.service && t.active) add(t.state.running ? 'Stop' : 'Start', `${t.state.running ? 'Stop' : 'Start'} ${t.title}`, t.state.running ? `:${t.state.port}` : '', () => task(api('POST', '/api/service', { tool: t.name, action: t.state.running ? 'stop' : 'start' }), t.title));
-    for (const v of installedOf(t)) if (!v.active) add('Switch', `Use ${t.title} ${v.version}`, '', () => act(api('POST', '/api/use', { tool: t.name, version: v.version }), `Now using ${t.title} ${v.version}`));
+    if (t.service && t.active) add(t.state.running ? 'Stop' : 'Start', `${t.state.running ? 'Stop' : 'Start'} ${t.title}`, t.state.running ? `:${t.state.port}` : '', () => task(() => api('POST', '/api/service', { tool: t.name, action: t.state.running ? 'stop' : 'start' }), t.title));
+    for (const v of installedOf(t)) if (!v.active) add('Switch', `Use ${t.title} ${v.version}`, '', () => use(t, v.version));
     if (!installedOf(t).length && t.name !== 'xdebug') add('Add', `Add ${t.title}`, t.kind, () => install(t, (t.versions.find((v) => v.line) || t.versions[0]).version));
     if (t.name === 'php') for (const v of installedOf(t)) add('Debug', `${(S.d.xdebug || {})[v.version] ? 'Turn Xdebug off' : 'Turn Xdebug on'} for PHP ${v.version}`, 'step debugging', () => setXdebug(v.version, !(S.d.xdebug || {})[v.version]));
     if (t.kind === 'editor' && t.active && t.name !== S.d.editor) add('Kit', `Open projects in ${t.title}`, '', () => act(api('POST', '/api/settings', { editor: t.name }), `Projects open in ${t.title}`));
   }
+  for (const t of apps()) if (t.name !== S.d.editor) add('Kit', `Open projects in ${t.title}`, '', () => act(api('POST', '/api/settings', { editor: t.name }), `Projects open in ${t.title}`));
   for (const [v, t] of [['projects', 'Projects'], ['pulse', 'Pulse'], ['kit', 'My kit'], ['backups', 'Backups'], ['settings', 'Settings']]) add('Go', t, '', () => go(v));
-  add('Go', 'Light or dark', '', toggleTheme);
+  for (const [id, t] of looks()) add('Look', t, id ? '' : `as your ${pc()} is`, () => setLook(id));
   if (!(S.d.update || {}).dev) add('Go', 'Check for updates', '', () => act(api('POST', '/api/update/check', {}), 'Checked'));
   return out;
 }
@@ -830,8 +935,7 @@ document.addEventListener('keydown', (e) => {
 
 // ------------------------------------------------------------ start
 
-try { const th = localStorage.getItem('theme'); if (th) document.documentElement.dataset.theme = th; } catch (_) { /* fine */ }
-refresh().then(() => api('POST', '/api/window', { dark: document.documentElement.dataset.theme !== 'light' }).catch(() => {}));
+refresh().then(() => api('POST', '/api/window', { dark: isDark() }).catch(() => {}));
 setInterval(pollPulse, 1500);
 // Refresh every few seconds, but never under someone's fingers.
 setInterval(() => {

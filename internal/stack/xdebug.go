@@ -20,7 +20,7 @@ import (
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
 )
 
-var xdebugOnRe = regexp.MustCompile(`(?m)^\s*zend_extension\s*=\s*"?(php_)?xdebug(\.dll)?"?\s*(;.*)?$`)
+var xdebugOnRe = regexp.MustCompile(`(?m)^\s*zend_extension\s*=\s*` + iniExt("xdebug") + `\s*(;.*)?$`)
 
 // XdebugOn says Xdebug is on for a PHP version.
 func (s *Stack) XdebugOn(version string) bool {
@@ -34,29 +34,15 @@ func (s *Stack) SetXdebug(ctx context.Context, version string, on bool, progress
 	if !fileExists(filepath.Join(dir, "php.ini")) {
 		return fmt.Errorf("PHP %s isn't in the kit", version)
 	}
-	dll := filepath.Join(dir, "ext", "php_xdebug.dll")
+	file := filepath.Join(dir, "ext", extFile("xdebug"))
 	if !on {
-		if !fileExists(dll) {
+		if !fileExists(file) {
 			return nil
 		}
 		return s.SetExtension(version, "xdebug", false)
 	}
-	t, err := catalog.Get("xdebug")
-	if err != nil {
+	if err := s.getXdebug(ctx, version, file, progress); err != nil {
 		return err
-	}
-	b, err := t.Find(phpLine(version))
-	if err != nil || b.Line != phpLine(version) {
-		return fmt.Errorf("Xdebug has no build for PHP %s yet: use another PHP version to debug", phpLine(version))
-	}
-	if err := s.installBuild(ctx, t, b, progress); err != nil {
-		return err
-	}
-	from := filepath.Join(s.ToolDir("xdebug", b.Version), "php_xdebug.dll")
-	if sum, _ := fileSHA256(dll); sum != b.SHA256 {
-		if err := copyFile(from, dll); err != nil {
-			return fmt.Errorf("couldn't put Xdebug in PHP %s (stop the web server first if it's running): %w", version, err)
-		}
 	}
 	if err := s.SetExtension(version, "xdebug", true); err != nil {
 		return err
@@ -73,6 +59,32 @@ func (s *Stack) SetXdebug(ctx context.Context, version string, on bool, progress
 	})
 }
 
+// getXdebug puts Xdebug in a PHP's ext folder: its own build for Windows.
+// The kit's PHP for the Mac comes with one, so there's no tool to add.
+func (s *Stack) getXdebug(ctx context.Context, version, file string, progress Progress) error {
+	none := fmt.Errorf("Xdebug has no build for PHP %s yet: use another PHP version to debug", phpLine(version))
+	t, err := catalog.Get("xdebug")
+	if err != nil {
+		if !fileExists(file) {
+			return none
+		}
+		return nil
+	}
+	b, err := t.Find(phpLine(version))
+	if err != nil || b.Line != phpLine(version) {
+		return none
+	}
+	if err := s.installBuild(ctx, t, b, progress); err != nil {
+		return err
+	}
+	if sum, _ := fileSHA256(file); sum != b.SHA256 {
+		if err := copyFile(filepath.Join(s.ToolDir("xdebug", b.Version), b.File), file); err != nil {
+			return fmt.Errorf("couldn't put Xdebug in PHP %s (stop the web server first if it's running): %w", version, err)
+		}
+	}
+	return nil
+}
+
 // vsCodeLaunch is a launch.json with one way in: listen for Xdebug.
 const vsCodeLaunch = `{
   "version": "0.2.0",
@@ -86,6 +98,10 @@ const vsCodeLaunch = `{
   ]
 }
 `
+
+// likeVSCode are the editors VS Code's extensions go in, with their command
+// line's name in the kit on Windows.
+var likeVSCode = map[string]string{"vscode": "code.cmd", "vscodium": "codium.cmd", "cursor": "-", "windsurf": "-", "antigravity": "-", "antigravity-ide": "-"}
 
 // SetUpVSCodeDebug gets a project ready to debug in VS Code: a
 // .vscode/launch.json that listens for Xdebug (when it has none), and VS
@@ -119,9 +135,11 @@ func (s *Stack) SetUpVSCodeDebug(ctx context.Context, projectDir string) (string
 		}
 		did = append(did, "wrote .vscode/launch.json")
 	}
-	if t, ok := s.Editor(); ok && (t.Name == "vscode" || t.Name == "vscodium") {
-		cli := map[string]string{"vscode": "code.cmd", "vscodium": "codium.cmd"}[t.Name]
-		bin := filepath.Join(s.ToolDir(t.Name, s.Active(t.Name)), "bin", cli)
+	if t, ok := s.Editor(); ok && likeVSCode[strings.TrimPrefix(t.Name, onPC)] != "" {
+		bin := t.Editor.CLI // the PC's own, or a Mac app's
+		if bin == "" {
+			bin = filepath.Join(s.ToolDir(t.Name, s.Active(t.Name)), "bin", likeVSCode[t.Name])
+		}
 		if !fileExists(bin) {
 			return strings.Join(did, "; "), errors.New("the editor's command line isn't in its folder")
 		}

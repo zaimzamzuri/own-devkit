@@ -1,10 +1,12 @@
 // catalog-gen writes internal/catalog/catalog.json: the newest Windows
 // builds of each tool, from the projects' own release lists, each pinned to
-// a SHA-256. Most projects publish one; for those that don't (Python's
-// NuGet package, PostgreSQL's zip, Caddy's SHA-512 list), the file is
-// downloaded once here and what it was is pinned.
+// a SHA-256; and with -mac, internal/catalog/catalog-mac.json (see mac.go).
+// Most projects publish one; for those that don't (Python's NuGet package,
+// PostgreSQL's zip, Caddy's SHA-512 list), the file is downloaded once here
+// and what it was is pinned.
 //
 //	go run ./tools/catalog-gen            (GITHUB_TOKEN helps with rate limits)
+//	go run ./tools/catalog-gen -mac
 package main
 
 import (
@@ -103,6 +105,17 @@ func hashOf(url string) (string, int64) {
 	return sum, n
 }
 
+// hashFile is a file's SHA-256.
+func hashFile(path string) string {
+	f, err := os.Open(path)
+	must(err)
+	defer f.Close()
+	h := sha256.New()
+	_, err = io.Copy(h, f)
+	must(err)
+	return hex.EncodeToString(h.Sum(nil))
+}
+
 var hex64 = regexp.MustCompile(`\b[0-9A-Fa-f]{64}\b`)
 
 // sumFrom finds a file's hash in a SHA256SUMS-style list.
@@ -184,7 +197,9 @@ func php() []catalog.Build {
 	return out
 }
 
-func node() []catalog.Build {
+func node() []catalog.Build { return nodeFor("win-x64-zip", "-win-x64.zip", "zip") }
+
+func nodeFor(listed, ending, format string) []catalog.Build {
 	var idx []struct {
 		Version string   `json:"version"`
 		Files   []string `json:"files"`
@@ -195,7 +210,7 @@ func node() []catalog.Build {
 	lts := map[int]bool{}
 	for _, r := range idx {
 		maj, _ := strconv.Atoi(strings.Split(strings.TrimPrefix(r.Version, "v"), ".")[0])
-		if !contains(r.Files, "win-x64-zip") || strings.Contains(r.Version, "-") {
+		if !contains(r.Files, listed) || strings.Contains(r.Version, "-") {
 			continue
 		}
 		if _, ok := newest[maj]; !ok {
@@ -222,8 +237,8 @@ func node() []catalog.Build {
 	var out []catalog.Build
 	for _, m := range pick {
 		v := newest[m]
-		file := "node-" + v + "-win-x64.zip"
-		out = append(out, catalog.Build{Version: strings.TrimPrefix(v, "v"), Line: strconv.Itoa(m), Format: "zip", Strip: 1,
+		file := "node-" + v + ending
+		out = append(out, catalog.Build{Version: strings.TrimPrefix(v, "v"), Line: strconv.Itoa(m), Format: format, Strip: 1,
 			URL: "https://nodejs.org/dist/" + v + "/" + file, SHA256: sumFrom(getText("https://nodejs.org/dist/"+v+"/SHASUMS256.txt"), file)})
 	}
 	return out
@@ -259,7 +274,9 @@ func python() []catalog.Build {
 	return out
 }
 
-func golang() []catalog.Build {
+func golang() []catalog.Build { return golangFor("windows", "amd64", ".zip", "zip") }
+
+func golangFor(system, arch, ending, format string) []catalog.Build {
 	var rel []struct {
 		Version string `json:"version"`
 		Stable  bool   `json:"stable"`
@@ -275,9 +292,9 @@ func golang() []catalog.Build {
 			continue
 		}
 		for _, f := range r.Files {
-			if f.OS == "windows" && f.Arch == "amd64" && f.Kind == "archive" && strings.HasSuffix(f.Filename, ".zip") {
+			if f.OS == system && f.Arch == arch && f.Kind == "archive" && strings.HasSuffix(f.Filename, ending) {
 				v := strings.TrimPrefix(r.Version, "go")
-				out = append(out, catalog.Build{Version: v, Line: line(v, 2), Format: "zip", Strip: 1, SHA256: f.SHA256, Size: f.Size,
+				out = append(out, catalog.Build{Version: v, Line: line(v, 2), Format: format, Strip: 1, SHA256: f.SHA256, Size: f.Size,
 					URL: "https://go.dev/dl/" + f.Filename})
 			}
 		}
@@ -285,7 +302,9 @@ func golang() []catalog.Build {
 	return out
 }
 
-func java() []catalog.Build {
+func java() []catalog.Build { return javaFor("windows", "x64", ".zip", "zip") }
+
+func javaFor(system, arch, ending, format string) []catalog.Build {
 	var out []catalog.Build
 	for _, maj := range []string{"25", "21", "17"} {
 		var a []struct {
@@ -298,12 +317,17 @@ func java() []catalog.Build {
 			Version struct {
 				Semver string `json:"semver"`
 			} `json:"version"`
+			Name string `json:"release_name"` // jdk-25.0.5.1+2
 		}
-		getJSON("https://api.adoptium.net/v3/assets/latest/"+maj+"/hotspot?architecture=x64&image_type=jdk&os=windows&vendor=eclipse", &a)
+		getJSON("https://api.adoptium.net/v3/assets/latest/"+maj+"/hotspot?architecture="+arch+"&image_type=jdk&os="+system+"&vendor=eclipse", &a)
 		for _, x := range a {
-			if strings.HasSuffix(x.Binary.Package.Link, ".zip") {
-				out = append(out, catalog.Build{Version: strings.Split(x.Version.Semver, "+")[0], Line: maj, Format: "zip", Strip: 1,
-					URL: x.Binary.Package.Link, SHA256: x.Binary.Package.Checksum, Size: x.Binary.Package.Size})
+			if strings.HasSuffix(x.Binary.Package.Link, ending) {
+				b := catalog.Build{Version: strings.Split(x.Version.Semver, "+")[0], Line: maj, Format: format, Strip: 1,
+					URL: x.Binary.Package.Link, SHA256: x.Binary.Package.Checksum, Size: x.Binary.Package.Size}
+				if system == "mac" { // a Mac bundle: the JDK is inside
+					b.Strip, b.Prefix = 0, x.Name+"/Contents/Home/"
+				}
+				out = append(out, b)
 				break
 			}
 		}
@@ -351,7 +375,9 @@ func mariadb() []catalog.Build {
 	return out
 }
 
-func postgres() []catalog.Build {
+func postgres() []catalog.Build { return postgresFor("windows-x64") }
+
+func postgresFor(system string) []catalog.Build {
 	var vs []struct {
 		Major       any  `json:"major"`
 		LatestMinor any  `json:"latestMinor"`
@@ -365,7 +391,7 @@ func postgres() []catalog.Build {
 			continue
 		}
 		v := fmt.Sprintf("%v.%v", x.Major, x.LatestMinor)
-		url := "https://get.enterprisedb.com/postgresql/postgresql-" + v + "-1-windows-x64-binaries.zip"
+		url := "https://get.enterprisedb.com/postgresql/postgresql-" + v + "-1-" + system + "-binaries.zip"
 		sum, size := hashOf(url)
 		out = append(out, catalog.Build{Version: v, Line: fmt.Sprint(x.Major), Format: "zip", Strip: 1, URL: url, SHA256: sum, Size: size})
 	}
@@ -587,7 +613,9 @@ func phpmyadmin() []catalog.Build {
 const dotnetChannel = "10.0"
 
 // dotnet is Microsoft's .NET runtime, from its own release list.
-func dotnet() []catalog.Build {
+func dotnet() []catalog.Build { return dotnetFor("dotnet-runtime-win-x64.zip", "zip") }
+
+func dotnetFor(file, format string) []catalog.Build {
 	var rel struct {
 		Releases []struct {
 			Runtime *struct {
@@ -605,13 +633,13 @@ func dotnet() []catalog.Build {
 			continue
 		}
 		for _, f := range r.Runtime.Files {
-			if f.Name == "dotnet-runtime-win-x64.zip" {
+			if f.Name == file {
 				sum, size := hashOf(f.URL) // Microsoft publishes SHA-512
-				return []catalog.Build{{Version: r.Runtime.Version, Line: dotnetChannel, Format: "zip", URL: f.URL, Size: size, SHA256: sum}}
+				return []catalog.Build{{Version: r.Runtime.Version, Line: dotnetChannel, Format: format, URL: f.URL, Size: size, SHA256: sum}}
 			}
 		}
 	}
-	die(".NET %s: no runtime zip for Windows", dotnetChannel)
+	die(".NET %s: no %s", dotnetChannel, file)
 	return nil
 }
 
@@ -624,12 +652,13 @@ func garnet() []catalog.Build {
 	return []catalog.Build{{Version: v, Line: line(v, 1), Format: "zip", Strip: 1, URL: url, Size: size, SHA256: sum}}
 }
 
-var sqliteRe = regexp.MustCompile(`PRODUCT,([0-9.]+),([0-9]{4}/sqlite-tools-win-x64-[0-9]+\.zip),([0-9]+),`)
+func sqlite() []catalog.Build { return sqliteFor("win-x64") }
 
-func sqlite() []catalog.Build {
-	m := sqliteRe.FindStringSubmatch(getText("https://sqlite.org/download.html"))
+func sqliteFor(system string) []catalog.Build {
+	re := regexp.MustCompile(`PRODUCT,([0-9.]+),([0-9]{4}/sqlite-tools-` + system + `-[0-9]+\.zip),([0-9]+),`)
+	m := re.FindStringSubmatch(getText("https://sqlite.org/download.html"))
 	if m == nil {
-		die("sqlite.org: no Windows tools zip in the download list")
+		die("sqlite.org: no %s tools zip in the download list", system)
 	}
 	url := "https://sqlite.org/" + m[2]
 	sum, size := hashOf(url) // sqlite.org publishes SHA3-256
@@ -697,7 +726,10 @@ func msys2() []catalog.Build {
 
 // mysql is Oracle's MySQL, its long-term-support lines, from its own
 // download site (the version from the server's tags on GitHub).
-func mysql() []catalog.Build {
+func mysql() []catalog.Build { return mysqlFor("zip", "winx64.zip") }
+
+// mysqlFor tries each ending in turn: the first there is.
+func mysqlFor(format string, endings ...string) []catalog.Build {
 	var out []catalog.Build
 	for _, l := range []string{"8.4", "9.7"} {
 		var refs []struct {
@@ -714,11 +746,27 @@ func mysql() []catalog.Build {
 		if best == "" {
 			continue
 		}
-		url := "https://cdn.mysql.com/Downloads/MySQL-" + l + "/mysql-" + best + "-winx64.zip"
+		url := ""
+		for i, e := range endings {
+			url = "https://cdn.mysql.com/Downloads/MySQL-" + l + "/mysql-" + best + "-" + e
+			if _, ok := known[url]; ok || i == len(endings)-1 || there(url) {
+				break
+			}
+		}
 		sum, size := hashOf(url) // MySQL publishes MD5 only
-		out = append(out, catalog.Build{Version: best, Line: l, Format: "zip", Strip: 1, URL: url, Size: size, SHA256: sum})
+		out = append(out, catalog.Build{Version: best, Line: l, Format: format, Strip: 1, URL: url, Size: size, SHA256: sum})
 	}
 	return out
+}
+
+// there says whether a file is on its server.
+func there(url string) bool {
+	resp, err := client.Head(url)
+	if err != nil {
+		return false
+	}
+	resp.Body.Close()
+	return resp.StatusCode == 200
 }
 
 var xdebugRe = regexp.MustCompile(`SHA256:&nbsp;([0-9a-f]{64})" href='/files/(php_xdebug-(\d+\.\d+\.\d+)-(\d+\.\d+)-nts-vs\d+-x86_64\.dll)'`)
@@ -823,8 +871,8 @@ var extras = []struct {
 	}},
 	{"wpcli", func() catalog.Tool {
 		return catalog.Tool{Name: "wpcli", Title: "WP-CLI", Kind: "tool", License: "MIT", Homepage: "https://wp-cli.org", Needs: []string{"php"},
-			Description: "WordPress's command line. OWN DevKit uses it to move a WordPress site's database to and from your server: it changes the site's address everywhere in the database, PHP's serialized settings included.",
-			Bin:         []string{}, Versions: wpcli()}
+			Description: "WordPress's command line: wp, in a project's terminal. OWN DevKit uses it too, to move a WordPress site's database to and from your server: it changes the site's address everywhere in the database, PHP's serialized settings included.",
+			Bin:         []string{""}, Versions: wpcli()}
 	}},
 }
 
@@ -882,7 +930,12 @@ func addExtras(tools []catalog.Tool, names map[string]bool) []catalog.Tool {
 }
 
 // outPath is where the list is written.
-var outPath = flag.String("out", "internal/catalog/catalog.json", "where to write the list")
+var outPath = flag.String("out", winList, "where to write the list")
+
+const (
+	winList = "internal/catalog/catalog.json"
+	macList = "internal/catalog/catalog-mac.json"
+)
 
 func main() {
 	defer func() {
@@ -898,19 +951,28 @@ func main() {
 	prevLists := flag.String("prev", "", "trusted earlier lists (comma-separated): their SHA-256s are reused for the same URLs, and with -tolerant their versions stand in for a tool whose source fails")
 	flag.BoolVar(&tolerant, "tolerant", false, "keep a tool's earlier versions (from the first -prev list) when its source fails")
 	check := flag.String("verify", "", "check a signed list (FILE and FILE.sig) as OWN DevKit would, and show what it changes")
+	mac := flag.Bool("mac", false, "write the Mac's list, internal/catalog/catalog-mac.json")
+	flag.StringVar(&ownDir, "own-builds", "", "with -mac: a folder with PHP and MariaDB builds that aren't on their releases yet")
 	flag.Parse()
 	if *check != "" {
 		verify(*check)
 		return
 	}
 	usePrev(*prevLists)
+	if *mac {
+		if *outPath == winList {
+			*outPath = macList
+		}
+		write(macCatalog())
+		return
+	}
 	if *only != "" {
 		names := map[string]bool{}
 		for _, n := range strings.Split(*only, ",") {
 			names[strings.TrimSpace(n)] = true
 		}
 		var cur catalog.Catalog
-		b, err := os.ReadFile("internal/catalog/catalog.json")
+		b, err := os.ReadFile(winList)
 		must(err)
 		must(json.Unmarshal(b, &cur))
 		cur.Tools = addExtras(cur.Tools, names)
@@ -1041,8 +1103,8 @@ func write(out catalog.Catalog) {
 			die("%s: no versions found", out.Tools[i].Name)
 		}
 		for _, b := range out.Tools[i].Versions {
-			if len(b.SHA256) != 64 {
-				die("%s %s: no SHA-256", out.Tools[i].Name, b.Version)
+			if !catalog.Usable(b) {
+				die("%s %s: OWN DevKit wouldn't take this from a signed list (format %q, SHA-256 %q, %s %v)", out.Tools[i].Name, b.Version, b.Format, b.SHA256, b.URL, b.Mirrors)
 			}
 		}
 	}
@@ -1145,6 +1207,15 @@ func verify(file string) {
 	must(err)
 	sig, err := os.ReadFile(file + ".sig")
 	must(err)
+	var about struct{ Platform string }
+	must(json.Unmarshal(data, &about))
+	list := winList
+	if about.Platform != "" {
+		list = macList
+	}
+	builtin, err := os.ReadFile(list)
+	must(err)
+	must(catalog.For(builtin))
 	if err := catalog.Accept(data, sig); err != nil {
 		die("%s: %v", file, err)
 	}
