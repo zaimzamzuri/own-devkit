@@ -244,12 +244,24 @@ func (s *Stack) SetBackupPassword(ctx context.Context, on bool) error {
 	return nil
 }
 
-// restic runs restic and returns what it printed (JSON on stdout).
+// restic runs restic and returns what it printed (JSON on stdout). When
+// another restic has the backups to itself, it waits for that one. One that
+// was stopped halfway (the computer switched off, the drive taken out) keeps
+// them locked for good, though: such a lock is taken away first.
 func (s *Stack) restic(ctx context.Context, args ...string) ([]byte, error) {
-	cmd := s.resticCmd(ctx, args...)
 	var errb strings.Builder
-	cmd.Stderr = &errb
-	out, err := cmd.Output()
+	run := func(args ...string) ([]byte, error) {
+		cmd := s.resticCmd(ctx, args...)
+		errb.Reset()
+		cmd.Stderr = &errb
+		return cmd.Output()
+	}
+	out, err := run(args...)
+	var ee *exec.ExitError
+	if errors.As(err, &ee) && ee.ExitCode() == 11 { // restic's code for "locked"
+		s.resticCmd(ctx, "unlock").Run()
+		out, err = run(append(args[:len(args):len(args)], "--retry-lock", "1m")...)
+	}
 	if err != nil {
 		printed := errb.String() + string(out)
 		if hint := remoteHint(s.Settings().Backup, printed); hint != "" {
@@ -573,7 +585,7 @@ func (s *Stack) Snapshots(ctx context.Context) ([]Snapshot, error) {
 	if !s.repoReady() {
 		return []Snapshot{}, nil
 	}
-	out, err := s.restic(ctx, "snapshots", "--json", "--tag", "own-devkit")
+	out, err := s.restic(ctx, "snapshots", "--json", "--tag", "own-devkit", "--no-lock") // (there while old ones are tidied, too)
 	if err != nil {
 		return nil, err
 	}
@@ -923,7 +935,7 @@ func (s *Stack) Restore(ctx context.Context, id string, paths []string, inPlace 
 		if err != nil {
 			return res, err
 		}
-		cmd := s.resticCmd(ctx, "dump", sn.ID, p)
+		cmd := s.resticCmd(ctx, "dump", "--retry-lock", "1m", sn.ID, p)
 		cmd.Stdout = out
 		err = cmd.Run()
 		out.Close()

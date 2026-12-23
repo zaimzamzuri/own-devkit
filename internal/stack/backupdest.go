@@ -426,7 +426,7 @@ func (s *Stack) readyRemote(ctx context.Context) error {
 	}
 	cctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
-	cmd := s.resticCmd(cctx, "cat", "config")
+	cmd := s.resticCmd(cctx, "cat", "config", "--no-lock")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		var ee *exec.ExitError
