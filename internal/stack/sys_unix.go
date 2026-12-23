@@ -77,7 +77,7 @@ func Become(cmd *exec.Cmd) error {
 }
 
 // alive says whether a process is still running.
-func alive(pid int) bool { return syscall.Kill(pid, 0) == nil }
+func alive(pid int) bool { return running(pid) }
 
 // killWait is how long a program asked to end may take before it's made to.
 var killWait = 10 * time.Second
@@ -86,17 +86,17 @@ var killWait = 10 * time.Second
 // first, so a database finishes writing.
 func kill(pid int) error {
 	who := -pid
-	if syscall.Kill(who, 0) != nil {
+	if !running(who) {
 		who = pid // it has no group of its own
 	}
 	err := syscall.Kill(who, syscall.SIGTERM)
 	for end := time.Now().Add(killWait); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
-		if syscall.Kill(who, 0) != nil {
+		if !running(who) {
 			return err
 		}
 	}
 	err = syscall.Kill(who, syscall.SIGKILL)
-	for i := 0; i < 100 && syscall.Kill(who, 0) == nil; i++ {
+	for i := 0; i < 100 && running(who); i++ {
 		time.Sleep(20 * time.Millisecond)
 	}
 	return err

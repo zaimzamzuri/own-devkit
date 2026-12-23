@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"syscall"
 	"time"
 
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
@@ -20,6 +21,8 @@ func kitFolder() (string, bool, error) {
 func (s *Stack) projectsFolder() string { return filepath.Join(s.Root, "www") }
 
 func startedAt(pid int) time.Time { return time.Time{} }
+
+func running(who int) bool { return syscall.Kill(who, 0) == nil }
 
 func systemEditors() []catalog.Tool { return nil }
 

@@ -54,6 +54,22 @@ func startedAt(pid int) time.Time {
 	return time.Unix(sec, nsec)
 }
 
+// running says a program (or for -N, one of the group N) hasn't ended. On a
+// Mac, kill can't be asked: it no longer sees a program that has begun to
+// end, and whose ports and files are still open.
+func running(who int) bool {
+	const zombie = 5 // it has ended, but whoever started it doesn't know yet
+	what := "kern.proc.pid"
+	if who < 0 {
+		what = "kern.proc.pgrp"
+	}
+	list, err := unix.SysctlKinfoProcSlice(what, max(who, -who))
+	if err != nil {
+		return unix.Kill(who, 0) == nil
+	}
+	return slices.ContainsFunc(list, func(p unix.KinfoProc) bool { return p.Proc.P_stat != zombie })
+}
+
 // NetworkHint adds what an error doesn't say. macOS keeps an app, and what
 // runs in it, from the devices on its owner's network until they allow it;
 // all a program hears then is that there's no route to them.
