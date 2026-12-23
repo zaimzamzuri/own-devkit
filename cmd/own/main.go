@@ -185,6 +185,10 @@ func run(args []string) error {
 		if err != nil {
 			return err
 		}
+		if arg(2) == "" && t.Service != nil {
+			fmt.Printf("%s uses port %d\n", t.Title, st.State(t).Port)
+			return nil
+		}
 		var p int
 		fmt.Sscan(arg(2), &p)
 		if err := st.SetPort(t, p); err != nil {
@@ -523,7 +527,7 @@ const usage = `OWN DevKit: your web dev stack, on your own computer. Pick only w
   own path TOOL on|off        put a tool on PATH for every new terminal, or take it off
   own start|stop|restart SVC  mariadb, postgresql, mailpit, caddy
   own stop all                every project, its shares and every service
-  own port SVC PORT           give a service another port (when MySQL has 3306, say)
+  own port SVC [PORT]         a service's port, or give it another (when MySQL has 3306, say)
   own status                  which services are running
   own shell [DIR]             a shell with the versions own.toml asks for first on PATH
   own env                     the PATH own shell would use, for scripts

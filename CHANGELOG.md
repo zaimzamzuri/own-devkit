@@ -48,7 +48,7 @@ Ports and services:
 - **A program that ends as it starts is told at once,** with its own last words. Before, OWN DevKit waited half a minute, or took another program's answer for its own.
 - **The web server starts again three times as fast,** and always finds its port free.
 - **Run and Stop never end another program.** After the computer was restarted, an old process number could belong to something else by then.
-- **`own start`, `stop` and `restart`** take several names: `own start mariadb caddy`. One that runs already is fine, and when one can't start, the others still do. `own stop all` stops everything, projects too.
+- **`own start`, `stop` and `restart`** take several names: `own start mariadb caddy`. One that runs already is fine, and when one can't start, the others still do. `own stop all` stops everything, projects too. `own port mariadb` says which port it has.
 
 Versions and tools:
 

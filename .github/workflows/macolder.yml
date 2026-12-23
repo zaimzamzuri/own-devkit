@@ -24,7 +24,7 @@ jobs:
       - uses: actions/download-artifact@v7
         with: {name: mariadb-12.3.4, run-id: 51172114677, github-token: '${{ github.token }}', path: maria}
       - name: The tests
-        run: sw_vers; go test ./internal/stack ./internal/files ./internal/update
+        run: sw_vers; go test ./internal/... ./cmd/...
       - name: A kit on exFAT and FAT32
         run: |
           set -x
