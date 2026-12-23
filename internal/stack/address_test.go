@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -82,33 +83,45 @@ func TestTwins(t *testing.T) {
 func TestMovePattern(t *testing.T) {
 	const start, end = `https?:(\\*/)\g{1}(?:`, `)(?![\w-]|\.\w|:\d)`
 	const devices = `|\d+\.\d+\.\d+\.\d+:8101|[\w-]+\.[\w-]+\.ts\.net:8101|[\w-]+\.trycloudflare\.com`
+	const shop = `shop\.localhost(?::\d+)?`
+	type l = []string
 	for _, c := range []struct {
 		what       string
-		from       []string
+		homes, own l
 		to         string
 		share      int
 		find, with string
 	}{
-		{"to the server", []string{"http://shop.localhost", "http://shop.localhost", "http://shop.localhost"}, "https://example.com", 0,
-			`shop\.localhost(?::\d+)?`, "https:${1}${1}example.com"},
-		{"from another port, shared", []string{"http://shop.localhost:8080", "http://shop.localhost"}, "https://example.com", 8101,
-			`shop\.localhost(?::\d+)?` + devices, "https:${1}${1}example.com"},
-		{"WordPress in a folder of its own", []string{"http://shop.localhost", "http://shop.localhost/wp"}, "https://example.com", 0,
-			`shop\.localhost(?::\d+)?`, "https:${1}${1}example.com"},
-		{"from a folder of another server on this computer", []string{"http://localhost/shop", "http://localhost/shop"}, "https://example.com", 0,
+		{"to the server", l{"http://shop.localhost", "http://shop.localhost"}, l{"http://shop.localhost"}, "https://example.com", 0,
+			shop, "https:${1}${1}example.com"},
+		{"from another port, shared", l{"http://shop.localhost:8080", "http://shop.localhost"}, l{"http://shop.localhost:8080"}, "https://example.com", 8101,
+			shop + devices, "https:${1}${1}example.com"},
+		{"WordPress in a folder of its own", l{"http://shop.localhost"}, l{"http://shop.localhost:8080/wp"}, "https://example.com", 0,
+			shop, "https:${1}${1}example.com"},
+		{"in one also in the database, which has another address", l{"http://shop.localhost", "http://old.example.com"}, l{"http://shop.localhost/wp", "http://old.example.com/wp"}, "https://example.com", 0,
+			`old\.example\.com|` + shop, "https:${1}${1}example.com"},
+		{"the site was in a folder", l{"http://shop.localhost/blog", "http://shop.localhost"}, l{"http://shop.localhost/blog"}, "https://example.com", 0,
+			shop + `\g{1}blog|` + shop, "https:${1}${1}example.com"},
+		{"so was the live one", l{"https://example.com/blog"}, l{"https://example.com/blog"}, "https://example.com", 0,
+			`example\.com\g{1}blog`, "https:${1}${1}example.com"},
+		{"from a folder of another server on this computer", l{"http://localhost/shop"}, l{"http://localhost/shop/wp"}, "https://example.com", 0,
 			`localhost\g{1}shop`, "https:${1}${1}example.com"},
-		{"a copy of the live site itself", []string{"https://Example.com", "https://example.com/wp", "http://shop.localhost"}, "https://example.com", 0,
-			`shop\.localhost(?::\d+)?`, "https:${1}${1}example.com"},
-		{"a live site that's HTTPS now", []string{"http://example.com", "http://example.com/wp"}, "https://example.com", 0,
+		{"a copy of the live site itself", l{"https://Example.com", "http://shop.localhost"}, l{"https://example.com/wp"}, "https://example.com", 0,
+			shop, "https:${1}${1}example.com"},
+		{"a live site that's HTTPS now", l{"http://example.com"}, l{"http://example.com/wp"}, "https://example.com", 0,
 			`example\.com`, "https:${1}${1}example.com"},
-		{"from the server", []string{"http://blog.localhost:8080", "https://www.example.com", "https://example.com"}, "http://blog.localhost:8080", 0,
-			`example\.com|www\.example\.com`, "http:${1}${1}blog.localhost:8080"},
+		{"half of one", l{"https://example.com"}, l{"http://example.com/wp"}, "https://example.com", 0,
+			`example\.com`, "https:${1}${1}example.com"},
+		{"a site with a front of its own", l{"http://localhost:3000", "http://shop.localhost"}, l{"http://shop.localhost"}, "https://example.com", 0,
+			`localhost:3000|` + shop, "https:${1}${1}example.com"},
+		{"from the server", l{"http://blog.localhost:8080", "https://www.example.com"}, l{"https://example.com"}, "http://blog.localhost:8080", 0,
+			`www\.example\.com|example\.com`, "http:${1}${1}blog.localhost:8080"},
 	} {
-		if find, with := movePattern(c.from, c.to, c.share); find != start+c.find+end || with != c.with {
+		if find, with := movePattern(c.homes, c.own, c.to, c.share); find != start+c.find+end || with != c.with {
 			t.Errorf("%s:\n%s\n%s\nnot\n%s\n%s", c.what, find, with, start+c.find+end, c.with)
 		}
 	}
-	if find, _ := movePattern([]string{"https://example.com", "https://example.com/wp"}, "https://example.com", 0); find != "" {
+	if find, _ := movePattern(l{"https://example.com"}, l{"https://example.com/wp"}, "https://example.com", 0); find != "" {
 		t.Error("there's nothing to change, and it looks for", find)
 	}
 }
@@ -121,6 +134,16 @@ func TestDumpedOption(t *testing.T) {
 		t.Error(got)
 	}
 	if got := dumpedOption(f, "blogname"); got != "" {
+		t.Error(got)
+	}
+	// a multisite's other sites have theirs, in tables that may come first
+	other := "INSERT INTO `wp_2_options` (`option_id`, `option_name`, `option_value`, `autoload`) VALUES \n('2', 'siteurl', 'https://two.example.com', 'on');\n"
+	os.WriteFile(f, []byte(other+readFile(f)), 0o644)
+	if got := dumpedOption(f, "siteurl"); got != "https://example.com" {
+		t.Error(got)
+	}
+	os.WriteFile(f, []byte(other), 0o644) // (or the site's own tables are called wp_2_)
+	if got := dumpedOption(f, "siteurl"); got != "https://two.example.com" {
 		t.Error(got)
 	}
 }
@@ -145,6 +168,20 @@ func TestResumeShares(t *testing.T) {
 		st.Active = map[string]string{"cloudflared": "1.0"}
 		st.Shares = map[string]Share{"shop": {Public: true, Port: 8101}, "blog": {Port: 8102}}
 	})
+	// Cloudflare gives a name, which exists a little later
+	var asked atomic.Int32
+	defer func(was func(context.Context) func(string) bool) { linkNames = was }(linkNames)
+	linkNames = func(context.Context) func(string) bool {
+		return func(name string) bool {
+			if name != "a-b.trycloudflare.com" {
+				t.Error("asked for", name)
+			}
+			if s.publicLink("shop") != "" {
+				t.Error("shown before it can be opened")
+			}
+			return asked.Add(1)%3 == 0
+		}
+	}
 	ctx, cancel := context.WithCancel(t.Context())
 	over := make(chan bool)
 	go func() { s.ResumeShares(ctx); close(over) }()
@@ -179,5 +216,20 @@ func TestResumeShares(t *testing.T) {
 		if s.pidAlive("tunnel-shop") || !s.ShareStatus("shop").PublicDown {
 			t.Error("the link outlives the web server")
 		}
+		if _, err := s.startTunnel(ctx, "shop", nil); err == nil || s.pidAlive("tunnel-shop") {
+			t.Error("one started when the web server had stopped:", err)
+		}
+	}
+	// one that ends says why, and at once
+	os.WriteFile(program, []byte("#!/bin/sh\necho no network\n"), 0o755)
+	web := exec.Command("sleep", "60")
+	hide(web)
+	web.Start()
+	go web.Wait()
+	s.keepPID("caddy", web.Process.Pid)
+	defer s.Stop(context.Background(), caddy)
+	began := time.Now()
+	if _, err := s.startTunnel(ctx, "blog", nil); err == nil || !strings.Contains(err.Error(), "no network") || time.Since(began) > 5*time.Second {
+		t.Errorf("after %v: %v", time.Since(began), err)
 	}
 }

@@ -64,6 +64,8 @@ type Stack struct {
 	// longer knows the copy that runs as its own.
 	svcMu sync.Mutex
 
+	halfway atomic.Int32 // work that has to be finished (see whole)
+
 	notesMu sync.Mutex
 	notes   []string // what's to tell about what was done (see note)
 

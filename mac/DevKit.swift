@@ -64,12 +64,13 @@ final class Helper {
 
     func ask(_ what: String) { try? input.fileHandleForWriting.write(contentsOf: Data((what + "\n").utf8)) }
 
-    // stop closes its input, which ends it, and waits a moment for that; for
-    // a kit on a drive, until everything that runs from there has stopped.
-    func stop(within seconds: Double) {
+    // stop closes its input, which ends it, and waits for that: a moment, or
+    // until a database that's being filled is whole and, for a kit on a
+    // drive, everything that runs from there has stopped.
+    func stop() {
         ended = {}
         try? input.fileHandleForWriting.close()
-        let until = Date().addingTimeInterval(seconds)
+        let until = Date().addingTimeInterval(660)
         while process.isRunning && Date() < until { usleep(20_000) }
         if process.isRunning { process.terminate() }
     }
@@ -156,14 +157,12 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
 
     func applicationWillTerminate(_ n: Notification) { goodbye() }
 
-    // goodbye ends the helper. With the kit on a drive, that can take a few
-    // seconds (a database finishes writing), so the window goes first.
+    // goodbye ends the helper. That can take a few seconds (a database
+    // finishes writing), so the window goes first.
     private func goodbye() {
-        if drive != nil {
-            window?.orderOut(nil)
-            CATransaction.flush()
-        }
-        helper.stop(within: drive == nil ? 3 : 40)
+        window?.orderOut(nil)
+        CATransaction.flush()
+        helper.stop()
     }
 
     // ---- a kit on a drive

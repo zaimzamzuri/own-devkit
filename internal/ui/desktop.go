@@ -181,16 +181,19 @@ func (s *Server) stopAll(r *http.Request) (any, error) {
 	})
 }
 
-// Leave ends everything there is, before a drive with a kit on it goes:
-// what's being done (a backup, a download), then what runs.
-func Leave() {
+// Leave ends what's being done (a backup, a download) before OWN DevKit
+// quits; and with everything, what runs too: a drive with a kit on it goes.
+func Leave(everything bool) {
 	if s := current; s != nil {
 		s.endJobs()
-		s.stack.StopEverything(context.Background())
+		if everything {
+			s.stack.StopEverything(context.Background())
+		}
 	}
 }
 
-// endJobs has the jobs stop where they are, and gives them a moment for it.
+// endJobs has the jobs stop where they are, and gives them a moment for it;
+// those that can't be left halfway are finished.
 func (s *Server) endJobs() {
 	s.endWork()
 	for i := 0; i < 50; i++ {
@@ -205,6 +208,7 @@ func (s *Server) endJobs() {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
+	s.stack.Finish()
 }
 
 // StopEverything stops every project, its shares, and every service.

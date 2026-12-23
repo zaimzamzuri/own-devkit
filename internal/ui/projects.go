@@ -214,20 +214,22 @@ var templates = map[string]struct {
 	needs []project.Need
 	// args, run in the projects folder; NAME is the new project's name.
 	args [][]string
+	// fills is the folder of packages they fill (see project.Command.Unless).
+	fills string
 }{
-	"laravel": {"Laravel", []project.Need{{Tool: "php", Min: "8.2"}, {Tool: "composer"}}, [][]string{{"composer", "create-project", "laravel/laravel", "NAME", "--no-interaction"}}},
-	"next":    {"Next.js", []project.Need{{Tool: "node", Min: "20"}}, [][]string{{"npx", "--yes", "create-next-app@latest", "NAME", "--yes", "--use-npm"}}},
-	"django":  {"Django", []project.Need{{Tool: "python"}}, nil},
+	"laravel": {"Laravel", []project.Need{{Tool: "php", Min: "8.2"}, {Tool: "composer"}}, [][]string{{"composer", "create-project", "laravel/laravel", "NAME", "--no-interaction"}}, "vendor"},
+	"next":    {"Next.js", []project.Need{{Tool: "node", Min: "20"}}, [][]string{{"npx", "--yes", "create-next-app@latest", "NAME", "--yes", "--use-npm"}}, "node_modules"},
+	"django":  {"Django", []project.Need{{Tool: "python"}}, nil, ""},
 	// Rails' generator compiles gems (MSYS2) and starts a Git repository,
 	// whose .gitignore keeps config/master.key out of it. Rails' own
 	// defaults: --skip-kamal would also comment out config/database.yml's
 	// production databases, so the app couldn't be published. (Its Kamal
 	// step fails on Windows with Ruby 4.0, net-ssh wanting fiddle, but
 	// rails new carries on and the app runs.)
-	"rails":     {"Rails", []project.Need{{Tool: "ruby"}, {Tool: "msys2"}, {Tool: "git"}}, [][]string{{"gem", "install", "rails", "--no-document"}, {"rails", "new", "NAME"}}},
-	"go":        {"Go", []project.Need{{Tool: "go"}}, nil},
-	"wordpress": {"WordPress", []project.Need{{Tool: "php"}, {Tool: "mariadb"}}, nil},
-	"venturi":   {"Venturi", []project.Need{{Tool: "php", Min: "8.3"}, {Tool: "mariadb"}}, nil},
+	"rails":     {"Rails", []project.Need{{Tool: "ruby"}, {Tool: "msys2"}, {Tool: "git"}}, [][]string{{"gem", "install", "rails", "--no-document"}, {"rails", "new", "NAME"}}, ""},
+	"go":        {"Go", []project.Need{{Tool: "go"}}, nil, ""},
+	"wordpress": {"WordPress", []project.Need{{Tool: "php"}, {Tool: "mariadb"}}, nil, ""},
+	"venturi":   {"Venturi", []project.Need{{Tool: "php", Min: "8.3"}, {Tool: "mariadb"}}, nil, ""},
 }
 
 func (s *Server) templateProject(r *http.Request) (any, error) {
@@ -244,7 +246,17 @@ func (s *Server) templateProject(r *http.Request) (any, error) {
 		return nil, err
 	}
 	name := filepath.Base(dir)
-	return s.startJob("project:"+name, "Making "+name+" ("+tpl.title+")", func(j *job, progress stack.Progress) error {
+	return s.startJob("project:"+name, "Making "+name+" ("+tpl.title+")", func(j *job, progress stack.Progress) (err error) {
+		defer func() {
+			if err == nil {
+				return
+			}
+			// what was cut short is finished by Run; with no project in it yet,
+			// the folder goes, and its name is free again
+			if k := project.Detect(dir).Kind; k == "folder" || k == "empty" {
+				os.RemoveAll(dir)
+			}
+		}()
 		ctx := s.work
 		root := s.stack.Settings().Projects
 		os.MkdirAll(root, 0o755)
@@ -285,10 +297,7 @@ func (s *Server) templateProject(r *http.Request) (any, error) {
 				return err
 			}
 		case "go":
-			os.MkdirAll(dir, 0o755)
-			mod := "example.com/" + siteModule(name)
-			os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module "+mod+"\n\ngo 1.26\n"), 0o644)
-			os.WriteFile(filepath.Join(dir, "main.go"), []byte(goHello), 0o644)
+			newGo(dir, name)
 		default:
 			for _, args := range tpl.args {
 				full := make([]string, len(args))
@@ -296,7 +305,7 @@ func (s *Server) templateProject(r *http.Request) (any, error) {
 					full[i] = strings.ReplaceAll(x, "NAME", name)
 				}
 				j.Step = strings.Join(full, " ")
-				if err := s.stack.RunIn(ctx, project.Info{Name: name, Dir: root}, project.Command{Show: j.Step, Args: full}); err != nil {
+				if err := s.stack.RunIn(ctx, project.Info{Name: name, Dir: root}, project.Command{Show: j.Step, Args: full, Unless: tpl.fills}); err != nil {
 					return err
 				}
 			}
@@ -326,9 +335,16 @@ func siteModule(name string) string {
 	return strings.TrimRight(b.String(), "_")
 }
 
+func newGo(dir, name string) {
+	os.MkdirAll(dir, 0o755)
+	os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/"+siteModule(name)+"\n\ngo 1.26\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "main.go"), []byte(goHello), 0o644)
+}
+
 const goHello = `package main
 
 import (
+	"fmt"
 	"log"
 	"net/http"
 	"os"

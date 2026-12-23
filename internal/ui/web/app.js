@@ -445,6 +445,7 @@ function runTab(p) {
     out.push(h('div', { class: 'box proc' }, h('span', { class: db.state && db.state.running ? 'dot ok' : 'dot' }),
       h('div', { class: 'what' }, h('code', {}, p.database), h('span', { class: 'small muted' }, `its database, in ${db.title}`)),
       h('div', { class: 'row' }, dbButtons(p.dbTool, p.database), h('button', { class: 'btn sm', onclick: () => importSQL(p) }, 'Import .sql…'))));
+    if (p.state.cut) out.push(h('div', { class: 'notice' }, 'Pulling this database from the server was cut short, so it may not be whole. Pull it again (under Publish), or import it as it was before: ', h('code', {}, p.state.cut)));
   }
   if (p.serve === 'php') out.push(debugRow(p));
   if (p.state.pending && p.state.pending.length) out.push(h('div', { class: 'notice soft' }, 'The first run sets it up: ', h('code', {}, p.state.pending.join(' · '))));
@@ -487,7 +488,7 @@ function shareTab(p) {
   out.push(h('div', { class: 'box share' },
     h('div', { class: 'head' }, h('div', {}, h('b', {}, 'A public link'), h('span', { class: 'small muted' }, 'Anyone with the link, anywhere, through a Cloudflare tunnel: no account, no router settings.')),
       toggle(sh.public, '', (on) => set('public', on), 'A public link')),
-    sh.public ? (sh.publicUrl ? h('span', { class: 'addr' }, sh.publicUrl) : h('span', { class: 'small muted' }, sh.publicDown ? 'Not running. It starts again with the web server; or turn it off and on for a new link.' : 'Starting…')) : null));
+    sh.public ? (sh.publicUrl ? h('span', { class: 'addr' }, sh.publicUrl) : h('span', { class: 'small muted' }, sh.publicDown ? 'Not running. It starts again with the web server; or turn it off and on for a new link.' : 'Getting it ready: a new link takes up to 20 seconds until anyone can open it…')) : null));
   if (sh.qr) {
     const code = h('div', { class: 'code', role: 'img', 'aria-label': `QR code for ${sh.qrFor}` });
     code.innerHTML = sh.qr; // our own SVG, drawn from the address

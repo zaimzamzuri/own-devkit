@@ -144,9 +144,17 @@ func (s *Stack) PullDatabase(ctx context.Context, name string, step func(string)
 	if err := panelDownload(ctx, srv, "/api/databases/"+url.PathEscape(d.Server)+"/export", live); err != nil {
 		return "", err
 	}
+	ctx, done, err := s.whole(ctx) // from here there's no way back but through
+	if err != nil {
+		return "", err
+	}
+	defer done()
 	step("Loading it into " + d.Local)
+	os.WriteFile(s.cutFile(d.Tool, d.Local), []byte(filepath.Base(saved)), 0o600)
 	if err := s.replaceLocal(ctx, d.Tool, d.Local, live); err != nil {
-		s.replaceLocal(ctx, d.Tool, d.Local, saved)
+		if back := s.replaceLocal(ctx, d.Tool, d.Local, saved); back != nil {
+			return "", fmt.Errorf("%w. This project's own database couldn't be put back either (%v): it's saved in %s", err, back, saved)
+		}
 		return "", fmt.Errorf("%w (this project's database is as it was)", err)
 	}
 	if d.WordPress {
@@ -157,6 +165,26 @@ func (s *Stack) PullDatabase(ctx context.Context, name string, step func(string)
 		}
 	}
 	return "This project now has " + link.Domain + "'s database. Its own, from before, is saved in " + saved, nil
+}
+
+// cutFile is there from when a database is emptied until a dump is loaded
+// into it (see ImportSQL), and says where it's saved as it was.
+func (s *Stack) cutFile(tool, db string) string {
+	return filepath.Join(s.DataDir("db-sync"), tool+"-"+db+".replacing")
+}
+
+// cutShort is that saved copy when nothing was loaded any more (the computer
+// went off, say): the database may not be whole.
+func (s *Stack) cutShort(tool, db string) string {
+	if s.halfway.Load() > 0 || !dbNameRe.MatchString(db) {
+		return ""
+	}
+	if name := readFile(s.cutFile(tool, db)); name != "" {
+		if saved := filepath.Join(s.DataDir("db-sync"), name); fileExists(saved) {
+			return saved
+		}
+	}
+	return ""
 }
 
 // PushDatabase replaces the site's database on the server with this one.
@@ -178,8 +206,10 @@ func (s *Stack) PushDatabase(ctx context.Context, name string, step func(string)
 			return "", err
 		}
 		// the live site would open at whatever this says: better look twice
-		if got := dumpedOption(out, "siteurl"); !strings.HasPrefix(strings.ToLower(got)+"/", live+"/") {
-			return "", fmt.Errorf("nothing was sent: the copy still has %q as WordPress's address, not %s", got, live)
+		for _, option := range []string{"siteurl", "home"} {
+			if got := dumpedOption(out, option); strings.TrimRight(strings.ToLower(got), "/") != live {
+				return "", fmt.Errorf("nothing was sent: the site would have %q as its address, not %s. In this project's terminal, wp option update %s %s sets that right; then push again", got, live, option, s.SiteURL(name))
+			}
 		}
 		if err := startWith(out, dumpStart); err != nil {
 			return "", err
@@ -385,31 +415,35 @@ func stripSandboxLine(file string) error {
 	return rewrite(file, r, f)
 }
 
-// wpAddresses are the addresses a WordPress site's database and its
-// wp-config.php give it (they differ when the config has its own).
-func (s *Stack) wpAddresses(ctx context.Context, name string) ([]string, error) {
+// wpAddresses are the addresses a WordPress site has, its home's and
+// WordPress's own: from its database, and from its wp-config.php, which may
+// have others.
+func (s *Stack) wpAddresses(ctx context.Context, name string) (homes, own []string, err error) {
 	const mark = "OWN DevKit: "
-	out, err := s.wp(ctx, name, "eval", `global $wpdb; echo "\n`+mark+`", json_encode(array_merge([get_option("home"), get_option("siteurl")], $wpdb->get_col("SELECT option_value FROM {$wpdb->options} WHERE option_name IN ('home', 'siteurl')"))), "\n";`)
+	out, err := s.wp(ctx, name, "eval", `global $wpdb; $of = function ($o) use ($wpdb) { return [get_option($o), $wpdb->get_var("SELECT option_value FROM {$wpdb->options} WHERE option_name = '$o'")]; }; echo "\n`+mark+`", json_encode([$of("home"), $of("siteurl")]), "\n";`)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	// (only that line: the site's own code may print something too)
-	var all []string
+	var all [2][]string
 	for _, line := range strings.Split(out, "\n") {
 		if rest, ok := strings.CutPrefix(strings.TrimSpace(line), mark); ok {
 			json.Unmarshal([]byte(rest), &all)
 		}
 	}
-	good := all[:0]
-	for _, a := range all {
-		if a = strings.TrimRight(strings.TrimSpace(a), "/"); siteAddress.MatchString(a) {
-			good = append(good, a)
+	for i, from := range all {
+		good := from[:0]
+		for _, a := range from {
+			if a = strings.TrimRight(strings.TrimSpace(a), "/"); siteAddress.MatchString(a) {
+				good = append(good, a)
+			}
 		}
+		all[i] = good
 	}
-	if len(good) == 0 {
-		return nil, errors.New("WordPress doesn't say what its address is")
+	if len(all[0]) == 0 {
+		return nil, nil, errors.New("WordPress doesn't say what its address is")
 	}
-	return good, nil
+	return all[0], all[1], nil
 }
 
 var siteAddress = regexp.MustCompile(`^(?i)https?://[^/\s"'<>\\]+(/[^\s"'<>\\]*)?$`)
@@ -418,17 +452,17 @@ var siteAddress = regexp.MustCompile(`^(?i)https?://[^/\s"'<>\\]+(/[^\s"'<>\\]*)
 // (guid aside, which is a post's name for good); or in a copy of it, an SQL
 // file, and the database stays as it is.
 func (s *Stack) wpMove(ctx context.Context, name, to, export string) error {
-	from, err := s.wpAddresses(ctx, name)
+	homes, own, err := s.wpAddresses(ctx, name)
 	if err != nil {
 		return err
 	}
 	args := []string{"--regex", "--regex-flags=i", "--all-tables-with-prefix", "--skip-columns=guid", "--quiet"}
-	own := 0
+	share := 0
 	if export != "" { // --export writes the changed copy and leaves this database as it is
 		args = append(args, "--export="+export)
-		from, own = append(from, s.SiteURL(name)), s.Settings().Shares[name].Port
+		homes, share = append(homes, s.SiteURL(name)), s.Settings().Shares[name].Port
 	}
-	find, with := movePattern(from, to, own)
+	find, with := movePattern(homes, own, to, share)
 	if find == "" {
 		return nil
 	}
@@ -438,37 +472,42 @@ func (s *Stack) wpMove(ctx context.Context, name, to, export string) error {
 
 // movePattern is what WP-CLI is to look for, and to put there instead, to
 // change a site's addresses to another one: over HTTP and HTTPS, also as
-// JSON has them (http:\/\/). With share (the project's port when it's
-// shared) also the addresses other devices open it at, should a plugin have
-// kept one: a live site has no use for them.
-func movePattern(from []string, to string, share int) (find, with string) {
+// JSON has them (http:\/\/). WordPress's own address, when it's in a folder of
+// the site (shop.localhost/wp), goes along with the site's. With share (the
+// project's port when it's shared) also the addresses other devices open it
+// at, should a plugin have kept one: a live site has no use for them.
+func movePattern(homes, own []string, to string, share int) (find, with string) {
 	to = strings.ToLower(to)
 	scheme, here, _ := strings.Cut(to, "://")
-	under := func(a, b string) bool { return a == b || strings.HasPrefix(a, b+"/") }
-	var ats []string // without http://
-	for _, a := range from {
-		if a = strings.ToLower(a); under(a, to) {
-			continue // as it should be
-		}
+	bare := func(a string) string { // without http://, and without the port the kit's web server had
 		_, at, _ := strings.Cut(a, "://")
-		if under(at, here) { // http://, where it's https:// now
-			at = here
-		}
-		ats = append(ats, at)
+		return kitPort.ReplaceAllString(at, "$1")
 	}
-	sort.Slice(ats, func(i, j int) bool { return len(ats[i]) < len(ats[j]) })
-	var all, seen []string
-	for _, at := range ats {
-		// (shop.localhost/wp is found with shop.localhost)
-		if slices.ContainsFunc(seen, func(b string) bool { return under(at, b) }) {
-			continue
+	under := func(a, b string) bool { return a == b || strings.HasPrefix(a, b+"/") }
+	var ats []string
+	for _, a := range homes {
+		if a = strings.ToLower(a); a != to {
+			ats = append(ats, bare(a))
 		}
-		seen = append(seen, at)
+	}
+	for _, a := range own {
+		a = strings.ToLower(a)
+		switch at := bare(a); {
+		case under(a, to): // as it should be
+		case slices.ContainsFunc(ats, func(home string) bool { return under(at, home) }):
+		case under(at, here): // http://, where it's https:// now
+			ats = append(ats, here)
+		default:
+			ats = append(ats, at)
+		}
+	}
+	// shop.localhost/blog before shop.localhost
+	sort.SliceStable(ats, func(i, j int) bool { return len(ats[i]) > len(ats[j]) })
+	var all []string
+	for _, at := range ats {
 		host, path, _ := strings.Cut(at, "/")
-		if name, _, _ := strings.Cut(host, ":"); strings.HasSuffix(name, ".localhost") {
-			host = regexp.QuoteMeta(name) + `(?::\d+)?` // the kit's web server may have had another port
-		} else {
-			host = regexp.QuoteMeta(host)
+		if host = regexp.QuoteMeta(host); strings.HasSuffix(host, `\.localhost`) {
+			host += `(?::\d+)?`
 		}
 		if path != "" {
 			host += `\g{1}` + strings.ReplaceAll(regexp.QuoteMeta(path), "/", `\g{1}`)
@@ -487,6 +526,11 @@ func movePattern(from []string, to string, share int) (find, with string) {
 	return `https?:(\\*/)\g{1}(?:` + strings.Join(all, "|") + `)(?![\w-]|\.\w|:\d)`, scheme + ":${1}${1}" + strings.ReplaceAll(here, "/", "${1}")
 }
 
+var (
+	kitPort  = regexp.MustCompile(`^([^/:]+\.localhost):\d+`)
+	siteRows = regexp.MustCompile("_\\d+_options` \\(") // wp_2_options: another site of a multisite
+)
+
 // dumpedOption is a WordPress option's value in an SQL file WP-CLI wrote,
 // which has a line for each row.
 func dumpedOption(file, option string) string {
@@ -496,17 +540,22 @@ func dumpedOption(file, option string) string {
 	}
 	defer f.Close()
 	r := bufio.NewReaderSize(f, 1<<20)
-	options := false
+	options, others, other := false, false, ""
 	for {
 		line, err := r.ReadString('\n')
 		if strings.HasPrefix(line, "INSERT INTO ") {
-			options = strings.Contains(line, "options` (")
+			options, others = strings.Contains(line, "options` ("), siteRows.MatchString(line)
 		} else if _, after, ok := strings.Cut(line, ", '"+option+"', '"); ok && options {
 			value, _, _ := strings.Cut(after, "'")
-			return value
+			if !others {
+				return value
+			}
+			if other == "" {
+				other = value
+			}
 		}
 		if err != nil {
-			return ""
+			return other
 		}
 	}
 }

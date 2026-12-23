@@ -63,7 +63,12 @@ const phpFirst = `<?php
 			return $text;
 		}
 		krsort($these, SORT_STRING); // localhost/shop before localhost
-		$names = implode('|', array_map(static function ($n) { return str_replace('/', '\g{1}', preg_quote($n, '~')); }, array_keys($these)));
+		$names = implode('|', array_map(static function ($n) use ($these) {
+			// what's to be shop.localhost/blog now, and is already, stays
+			$to = strtolower(substr($these[$n], strpos($these[$n], '//') + 2));
+			$is = strpos($to, $n . '/') === 0 ? '(?!' . preg_quote(substr($to, strlen($n)), '~') . '(?![\w-]))' : '';
+			return str_replace('/', '\g{1}', preg_quote($n, '~') . $is);
+		}, array_keys($these)));
 		$new = preg_replace_callback('~' . ($any ? '(?:https?:)?' : 'https?:') . '(\\\\*/)\g{1}(' . $names . ')(?![\w:-]|\.\w)~i', static function ($m) use ($these) {
 			return str_replace('/', $m[1], $these[strtolower(str_replace($m[1], '/', $m[2]))]);
 		}, $text);

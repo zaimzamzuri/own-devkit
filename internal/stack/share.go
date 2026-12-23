@@ -13,6 +13,7 @@ package stack
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -113,7 +114,12 @@ func (s *Stack) SetShare(ctx context.Context, name string, network, public *bool
 		defer done()
 		s.stopPID("tunnel-" + siteName(name)) // (not another project's: shop's name starts shop-admin's too)
 		if *public {
-			return s.startTunnel(ctx, name, progress)
+			link, err := s.startTunnel(ctx, name, progress)
+			if err != nil {
+				return err
+			}
+			done()
+			return s.showLink(ctx, name, link)
 		}
 	}
 	return nil
@@ -121,40 +127,130 @@ func (s *Stack) SetShare(ctx context.Context, name string, network, public *bool
 
 // oneLink has one job at a time start or end a project's public link.
 func (s *Stack) oneLink(ctx context.Context, name string) (done func(), err error) {
-	return s.alone(ctx, "link-"+siteName(name), nil)
+	if done, err = s.alone(ctx, "link-"+siteName(name), nil); err != nil {
+		return nil, err
+	}
+	return sync.OnceFunc(done), nil
 }
 
 // startTunnel opens a public link through a Cloudflare quick tunnel,
 // installing cloudflared first if need be. It leads to the port the web
 // server, which runs, has for the project now: starting, it may have moved
 // it (see moveShare), and the old one is another program's.
-func (s *Stack) startTunnel(ctx context.Context, name string, progress Progress) error {
+func (s *Stack) startTunnel(ctx context.Context, name string, progress Progress) (link string, err error) {
 	t, err := catalog.Get("cloudflared")
 	if err != nil {
-		return err
+		return "", err
 	}
 	v, err := s.ensureTool(ctx, t, "", progress)
 	if err != nil {
-		return err
+		return "", err
 	}
-	port := s.Settings().Shares[name].Port
-	log := s.logFile("tunnel-" + siteName(name))
+	tunnel := "tunnel-" + siteName(name)
+	log := s.logFile(tunnel)
 	os.Remove(log) // the link is in it: start afresh
-	if err := s.spawn("tunnel-"+siteName(name), nil, filepath.Join(s.ToolDir("cloudflared", v), "cloudflared"+exeSuffix),
-		"tunnel", "--no-autoupdate", "--url", "http://127.0.0.1:"+strconv.Itoa(port)); err != nil {
-		return err
+	os.Remove(s.linkFile(name))
+	done := s.oneService() // the web server runs, or doesn't, until this has started
+	if !s.webRuns() {
+		done()
+		return "", errors.New("the web server isn't running: the link starts with it")
+	}
+	err = s.spawn(tunnel, nil, filepath.Join(s.ToolDir("cloudflared", v), "cloudflared"+exeSuffix),
+		"tunnel", "--no-autoupdate", "--url", "http://127.0.0.1:"+strconv.Itoa(s.Settings().Shares[name].Port))
+	done()
+	if err != nil {
+		return "", err
 	}
 	for i := 0; i < 60; i++ {
 		if u := tunnelURL(log); u != "" {
-			return nil
+			return u, nil
+		}
+		if !s.pidAlive(tunnel) {
+			said := lastLines(stripANSI(tail(log, 2000)), 2)
+			if strings.Contains(said, "429") {
+				return "", errors.New("Cloudflare gives a network only so many new links in a while, and this one has had them: try again later")
+			}
+			return "", fmt.Errorf("the link ended before it was there: %s", said)
+		}
+		select {
+		case <-ctx.Done():
+			return "", ctx.Err()
+		case <-time.After(500 * time.Millisecond):
+		}
+	}
+	return "", fmt.Errorf("Cloudflare didn't give a link within 30 seconds: %s", lastLines(stripANSI(tail(log, 2000)), 2))
+}
+
+// linkFile has a project's public link, from when it can be opened.
+func (s *Stack) linkFile(name string) string {
+	return filepath.Join(s.Root, "run", "tunnel-"+siteName(name)+".url")
+}
+
+// showLink shows a new public link once its name exists: up to twenty seconds
+// after Cloudflare gave it. A network that's asked for it before then says
+// for a minute or more that there's no such place.
+func (s *Stack) showLink(ctx context.Context, name, link string) error {
+	pid := filepath.Join(s.Root, "run", "tunnel-"+siteName(name)+".pid")
+	mine, began := livePID(pid), time.Now()
+	exists, limit := linkNames(ctx), time.Minute
+	if exists == nil {
+		limit = 20 * time.Second
+	}
+	for {
+		there := exists != nil && exists(strings.TrimPrefix(link, "https://"))
+		if mine == 0 || livePID(pid) != mine {
+			return errors.New("the public link was turned off, or ended")
+		}
+		if there || time.Since(began) > limit {
+			return os.WriteFile(s.linkFile(name), []byte(link), 0o600)
 		}
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-time.After(500 * time.Millisecond):
+		case <-time.After(time.Second):
 		}
 	}
-	return fmt.Errorf("Cloudflare didn't give a link within 30 seconds: %s", lastLines(stripANSI(tail(log, 2000)), 2))
+}
+
+// linkNames asks the links' own name servers whether a name exists, and
+// nobody else, who would remember that it didn't. It's nil on a network that
+// doesn't let them be asked, or answers in their place: that's one that knows
+// a name that isn't theirs.
+var linkNames = func(ctx context.Context) (exists func(name string) bool) {
+	servers, err := net.DefaultResolver.LookupNS(ctx, "trycloudflare.com")
+	if err != nil || len(servers) == 0 {
+		return nil
+	}
+	their := &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return new(net.Dialer).DialContext(ctx, network, net.JoinHostPort(servers[0].Host, "53"))
+	}}
+	ask := func(name string) error {
+		ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+		defer cancel()
+		_, err := their.LookupNetIP(ctx, "ip4", name+".")
+		return err
+	}
+	var no *net.DNSError
+	if !errors.As(ask("a.root-servers.net"), &no) || no.IsTimeout {
+		return nil
+	}
+	return func(name string) bool { return ask(name) == nil }
+}
+
+// publicLink is a project's public link while it runs, once it can be opened.
+func (s *Stack) publicLink(name string) string {
+	pid := filepath.Join(s.Root, "run", "tunnel-"+siteName(name)+".pid")
+	if livePID(pid) == 0 {
+		return ""
+	}
+	if u := readFile(s.linkFile(name)); u != "" {
+		return u
+	}
+	// nobody said so (v0.21.1 started it, or OWN DevKit quit meanwhile), but it's old enough
+	if st, err := os.Stat(pid); err == nil && time.Since(st.ModTime()) > 2*time.Minute {
+		return tunnelURL(s.logFile("tunnel-" + siteName(name)))
+	}
+	return ""
 }
 
 var tunnelRe = regexp.MustCompile(`https://[a-z0-9-]+\.trycloudflare\.com`)
@@ -200,11 +296,8 @@ func (s *Stack) ShareStatus(name string) ShareState {
 		}
 	}
 	if sh.Public {
-		if s.pidAlive("tunnel-" + siteName(name)) {
-			st.PublicURL = tunnelURL(s.logFile("tunnel-" + siteName(name)))
-		} else {
-			st.PublicDown = true
-		}
+		st.PublicURL = s.publicLink(name)
+		st.PublicDown = !s.pidAlive("tunnel-" + siteName(name))
 	}
 	switch {
 	case st.PublicURL != "":
@@ -222,20 +315,16 @@ func (s *Stack) ShareStatus(name string) ShareState {
 // has started: until then, who knows what they'd lead to. (Their addresses
 // change: Cloudflare gives a new one each time.)
 func (s *Stack) ResumeShares(ctx context.Context) {
-	web := func() int { return livePID(filepath.Join(s.Root, "run", "caddy.pid")) }
 	for last := 0; ; {
-		if pid := web(); pid != 0 && pid != last {
+		if pid := s.webPID(); pid != 0 && pid != last {
 			s.oneService()() // (its start may not be over, or go wrong)
-			if web() == pid {
+			if s.webPID() == pid {
 				last = pid
+				var all sync.WaitGroup
 				for name := range s.Settings().Shares {
-					if done, err := s.oneLink(ctx, name); err == nil {
-						if s.linkDown(name) {
-							s.startTunnel(ctx, name, nil)
-						}
-						done()
-					}
+					all.Go(func() { s.resumeLink(ctx, name) })
 				}
+				all.Wait()
 			}
 		}
 		select {
@@ -245,6 +334,25 @@ func (s *Stack) ResumeShares(ctx context.Context) {
 		}
 	}
 }
+
+// resumeLink starts a project's public link if it's on, and doesn't run.
+func (s *Stack) resumeLink(ctx context.Context, name string) {
+	done, err := s.oneLink(ctx, name)
+	if err != nil {
+		return
+	}
+	defer done()
+	if !s.linkDown(name) {
+		return
+	}
+	if link, err := s.startTunnel(ctx, name, nil); err == nil {
+		done()
+		s.showLink(ctx, name, link)
+	}
+}
+
+func (s *Stack) webPID() int   { return livePID(filepath.Join(s.Root, "run", "caddy.pid")) }
+func (s *Stack) webRuns() bool { return s.webPID() != 0 }
 
 // linkDown says that a project's public link is on, and doesn't run.
 func (s *Stack) linkDown(name string) bool {

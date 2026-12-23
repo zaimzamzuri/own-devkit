@@ -464,12 +464,15 @@ func (s *Stack) start(ctx context.Context, t catalog.Tool) error {
 	switch t.Name {
 	case "mariadb":
 		data := filepath.Join(s.DataDir("mariadb"), s.lineOf(t, v))
-		if !fileExists(filepath.Join(data, "mysql")) {
-			os.MkdirAll(filepath.Dir(data), 0o755)
-			prog, args := setUpMariaDB(dir, data, port)
-			if err := s.run(ctx, "mariadb", prog, args...); err != nil {
-				return fmt.Errorf("couldn't set MariaDB's data folder up: %w", err)
+		if err := newData(data, "mysql", func(made string) error {
+			prog, args := setUpMariaDB(dir, made, port)
+			err := s.run(ctx, "mariadb", prog, args...)
+			if ini := filepath.Join(made, "my.ini"); fileExists(ini) { // (Windows' names its folder)
+				writeIfNew(ini, strings.ReplaceAll(readFile(ini), filepath.ToSlash(made), filepath.ToSlash(data)))
 			}
+			return err
+		}); err != nil {
+			return fmt.Errorf("couldn't set MariaDB's data folder up: %w", err)
 		}
 		server := filepath.Join(dir, "bin", "mariadbd"+exeSuffix)
 		if !fileExists(server) {
@@ -483,12 +486,11 @@ func (s *Stack) start(ctx context.Context, t catalog.Tool) error {
 	case "mysql":
 		data := filepath.Join(s.DataDir("mysql"), s.lineOf(t, v))
 		server := filepath.Join(dir, "bin", "mysqld"+exeSuffix)
-		if !fileExists(filepath.Join(data, "mysql.ibd")) {
-			os.MkdirAll(filepath.Dir(data), 0o755)
+		if err := newData(data, "mysql.ibd", func(made string) error {
 			// root with no password, as the kit's other databases
-			if err := s.run(ctx, "mysql", server, "--no-defaults", "--initialize-insecure", "--basedir="+dir, "--datadir="+data); err != nil {
-				return fmt.Errorf("couldn't set MySQL's data folder up: %w", err)
-			}
+			return s.run(ctx, "mysql", server, "--no-defaults", "--initialize-insecure", "--basedir="+dir, "--datadir="+made)
+		}); err != nil {
+			return fmt.Errorf("couldn't set MySQL's data folder up: %w", err)
 		}
 		if err := s.spawn("mysql", nil, server, append([]string{"--no-defaults", "--basedir=" + dir, "--datadir=" + data, "--port=" + strconv.Itoa(port),
 			"--bind-address=127.0.0.1", "--mysqlx=OFF", "--log-error=" + s.logFile("mysql-server"),
@@ -500,11 +502,10 @@ func (s *Stack) start(ctx context.Context, t catalog.Tool) error {
 		}
 	case "postgresql":
 		data := filepath.Join(s.DataDir("postgresql"), s.lineOf(t, v))
-		if !fileExists(filepath.Join(data, "PG_VERSION")) {
-			os.MkdirAll(filepath.Dir(data), 0o755)
-			if err := s.run(ctx, "postgresql", filepath.Join(dir, "bin", "initdb"+exeSuffix), "-D", data, "-U", "postgres", "-A", "trust", "-E", "UTF8", "--no-locale"); err != nil {
-				return fmt.Errorf("couldn't set PostgreSQL's data folder up: %w", err)
-			}
+		if err := newData(data, "PG_VERSION", func(made string) error {
+			return s.run(ctx, "postgresql", filepath.Join(dir, "bin", "initdb"+exeSuffix), "-D", made, "-U", "postgres", "-A", "trust", "-E", "UTF8", "--no-locale")
+		}); err != nil {
+			return fmt.Errorf("couldn't set PostgreSQL's data folder up: %w", err)
 		}
 		// It wouldn't start while any program has the number in its old PID
 		// file, taking that for itself (after a restart of the computer).
@@ -556,6 +557,28 @@ func (s *Stack) start(ctx context.Context, t catalog.Tool) error {
 	return nil
 }
 
+// newData has a database's data folder made, unless the file or folder a
+// whole one has is there. It's made under another name: one that was cut
+// short (OWN DevKit quit, say) looks whole, and lets nobody in.
+func newData(data, has string, set func(made string) error) error {
+	if fileExists(filepath.Join(data, has)) {
+		return nil
+	}
+	made := data + ".new"
+	os.RemoveAll(made)
+	os.MkdirAll(filepath.Dir(data), 0o755)
+	if err := set(made); err != nil {
+		os.RemoveAll(made)
+		return err
+	}
+	if os.Remove(data); fileExists(data) { // (what v0.21.1 left halfway, or somebody else's)
+		if err := files.Move(data, data+".old-"+time.Now().Format("20060102-150405")); err != nil {
+			return err
+		}
+	}
+	return files.Move(made, data)
+}
+
 // setAllPHP changes settings in every PHP's php.ini.
 func (s *Stack) setAllPHP(kv map[string]string) {
 	if len(kv) == 0 {
@@ -567,12 +590,13 @@ func (s *Stack) setAllPHP(kv map[string]string) {
 }
 
 // Stop stops a service. With the web server, the public links end: they'd
-// lead to a port that's anyone's.
+// lead to a port that's anyone's. (None starts meanwhile: see startTunnel.)
 func (s *Stack) Stop(ctx context.Context, t catalog.Tool) error {
+	defer s.oneService()()
 	if t.Name == "caddy" {
 		s.stopPIDs("tunnel-")
 	}
-	return s.Pause(ctx, t)
+	return s.stop(ctx, t)
 }
 
 // Pause stops one that's started again in a moment.

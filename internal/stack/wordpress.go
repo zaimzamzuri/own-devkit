@@ -207,6 +207,11 @@ func (s *Stack) ImportSQL(ctx context.Context, dbTool, db, file string) error {
 	if err := s.createDatabase(ctx, dbTool, db); err != nil {
 		return err
 	}
+	ctx, done, err := s.whole(ctx) // half a dump in it would be worse than none
+	if err != nil {
+		return err
+	}
+	defer done()
 	bin := filepath.Join(s.ToolDir(dbTool, v), "bin")
 	port := strconv.Itoa(s.portOf(t))
 	var cmd *exec.Cmd
@@ -225,5 +230,6 @@ func (s *Stack) ImportSQL(ctx context.Context, dbTool, db, file string) error {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("the import stopped: %s", lastLines(string(out), 3))
 	}
+	os.Remove(s.cutFile(dbTool, db))
 	return nil
 }

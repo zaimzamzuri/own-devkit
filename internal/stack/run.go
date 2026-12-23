@@ -190,7 +190,17 @@ func (s *Stack) markerDir(name string) string {
 	return filepath.Join(s.DataDir("projects"), siteName(name))
 }
 
+// begun is there from when a setup step's command begins until it has done
+// its work. One that was cut short (OWN DevKit quit, the connection broke) is
+// done again, though the folder that tells it's done is there.
+func (s *Stack) begun(name, unless string) string {
+	return filepath.Join(s.markerDir(name), "begun-"+strings.ReplaceAll(unless, "/", "-"))
+}
+
 func (s *Stack) stepDone(in project.Info, c project.Command) bool {
+	if c.Unless != "" && fileExists(s.begun(in.Name, c.Unless)) {
+		return false
+	}
 	switch c.Unless {
 	case "":
 		return false
@@ -380,14 +390,19 @@ func (s *Stack) runStep(ctx context.Context, in project.Info, c project.Command)
 	}
 	fmt.Fprintf(log, "\n$ %s\n", c.Show)
 	cmd.Stdout, cmd.Stderr = log, log
+	begun := s.begun(in.Name, c.Unless)
+	if c.Unless != "" {
+		os.MkdirAll(filepath.Dir(begun), 0o755)
+		os.WriteFile(begun, nil, 0o644)
+	}
 	err = cmd.Run()
 	log.Close()
 	if err != nil {
 		return fmt.Errorf("%v: %s", err, lastLines(tail(s.projectLog(in.Name, ""), 4096), 3))
 	}
+	os.Remove(begun)
 	switch c.Unless {
 	case "migrated", "bundled":
-		os.MkdirAll(s.markerDir(in.Name), 0o755)
 		os.WriteFile(filepath.Join(s.markerDir(in.Name), c.Unless), nil, 0o644)
 	case ".venv/.own-installed":
 		os.WriteFile(filepath.Join(in.Dir, ".venv", ".own-installed"), nil, 0o644)
@@ -546,11 +561,13 @@ type ProjectState struct {
 	Port    int         `json:"port,omitempty"`
 	// Pending are its setup steps still to do.
 	Pending []string `json:"pending,omitempty"`
+	// Cut: its database's last pull was cut short; saved here is how it was.
+	Cut string `json:"cut,omitempty"`
 }
 
 // ProjectStatus says what of a project runs.
 func (s *Stack) ProjectStatus(in project.Info) ProjectState {
-	st := ProjectState{Procs: []ProcState{}}
+	st := ProjectState{Procs: []ProcState{}, Cut: s.cutShort(in.DBTool, in.Database)}
 	for _, c := range in.Dev {
 		p := ProcState{Name: c.Name, Show: c.Show, Serves: c.Serves, Running: s.pidAlive(procPrefix(in.Name) + c.Name)}
 		st.Running = st.Running || p.Running

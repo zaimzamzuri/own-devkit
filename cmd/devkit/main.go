@@ -105,11 +105,7 @@ func main() {
 	// Quitting leaves what runs running, but not on a drive: that's about to
 	// be unplugged. The tray icon goes when it's safe to.
 	again := false
-	defer func() {
-		if st.OnDrive && !again {
-			ui.Leave()
-		}
-	}()
+	defer func() { ui.Leave(st.OnDrive && !again) }()
 	// After an update: the new program starts, and this one quits.
 	ui.Restart = func() {
 		again = true

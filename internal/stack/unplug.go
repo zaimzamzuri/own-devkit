@@ -10,8 +10,10 @@ import (
 	"github.com/zaimzamzuri/own-devkit/internal/project"
 )
 
-// StopEverything stops every project, its shares, and every service.
+// StopEverything stops every project, its shares, and every service, once
+// what has to be finished first is.
 func (s *Stack) StopEverything(ctx context.Context) {
+	s.Finish()
 	off := false
 	for _, in := range project.Scan(s.Settings().Projects) {
 		s.StopProject(in.Name)

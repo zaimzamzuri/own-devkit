@@ -26,6 +26,7 @@ Projects:
 - **A page that crashes PHP takes nothing else along.** On Windows, each visit to it ended one of the four PHPs that serve pages: after the first, other pages failed now and then, and after the fourth all of them, until the web server started again. Now another takes its place at once.
 - **A project's folder can have any name.** `Café`, `shop (1)` and `商店` couldn't be run or opened from the window; they work now, and a name with no letter an address can have gets an address made for it. Two folders whose names make the same address (`My Shop` and `my-shop`) stopped the web server for every project: now one has the address, and the other says so.
 - **A project that isn't running says so** at its address, and opens there by itself once you press Run. Before, that was the browser's error page.
+- **Quitting in the middle of something leaves nothing broken.** A database that's being pulled or imported is finished first; before, it stayed half filled. An `npm install` or `composer install` that was cut short is done again at the next Run, and so is a database server's first start; before, what they had left passed for whole.
 - **The first page after Run no longer shows an error.** Pages wait until PHP is there. A PHP that doesn't start is said so, and the other projects run.
 - **Switch PHP and your running projects go on with it**, from the window or with `own use php 8.3`. Before, they kept the old version until the web server started again.
 - **pnpm and Yarn projects** run on Node.js 25 and newer, which no longer brings Corepack, and with pnpm 11 and newer.
@@ -35,6 +36,7 @@ Projects:
 - **A plain website in `public/`** (only an `index.html` there) is a project too.
 - **An address with no project** (`typo.localhost`) says so and lists your projects, instead of an empty page.
 - **A public link only ever leads to its own project.** It ends when you stop the web server, and starts again with it. Before, it went on leading to the same port, whatever answered there next. Ending one project's link no longer ends another's whose name begins the same.
+- **A public link is shown once it opens,** up to 20 seconds after you turn it on. Before, it was shown at once, and whoever opened it too early got "not found", for a minute or more.
 - **A WordPress database sent to a server can't give the live site a wrong address.** The copy is checked before it goes, and a phone's or a link's address that a plugin kept is changed along with the project's own. Before, a PHP warning ahead of WordPress's answer, or an address set in `wp-config.php`, could lead it astray.
 
 Ports and services:
