@@ -294,7 +294,10 @@ h2 em { font-style: normal; color: var(--muted); }
 .spec dt { font-weight: 600; margin-bottom: 4px; }
 .spec dd { margin: 0; font-size: .9rem; color: var(--ink-2); }
 @media (max-width: 900px) { .spec { grid-template-columns: repeat(2, minmax(0, 1fr)); } .spec div:nth-child(3) { border-left: 0; padding-left: 0; } .spec div { border-bottom: 1px solid var(--rule); padding-bottom: 14px; } }
-@media (max-width: 520px) { .spec { grid-template-columns: minmax(0, 1fr); } .spec div + div { border-left: 0; padding-left: 0; } }
+.spec.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .spec.five { grid-template-columns: repeat(3, minmax(0, 1fr)); } .spec.five div:nth-child(4) { border-left: 0; padding-left: 0; } .spec.five div { border-bottom: 1px solid var(--rule); padding-bottom: 14px; } }
+@media (max-width: 900px) { .spec.five { grid-template-columns: repeat(2, minmax(0, 1fr)); } .spec.five div:nth-child(4) { border-left: 1px solid var(--rule); padding-left: 18px; } .spec.five div:nth-child(5) { border-left: 0; padding-left: 0; } }
+@media (max-width: 520px) { .spec, .spec.five { grid-template-columns: minmax(0, 1fr); } .spec div + div, .spec.five div:nth-child(4) { border-left: 0; padding-left: 0; } }
 .ticks { list-style: none; margin: 0; padding: 0; }
 .ticks li { position: relative; padding-left: 24px; margin: 0 0 7px; }
 .ticks li::before { content: ""; position: absolute; left: 2px; top: .42em; width: 11px; height: 6px; border-left: 2.2px solid var(--lime-ink); border-bottom: 2.2px solid var(--lime-ink); transform: rotate(-45deg); }
@@ -1003,7 +1006,7 @@ footer a { color: var(--ink); }
         </div>
       </div>
     </div>
-    <dl class="spec">
+    <dl class="spec five">
       <div><dt><span class="on-win">exFAT is fine</span><span class="on-mac">One line sets it up</span></dt><dd><span class="on-win">exFAT has no folder links, so on an exFAT stick the kit uses each tool straight from its versioned folder.</span><span class="on-mac">Give the <a href="#install">installer</a> a folder on the drive. APFS, the Mac's own format, is fine, and so is exFAT, as most USB sticks have it.</span></dd></div>
       <div><dt>Take it out any time</dt><dd><span class="on-win">One button stops everything that runs from the drive and quits, so you can eject it.</span><span class="on-mac">Eject the drive as you always do: OWN DevKit first stops everything that runs from it, and quits.</span></dd></div>
       <div><dt>Git travels too</dt><dd>Git is in the kit; in a portable kit, your Git settings and identity live in <code><span class="on-win">data\git\gitconfig</span><span class="on-mac">data/git/gitconfig</span></code>, not on the computer.</dd></div>

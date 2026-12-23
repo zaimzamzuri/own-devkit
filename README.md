@@ -221,7 +221,7 @@ On Windows, every tool comes from its makers' own downloads, pinned to a SHA-256
 | **Go** | 1.27 · 1.26 | go.dev |
 | **Java** (Temurin JDK) | 25 · 21 · 17 | adoptium.net |
 | **Ruby** | 4.0 · 3.4 | RubyInstaller (rubyinstaller.org), unpacked with 7-Zip's own `7zr` |
-| **MSYS2** (Ruby's compilers) | 2026.11 | msys2.org's GitHub releases; its packages from MSYS2's own repositories, each signature-checked |
+| **MSYS2** (Ruby's compilers) | 2026.12 | msys2.org's GitHub releases; its packages from MSYS2's own repositories, each signature-checked |
 | **Bun** | 1 | github.com/oven-sh/bun |
 | **Deno** | 2 | github.com/denoland/deno |
 | **Composer** | 2 | getcomposer.org |
@@ -232,7 +232,7 @@ On Windows, every tool comes from its makers' own downloads, pinned to a SHA-256
 | **SQLite** (command line) | 3 | sqlite.org |
 | **Adminer** | 6 | github.com/vrana/adminer |
 | **phpMyAdmin** | 5.2 | phpmyadmin.net |
-| **WP-CLI** | 2 | github.com/wp-cli/wp-cli |
+| **WP-CLI** | 3 | github.com/wp-cli/wp-cli |
 | **Xdebug** | 3.5 (PHP 8.5 to 8.1) | xdebug.org |
 | **Mailpit** | 1 | github.com/axllent/mailpit |
 | **Caddy** | 2 | github.com/caddyserver/caddy |
@@ -243,7 +243,7 @@ On Windows, every tool comes from its makers' own downloads, pinned to a SHA-256
 | **VSCodium** | 1 | github.com/VSCodium/vscodium |
 | **Sublime Text** | 4 | sublimetext.com |
 | **Notepad++** | 8 | github.com/notepad-plus-plus |
-| **Neovim** | 0.12 | github.com/neovim/neovim |
+| **Neovim** | 0.13 | github.com/neovim/neovim |
 | **PhpStorm · WebStorm · PyCharm · IntelliJ IDEA · GoLand** | 2026.3 | jetbrains.com (their licences apply) |
 
 The list is made by `tools/catalog-gen` from each project's own release list. Each OWN DevKit release pins what was current when it was made, and newer versions arrive every day through a signed tool list (see [New tool versions between releases](#new-tool-versions-between-releases)).
