@@ -1,11 +1,13 @@
 // The real window on Windows, in GitHub's tests (.github/workflows/ci.yml): light or dark as Windows
 // is, changing with it; the owner's choice, kept when it opens again; the title bar along with the page.
 //   node tools/wintest/window.mjs KITFOLDER [PICTURES]      KITFOLDER has OWN DevKit.exe and portable.txt
+//   node tools/wintest/window.mjs --drive KITFOLDER         on a drive that can be taken out (drive.ps1): quitting there
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-const kit = resolve(process.argv[2]), pics = process.argv[3] && resolve(process.argv[3]);
+const args = process.argv.slice(2), onDrive = args[0] === '--drive' && !!args.shift();
+const kit = resolve(args[0]), pics = args[1] && resolve(args[1]);
 if (!process.env.CI) throw new Error("this changes Windows' own colours: it's for GitHub's machines");
 if (pics) mkdirSync(pics, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -42,7 +44,7 @@ async function open() {
     return d.result?.result?.value;
   };
   await until('the page is ready', () => js("document.querySelectorAll('button').length > 5"));
-  return { js, quit: async () => { ws.close(); p.kill(); await until('it ends', () => win('title') === 'none'); await sleep(1500); } };
+  return { js, over: () => p.exitCode !== null, quit: async () => { ws.close(); p.kill(); await until('it ends', () => win('title') === 'none'); await sleep(1500); } };
 }
 // wears checks the page, its real colours and the title bar.
 async function wears(app, what, look) {
@@ -65,9 +67,33 @@ async function wears(app, what, look) {
   if (pics) win('shot', join(pics, what.replace(/[^a-z]+/gi, '-') + '.png'));
 }
 
+// leaves quits it both ways there are on a drive: with the window's button,
+// and by closing the window when it isn't to stay in the tray.
+async function leaves(how, quit) {
+  const services = ['caddy', 'mariadb', 'mailpit'];
+  console.log(execFileSync(join(kit, 'own.exe'), ['start', ...services], { encoding: 'utf8' }).trim());
+  is(`${how}: they run from the drive`, services.concat('php-cgi').filter((n) => win('from', kit).split(' ').some((p) => p.startsWith(n))).length, 4);
+  const app = await open();
+  is(`${how}: OWN DevKit knows it's on a drive that can be taken out`, await app.js('S.d.onDrive'), true);
+  await quit(app);
+  await until(`${how}: OWN DevKit quits`, app.over, 60000).then(() => is(`${how}: OWN DevKit quits`, 'yes', 'yes'), (e) => is(e.message, 'no', 'yes'));
+  is(`${how}: nothing runs from the drive any more`, win('from', kit), '');
+  await until('the drive is free', () => win('free', kit) === 'free', 15000).catch(() => {});
+  is(`${how}: nothing holds the drive`, win('free', kit), 'free');
+}
+
 try {
   // the page answers questions on this port. (A policy: as an administrator, which GitHub's runner is, the window ignores the variable for it.)
   execFileSync('reg', ['add', 'HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments', '/v', 'OWN DevKit.exe', '/t', 'REG_SZ', '/d', '--remote-debugging-port=9333', '/f']);
+  if (onDrive) {
+    await leaves('its button', (app) => app.js('void leaveDrive()'));
+    await leaves('its X, with the tray off', async (app) => {
+      await app.js("api('POST', '/api/desktop', { tray: false })");
+      win('close');
+    });
+    console.log(bad ? `${bad} BAD` : 'all right');
+    process.exit(bad ? 1 : 0);
+  }
   windowsLight(true);
   let app = await open();
   await wears(app, 'Automatic, Windows light', 'light');

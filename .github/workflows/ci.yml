@@ -36,6 +36,11 @@ jobs:
         run: |
           mkdir w && cp dist/*.exe w/ && touch w/portable.txt
           node tools/wintest/window.mjs w pics
+      # A kit on a virtual disk, which stands in for a USB stick: quitting
+      # stops everything that runs from it, and Windows lets the drive go.
+      - name: A kit on a drive that's taken out
+        shell: powershell
+        run: tools/wintest/drive.ps1
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
@@ -95,9 +100,14 @@ jobs:
           get / -f | grep "hello from $(./current/php/php.exe -r 'echo PHP_VERSION;')"
           ./own.exe use php 8.3 && ./own.exe remove php 8.3 && get / -f | grep "hello from 8.4"
           test "$(ls tools/php | grep -c '^8[.]3')" = 0
-          # one of PHP's four workers dies: every page still comes
-          taskkill //F //PID "$(head -1 run/php-cgi-*-1.pid)"
+          # one of PHP's six workers dies: every page still comes, and another takes its place
+          workers() { powershell -NoProfile -Command "(Get-CimInstance Win32_Process -Filter 'ParentProcessId=$(head -1 run/php-cgi-*.pid)' | Where-Object Name -eq php-cgi.exe).ProcessId" | tr -d '\r'; }
+          test "$(workers | wc -l)" = 6 && taskkill //F //PID "$(workers | head -1)"
           for i in $(seq 1 12); do get / -f | grep "hello from 8.4"; done
+          test "$(workers | wc -l)" = 6
+          # a page may always ask its own site for something: whichever worker is free answers
+          echo '<?php echo file_get_contents("http://127.0.0.1:8088/", false, stream_context_create(["http" => ["header" => "Host: hello.localhost:8088", "timeout" => 5]])) ?: "no answer";' > www/hello/ask.php
+          for i in $(seq 1 24); do get /ask.php -f | grep "hello from 8.4"; done
           # by a public link: the page knows that it's HTTPS, and says the link's address, not its own
           echo '<?php header("Location: http://hello.localhost:8088/next"); echo $_SERVER["HTTPS"] ?? "", " http://hello.localhost:8088/x";' > www/hello/link.php
           node -e 'const f = "settings.json", s = JSON.parse(fs.readFileSync(f)); s.shares = { hello: { port: 18102, public: true } }; fs.writeFileSync(f, JSON.stringify(s))'
