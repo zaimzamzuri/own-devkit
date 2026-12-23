@@ -70,10 +70,10 @@ main() {
   else
     files="https://github.com/$REPO/releases/download/v$version"
     curl -fsSL --retry 3 -o "$tmp/SHA256SUMS" "$files/SHA256SUMS" || stop "couldn't download the list of $NAME $version's files from GitHub."
-    grep -q " $zip\$" "$tmp/SHA256SUMS" || stop "$version is out, but its Mac app is still being made. Try again in half an hour."
+    grep -q "[ *]$zip\$" "$tmp/SHA256SUMS" || stop "$version is out, but its Mac app is still being made. Try again in half an hour."
     curl -fsSL --retry 3 -o "$tmp/$zip" "$files/$zip" || stop "couldn't download $zip from GitHub."
   fi
-  want=$(grep " $zip\$" "$tmp/SHA256SUMS" | cut -d ' ' -f 1)
+  want=$(grep "[ *]$zip\$" "$tmp/SHA256SUMS" | cut -d ' ' -f 1)
   got=$(shasum -a 256 "$tmp/$zip" | cut -d ' ' -f 1)
   if [ ${#want} != 64 ] || [ "$want" != "$got" ]; then stop "the download doesn't match the release's SHA-256 list, so nothing was installed."; fi
   ok "Downloaded, and checked against the release's SHA-256 list"
