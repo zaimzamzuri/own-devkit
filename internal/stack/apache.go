@@ -117,6 +117,9 @@ func apacheConf(a apacheBuild, data, logs string, sites []webSite, workers map[s
 			continue
 		}
 		fmt.Fprintf(&b, "\n# %s\nListen 127.0.0.1:%d\n<VirtualHost 127.0.0.1:%d>\n\tServerName %s\n\tDocumentRoot %s\n", w.Name, w.Apache, w.Apache, w.Host, q(w.Root))
+		if w.First {
+			fmt.Fprintf(&b, "\tProxyFCGISetEnvIf \"true\" SERVER_NAME \"%s\"\n", w.Host) // (see writePHPFirst)
+		}
 		// PHP sees a login header (Authorization) too, as from Caddy
 		front := ""
 		if w.Front {

@@ -20,6 +20,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/zaimzamzuri/own-devkit/internal/catalog"
 	"github.com/zaimzamzuri/own-devkit/internal/files"
@@ -180,6 +181,36 @@ func withEnv(env, set []string) []string {
 	return env
 }
 
+// npmCache is where npm keeps what it downloads for a portable kit: with the
+// rest, unless the kit's drive keeps a file's time to two seconds only, as
+// FAT32 does. There npx, and npm create with it, take their own lock for
+// someone else's and stop, so the computer's temporary folder has it.
+func (s *Stack) npmCache(inKit string) string {
+	s.npmOnce.Do(func() {
+		s.npmDir = inKit
+		// (never /tmp, which other users can write to)
+		if t := os.TempDir(); t != "/tmp" && evenSeconds(s.Root) {
+			s.npmDir = filepath.Join(t, "own-devkit-npm")
+		}
+	})
+	return s.npmDir
+}
+
+func evenSeconds(dir string) bool {
+	f, err := os.CreateTemp(dir, ".own-time-*")
+	if err != nil {
+		return false
+	}
+	f.Close()
+	defer os.Remove(f.Name())
+	odd := time.Unix(1700000001, 0)
+	if os.Chtimes(f.Name(), odd, odd) != nil {
+		return false
+	}
+	fi, err := os.Stat(f.Name())
+	return err == nil && fi.ModTime().Unix() != odd.Unix()
+}
+
 // kitEnv is what a portable kit's terminals and editors are told, for a
 // folder, so the rest of your setup travels too, and nothing stays on the
 // computer: Git's settings (your name and email), Neovim's (and other XDG
@@ -208,7 +239,7 @@ func (s *Stack) kitEnv(dir string) []string {
 		"XDG_DATA_HOME="+at("share"),
 		"XDG_STATE_HOME="+at("state"),
 		"XDG_CACHE_HOME="+at("cache"),
-		"npm_config_cache="+at("cache", "npm"),
+		"npm_config_cache="+s.npmCache(at("cache", "npm")),
 		"COREPACK_HOME="+at("cache", "corepack"),
 		"YARN_GLOBAL_FOLDER="+at("cache", "yarn"),
 		"BUN_INSTALL="+at("bun"),

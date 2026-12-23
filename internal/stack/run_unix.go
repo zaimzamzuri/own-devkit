@@ -50,12 +50,11 @@ func (s *Stack) servePHP(version, dir string, _ int, addr string) error {
 	if err := os.WriteFile(conf, []byte(fpmConf(s.logFile(phpWorker(version, 0)), addr)), 0o644); err != nil {
 		return err
 	}
-	args := append([]string{"-F", "-y", conf, "-c", filepath.Join(dir, "php.ini")}, s.phpFirstArgs(dir)...)
-	return s.spawn(phpWorker(version, 0), []string{
+	return s.spawn(phpWorker(version, 0), append([]string{
 		// two of the Mac's own libraries stop a program that forks, as
 		// PHP-FPM's workers do, unless they're told it's fine
 		"OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES", "PGGSSENCMODE=disable",
-	}, filepath.Join(dir, "php-fpm"), args...)
+	}, s.phpFirstEnv(dir)...), filepath.Join(dir, "php-fpm"), "-F", "-y", conf, "-c", filepath.Join(dir, "php.ini"))
 }
 
 func fpmConf(log, addr string) string {

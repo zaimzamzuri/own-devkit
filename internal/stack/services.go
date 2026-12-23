@@ -283,7 +283,7 @@ func (s *Stack) SetWebPort(port int) error {
 	if port == s.HTTPSPort() {
 		return errors.New("that's the port for HTTPS: pick another, such as 8080")
 	}
-	if listening(port) || keptBack(port) {
+	if !freeNow(port) {
 		said, stop := inUse(port, "", "another web server"+likeIIS)
 		return errors.New(said + ": " + stop + "pick another port")
 	}
@@ -301,7 +301,9 @@ func connects(port int) bool {
 }
 
 // freeNow says whether a program can have a port of 127.0.0.1: nothing
-// listens there, and the system doesn't keep it back.
+// listens there, a frozen program neither (it doesn't answer, but has it),
+// and the system doesn't keep it back. It tries the port for a moment, so
+// only a start asks this, never a look at how things are.
 func freeNow(port int) bool {
 	if listening(port) {
 		return false
@@ -449,7 +451,7 @@ func (s *Stack) start(ctx context.Context, t catalog.Tool) error {
 		return fmt.Errorf("%s is already running", t.Title)
 	}
 	for _, p := range s.ports(t, port) {
-		if listening(p) || keptBack(p) {
+		if !freeNow(p) {
 			return s.portTaken(t, port, p)
 		}
 	}

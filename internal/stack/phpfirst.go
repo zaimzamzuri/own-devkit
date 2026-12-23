@@ -1,14 +1,16 @@
 package stack
 
-// What PHP reads before each page of a project, so that a site works at
-// whatever address it's opened: its own, a phone's on your Wi-Fi, a public
+// What PHP reads before each page of a site that needs it, so that it works
+// at whatever address it's opened: its own, a phone's on your Wi-Fi, a public
 // link's, or its own again on another port.
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
+	"strings"
 )
 
 // siteHeader tells PHP a project's own addresses when it's opened at a
@@ -17,7 +19,7 @@ const siteHeader = "X-OWN-DevKit-Site"
 
 const phpFirst = `<?php
 // Written by OWN DevKit each time the web server starts. PHP reads it before
-// each page of a project; at a project's own address it does nothing.
+// each page of a WordPress site, and of a project that's shared.
 //
 // - A visit that came over HTTPS (through a public link, say) is told as one.
 // - Shared with a phone or by a public link, pages name the address they're
@@ -36,6 +38,7 @@ const phpFirst = `<?php
 	if (!$wp && $own === '' || !preg_match('~^([a-z0-9.-]+|\[[0-9a-f:]+\])(:\d+)?$~iD', $host)) {
 		return;
 	}
+	$_SERVER['SERVER_NAME'] = preg_replace('~:\d+$~D', '', $host);
 	$here = (($_SERVER['HTTPS'] ?? '') === 'on' ? 'https://' : 'http://') . $host;
 	$was = []; // the addresses that aren't this one: shop.localhost => http://shop.localhost
 
@@ -141,22 +144,38 @@ const phpFirst = `<?php
 
 var ownPrepend = regexp.MustCompile(`(?m)^[ \t]*(auto_prepend_file|open_basedir)[ \t]*=[ \t]*"?[^"\s;]`)
 
-// phpFirstArgs have the PHP in dir read that file first: as php.ini would,
-// so a project's own .user.ini goes before it. Not when its php.ini names
-// another one, or keeps PHP to certain folders.
-func (s *Stack) phpFirstArgs(dir string) []string {
-	file := filepath.Join(s.DataDir("php"), "first.php")
-	if ownPrepend.MatchString(readFile(filepath.Join(dir, "php.ini"))) || !fileExists(file) {
-		return nil
-	}
-	return []string{"-d", `auto_prepend_file="` + filepath.ToSlash(file) + `"`}
+// needsFirst says that a site at root needs that file: WordPress, and what's
+// shared. The others' pages begin with their own code, as a debugger, say,
+// expects.
+func needsFirst(root string, shared bool) bool {
+	return shared || fileExists(filepath.Join(root, "wp-includes", "version.php")) || fileExists(filepath.Join(root, "wp", "wp-includes", "version.php"))
 }
 
-// writePHPFirst writes it, before PHP starts.
-func (s *Stack) writePHPFirst() {
+// phpFirstEnv has the PHP in dir read it for those sites: from a folder of
+// settings by site (see writePHPFirst), as php.ini would, so a project's own
+// .user.ini goes before it. Not when its php.ini names another one, or keeps
+// PHP to certain folders.
+func (s *Stack) phpFirstEnv(dir string) []string {
+	if ownPrepend.MatchString(readFile(filepath.Join(dir, "php.ini"))) {
+		return nil
+	}
+	return []string{"PHP_INI_SCAN_DIR=" + filepath.Join(s.DataDir("php"), "sites")}
+}
+
+// writePHPFirst writes both, before PHP starts. PHP knows a site by the
+// name the web server gives it, which is its own at a shared address too.
+func (s *Stack) writePHPFirst(sites []webSite) error {
 	file := filepath.Join(s.DataDir("php"), "first.php")
-	os.MkdirAll(filepath.Dir(file), 0o755)
+	os.MkdirAll(filepath.Join(s.DataDir("php"), "sites"), 0o755)
 	writeIfNew(file, phpFirst)
+	var b strings.Builder
+	b.WriteString("; Written by OWN DevKit each time the web server starts.\n")
+	for _, w := range sites {
+		if w.First {
+			fmt.Fprintf(&b, "\n[HOST=%s]\nauto_prepend_file=\"%s\"\n", w.Host, filepath.ToSlash(file))
+		}
+	}
+	return os.WriteFile(filepath.Join(s.DataDir("php"), "sites", "first.ini"), []byte(b.String()), 0o644)
 }
 
 // ownAddresses are a site's own: the name with its port, for HTTP and

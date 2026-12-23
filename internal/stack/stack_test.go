@@ -227,7 +227,7 @@ func TestCaddyfile(t *testing.T) {
 	if !strings.Contains(c, "trusted_proxies static 127.0.0.1/32 ::1/128") {
 		t.Errorf("the tunnel isn't believed:\n%s", c)
 	}
-	if n := strings.Count(c, "header_up X-OWN-DevKit-Site my-shop.localhost\n"); n != 1 || strings.Count(c, siteHeader) != 1 {
+	if n := strings.Count(c, "header_up X-OWN-DevKit-Site my-shop.localhost\n\t\tenv SERVER_NAME my-shop.localhost\n"); n != 1 || strings.Count(c, siteHeader) != 1 || strings.Count(c, "SERVER_NAME") != 1 {
 		t.Errorf("PHP is told its site's address %d times:\n%s", n, c)
 	}
 	// a page waits for PHP that's just starting (and goes on to the next

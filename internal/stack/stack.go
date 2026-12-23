@@ -65,6 +65,8 @@ type Stack struct {
 
 	socketsOnce sync.Once
 	noSockets   bool // the kit's folder can't have a database's socket (see socketFile)
+	npmOnce     sync.Once
+	npmDir      string // npm's cache for a portable kit (see npmCache)
 }
 
 // Settings are what the owner chose; they're saved in settings.json.

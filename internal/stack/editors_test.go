@@ -110,3 +110,24 @@ func TestKitEnv(t *testing.T) {
 		}
 	}
 }
+
+// On a drive that keeps odd seconds, npm's cache is in the kit; OWN_TEST_FAT
+// is a folder on one that doesn't (FAT32), where npx would stop.
+func TestNPMCache(t *testing.T) {
+	s, _ := OpenAt(t.TempDir(), true)
+	if got := s.npmCache("in the kit"); got != "in the kit" {
+		t.Error("npm's cache is at", got)
+	}
+	if left, _ := filepath.Glob(filepath.Join(s.Root, ".own-time-*")); len(left) != 0 {
+		t.Error("left behind:", left)
+	}
+	if fat := os.Getenv("OWN_TEST_FAT"); fat != "" {
+		s, err := OpenAt(fat, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := s.npmCache("in the kit"); got != filepath.Join(os.TempDir(), "own-devkit-npm") {
+			t.Error("on FAT32, npm's cache is at", got)
+		}
+	}
+}

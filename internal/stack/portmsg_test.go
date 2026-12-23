@@ -75,6 +75,33 @@ func TestPortTakenSaysWhat(t *testing.T) {
 	}
 }
 
+// A frozen program has its port, though it answers nobody once its queue is
+// full: a start must not take the port for free.
+func TestFrozenProgram(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	port := l.Addr().(*net.TCPAddr).Port
+	var queue []net.Conn // (nobody accepts these)
+	defer func() {
+		for _, c := range queue {
+			c.Close()
+		}
+	}()
+	for len(queue) < 5000 {
+		c, err := net.DialTimeout("tcp", l.Addr().String(), 200*time.Millisecond)
+		if err != nil {
+			break
+		}
+		queue = append(queue, c)
+	}
+	if freeNow(port) {
+		t.Errorf("free, with %d in the queue", len(queue))
+	}
+}
+
 // The web server's inner ports are ones that nobody has; a shared project
 // whose port another program has by now moves to the next, and says so.
 func TestFreePorts(t *testing.T) {

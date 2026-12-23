@@ -62,8 +62,7 @@ func listening(port int) bool {
 }
 
 // keptBack says that Windows lets no program have a port, though nothing
-// listens there: Hyper-V, WSL and Docker reserve ranges of them. It tries the
-// port for a moment, so only a start asks this, never a look at how things are.
+// listens there: Hyper-V, WSL and Docker reserve ranges of them.
 func keptBack(port int) bool {
 	l, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(port))
 	if err == nil {

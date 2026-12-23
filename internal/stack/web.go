@@ -31,6 +31,7 @@ type webSite struct {
 	Root  string
 	PHP   string // PHP version, for php
 	NoPHP bool   // it's PHP, and there's none to run it
+	First bool   // PHP reads first.php before its pages (see needsFirst)
 	Proxy int    // its dev server's port, for proxy
 	Share int    // its share port, 0 when it isn't shared
 	Open  bool   // the share port answers on every network
@@ -73,6 +74,7 @@ func (s *Stack) webPlan() []webSite {
 		if sh := shares[in.Name]; sh.Network || sh.Public {
 			w.Share, w.Open = sh.Port, sh.Network
 		}
+		w.First = w.Serve == "php" && needsFirst(w.Root, w.Share > 0)
 		out = append(out, w)
 	}
 	return out
@@ -111,7 +113,9 @@ func (s *Stack) startWeb(dir string, port int) error {
 		}
 	}
 	sort.Strings(versions)
-	s.writePHPFirst()
+	if err := s.writePHPFirst(sites); err != nil {
+		return err
+	}
 	s.stopPIDs(phpProgram) // left by a web server that ended by itself, with the old PHP
 	s.stopPIDs("apache")
 	// Two kits may start in the same moment (when the computer does): the
@@ -311,6 +315,9 @@ func caddyfile(data string, port, https int, sites []webSite, php map[string][]s
 		default:
 			fmt.Fprintf(b, "\troot * %s\n\tencode gzip\n", q(w.Root))
 			if runs {
+				if shared {
+					site += "\t\tenv SERVER_NAME " + w.Host + "\n" // (see writePHPFirst)
+				}
 				b.WriteString(fastCGI(php[w.PHP], site))
 			}
 			b.WriteString("\tfile_server\n")
