@@ -47,7 +47,7 @@ Either line downloads the latest release, checks it against the release's SHA-25
 
 **On a USB stick, for Windows:** take the `portable` zip from [Releases](https://github.com/zaimzamzuri/own-devkit/releases/latest) and unzip it onto the stick. It has a `portable.txt` beside the program, so everything stays in that folder. (`windows-x64` is the same program without that file, to unzip anywhere.)
 
-**On a drive, for Macs:** give the installer a folder on it. The drive must be in the Mac's own format, APFS (Disk Utility can erase a drive to it).
+**On a drive or a USB stick, for Macs:** give the installer a folder on it. The Mac's own format, APFS, is fine, and so is exFAT, as most sticks have it.
 
 ```sh
 curl -fsSL https://zaimzamzuri.my/own-devkit/mac | sh -s -- --portable="/Volumes/My Drive/DevKit"
@@ -162,7 +162,7 @@ One folder that is the whole kit: on your PC or Mac, or on a USB stick that work
 | | |
 |---|---|
 | **Free, and yours** | A portable local web development environment, free and open source: no licence key, no account, no paid tier. Your stack, your way, anywhere: the kit is one folder, and it's yours. |
-| **Portable or installed** | Installed: in your own user folder, no admin, ever. Portable: one folder on a USB stick (exFAT is fine), the same on every PC; or on a drive for your Macs (APFS), the same on every Mac. |
+| **Portable or installed** | Installed: in your own user folder, no admin, ever. Portable: one folder on a USB stick (exFAT is fine), the same on every PC you plug it into; and one from a Mac, the same on every Mac. |
 | **Your editor, in the kit** | VS Code, VSCodium, Sublime Text, Notepad++, Neovim or a JetBrains IDE, with its extensions and settings kept in the kit. Or the editors your PC or Mac has already, found by themselves: VS Code, Cursor, Windsurf, Zed, Sublime Text, the JetBrains ones and more. Projects open with your tools on the editor's PATH. |
 | **In the tray, from sign-in** | Close the window and OWN DevKit stays in the tray, at about 20 MB (in a Mac's menu bar, about 40 MB): backups keep their schedule, and what you run keeps running. It can open by itself when you sign in, too. |
 | **Light and dark** | Automatic, as your system is, or always light or always dark. |
@@ -183,7 +183,7 @@ See what your projects are doing, do anything by typing, and show your work to a
 |---|---|
 | **Pulse** | Visits with status and time, emails caught, PHP warnings with file and line, dev servers' output, live. |
 | **Ctrl+K** | Run, stop, share, publish, back up, switch, open, anything, by typing (⌘K on a Mac). |
-| **Share it** | To your phone on the same Wi-Fi (with a QR code), to your Tailscale devices, or to anyone with a public link through a Cloudflare tunnel: no account, no router settings. Hidden files, such as `.env` and `.git`, are never served. |
+| **Share it** | To your phone on the same Wi-Fi (with a QR code), to your Tailscale devices, or to anyone with a public link through a Cloudflare tunnel: no account, no router settings. A WordPress site's links work there too, with nothing changed in its database. Hidden files, such as `.env` and `.git`, are never served. |
 | **A window and a command line** | OWN DevKit's window for clicking, `own` for typing. Same stack. |
 
 ### <kbd>F7</kbd> Services, databases and debugging
@@ -192,7 +192,7 @@ Databases, mail, a cache and a debugger that run quietly on this computer only, 
 
 | | |
 |---|---|
-| **Services that stay quiet** | MariaDB, PostgreSQL, Mailpit and Caddy run with no window, on 127.0.0.1 only. A port another program holds is spotted and explained. |
+| **Services that stay quiet** | MariaDB, PostgreSQL, Mailpit and Caddy run with no window, on 127.0.0.1 only. A port another program holds is spotted and explained; give a database another one, and your projects' settings follow. |
 | **Your databases, in the browser** | Adminer and phpMyAdmin at `adminer.localhost` and `phpmyadmin.localhost`, already signed in to the kit's MariaDB, MySQL and PostgreSQL; a project's database opens with one click, and a `.sql` dump imports into it. |
 | **A Redis-compatible cache** | Garnet, Microsoft's Redis-compatible store, for caches, queues and sessions; new Laravel projects are pointed at it. |
 | **Mail that never leaves** | PHP's `mail()` goes to Mailpit's inbox in your browser. |
@@ -357,6 +357,8 @@ On a Mac:
 ```
 
 Removing a version deletes its folder; a database's data stays in `data`.
+
+A portable kit keeps all of this in its own folder, also what npm, Composer, pip and the others download. Two things still land on the computer it's plugged into: Go's own usage counters, and, from a stick formatted FAT32, npm's downloads, in the temporary folder.
 
 **To remove OWN DevKit:** in Settings, stop trusting its HTTPS certificate and turn off starting when you sign in, if you had turned them on; turn its tools off PATH; choose **Stop everything** and then **Quit** in the menu of its icon; then delete that folder and the program (`%LOCALAPPDATA%\Programs\OWN DevKit`, or OWN DevKit in Applications). On Windows, your projects are in its `www` folder unless you chose another: move them out first. On a Mac they stay, in `~/Sites`.
 

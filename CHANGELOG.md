@@ -13,34 +13,68 @@
   - It asks for no administrator's password and needs none of Apple's developer tools. Projects live in `~/Sites`, at `NAME.localhost`, and everything else in one folder, `~/.own-devkit`.
   - 21 tools for Apple silicon. PHP and MariaDB have no official builds for Macs, so this repository builds them from their makers' source, on GitHub's own Macs, with a signed statement of where each file was built. New versions arrive by themselves.
   - Projects open in the editors you have, and `.htaccess` files work through the Apache that comes with macOS.
-  - It updates itself with one click, and `--portable=FOLDER` puts a whole kit on a drive.
+  - It updates itself with one click, and `--portable=FOLDER` puts a whole kit on a drive or a USB stick (APFS or exFAT).
   - What's different from Windows: [On a Mac](https://github.com/zaimzamzuri/own-devkit#on-a-mac).
 - **Automatic, light or dark.** The window follows your PC or Mac, or stays light or dark: the button at the top right, or Settings. Your choice is kept now; before, the window was dark again at every start. **If your Windows is light, OWN DevKit opens light from now on.**
 
 **Better on Windows too**
 
+Projects:
+
+- **A shared WordPress works.** Opened on a phone, by a public link, on another port, or as the copy of a live site, its pages and links name the address you opened. Before, WordPress sent the visitor to the address in its database; that stays as it is. Other PHP projects' links follow as well, and know when a visitor came over HTTPS.
+- **A project that isn't running says so** at its address, and opens there by itself once you press Run. Before, that was the browser's error page.
+- **The first page after Run no longer shows an error.** Pages wait until PHP is there. A PHP that doesn't start is said so, and the other projects run.
 - **Switch PHP and your running projects go on with it**, from the window or with `own use php 8.3`. Before, they kept the old version until the web server started again.
+- **pnpm and Yarn projects** run on Node.js 25 and newer, which no longer brings Corepack, and with pnpm 11 and newer.
+- **A new Laravel project knows its own address,** so the links in its emails are right, and its mail goes to Mailpit from the start.
+- **What a page prints bit by bit shows as it comes** (a long job's progress), with Apache too.
+- **With Apache on,** PHP gets the `Authorization` header (REST APIs, WordPress application passwords), and a WordPress without a `.htaccess` has its permalinks.
+- **A plain website in `public/`** (only an `index.html` there) is a project too.
+- **An address with no project** (`typo.localhost`) says so and lists your projects, instead of an empty page.
+- **Ending one project's public link** no longer ends another's whose name begins the same.
+
+Ports and services:
+
+- **When a port is taken, you're told by which program, and one press solves it.** Before, OWN DevKit only guessed ("another MySQL or MariaDB server, perhaps…"); now it says `mysqld.exe on this PC already uses port 3306: stop it, or give MariaDB another port`, with a button that takes a free port and goes on. A port that Windows keeps back for Hyper-V, WSL or Docker is named as that.
+- **Give a database another port and your projects follow.** The ones that use it get the new port in their `.env`, `wp-config.php` or `config.php`, and you're told which.
+- **Nothing stands in the way of the web server.** Its own parts (PHP, Apache) take ports that are free at each start. A project or a shared address whose port another program took meanwhile gets the next free one. Two kits run side by side.
+- **A program that ends as it starts is told at once,** with its own last words. Before, OWN DevKit waited half a minute, or took another program's answer for its own.
+- **The web server starts again in about half the time,** and always finds its port free.
+- **Run and Stop never end another program.** After the computer was restarted, an old process number could belong to something else by then.
+- **`own start`, `stop` and `restart`** take several names: `own start mariadb caddy`. One that runs already is fine, and when one can't start, the others still do.
+
+Versions and tools:
+
 - **The window and `own` in a terminal share one set of settings.** Before, an open window didn't see what a terminal changed, and undid it the next time it saved something itself. Services start and stop one at a time across both, too.
-- **When a port is taken, you're told by which program, and one press solves it.** Before, OWN DevKit only guessed ("another MySQL or MariaDB server, perhaps…"); now it says `mysqld.exe on this PC already uses port 3306: stop it, or give MariaDB another port`, with a button that takes a free port and goes on.
-- **A message about a problem stays until you've read it.** It was gone after four seconds, whatever its length. In a light window on Windows 11, those messages were dark on dark, too.
 - **Removing a version takes all of it.** Removing a PHP that was serving projects stopped halfway on Windows ("Access is denied"); now the web server lets go of it first and goes on with the version in use.
-- **The first page after Run no longer shows an error.** The web server waits until PHP answers. A PHP that doesn't start is said so, and the other projects run.
-- **With Apache on,** PHP gets the `Authorization` header (REST APIs, WordPress application passwords), and a page that sends its output bit by bit arrives bit by bit.
+- **New MariaDB versions arrive between releases**, like the other tools' (since 22 December).
+- **A version its makers have taken away is no dead end.** Many keep only their newest for download. OWN DevKit gets the newest signed tool list then, and adds the version that took its place (not if you've turned the daily look at GitHub off).
+- **Two projects that need the same tool** wait for one download, not two in each other's way.
+- **`wp`** works in the kit's terminals once WP-CLI is in the kit.
+
+Editors:
+
 - **Projects open in the editors your PC has, too.** VS Code, VSCodium, Cursor, Windsurf, Antigravity IDE, Zed, Sublime Text, Notepad++ and the JetBrains ones are found by themselves; pick yours in My kit, Editors. They keep their own settings and extensions. (The advice to add such an editor "as your own build" never worked, and is gone.)
 - **A second project in VS Code gets its own versions.** Opened while VS Code was open already, its terminal had the first project's PHP and Node.js.
 - **Notepad++ opens a project as a folder,** not every file in it.
-- **`wp`** works in the kit's terminals once WP-CLI is in the kit.
-- **A plain website in `public/`** (only an `index.html` there) is a project too.
-- **`own start`, `stop` and `restart`** take several names: `own start mariadb caddy`. One that runs already is fine, and when one can't start, the others still do.
-- **An address with no project** (`typo.localhost`) says so and lists your projects, instead of an empty page.
-- **A portable kit's terminals know `own`**, and the `own` in its `bin` folder works on that kit, not on an installed one.
+
+Portable kits:
+
+- **A kit works in a folder called `own-devkit (1)`**, as a second download is, or `R&D`. npm, Composer and WP-CLI didn't start there.
+- **What npm, Composer, pip, Go and the others download stays in the kit,** not on the computer.
+- **`npx` and `npm create` work on a stick formatted FAT32.** They stopped with "Lock compromised".
+- **Its terminals know `own`**, and the `own` in its `bin` folder works on that kit, not on an installed one.
+
+The window:
+
+- **A message about a problem stays until you've read it.** It was gone after four seconds, whatever its length. In a light window on Windows 11, those messages were dark on dark, too.
 - **An update leaves nothing behind.** Its download is deleted once it's in, and so are those of earlier updates.
-- **New MariaDB versions arrive between releases**, like the other tools' (since 22 December).
-- **A version its makers have taken away is no dead end.** Many keep only their newest for download. OWN DevKit gets the newest signed tool list then, and adds the version that took its place (not if you've turned the daily look at GitHub off).
 
 **Tested**
 
-- On a Mac mini (M1): WordPress with WooCommerce, Laravel, Venturi, Django, Next.js and Go projects made and run; Xdebug stopping at a breakpoint; backups and restores; sharing on the network and by public link; `.htaccess` through Apache; publishing a PHP project and a WordPress to a Project OWN (Open Web Node) server, with the database sent and brought back; a copy of that server's backups, and the WordPress opened from it; the installer, an update, and a portable kit moved to another folder.
+- On a Mac mini (M1) with macOS 27: WordPress with WooCommerce, Laravel, Venturi, Django, Next.js and Go projects made and run; Xdebug stopping at a breakpoint; backups and restores; sharing on the network and by public link; `.htaccess` through Apache; publishing a PHP project and a WordPress to a Project OWN (Open Web Node) server, with the database sent and brought back; a copy of that server's backups, and the WordPress opened from it; the installer, an update, and portable kits on drives formatted APFS, exFAT and FAT32, one moved to another folder and one on a full drive.
+- On GitHub's Macs with macOS 15 and 26: a kit with PHP, MariaDB, PostgreSQL, Node.js and Python, on drives formatted exFAT and FAT32.
+- On Windows 11: a WordPress and a plain PHP project at their own and at shared addresses, with and without Apache; npm, pnpm and Yarn projects on Node.js 24 and 26; ports taken by other programs and kept back by Windows; kits in folders with difficult names.
 
 ## v0.21.1 (2026-12-23)
 

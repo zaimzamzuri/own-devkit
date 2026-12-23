@@ -860,7 +860,7 @@ footer a { color: var(--ink); }
           <div class="on-mac">
           <h3>Your whole setup, on a drive, on any Mac</h3>
           <p>The lab's Mac won't let you install anything. It doesn't need to: OWN DevKit runs from your drive, asks for no administrator's password, and keeps everything in its folder there.</p>
-          <div class="who-cols"><div><h4>You bring</h4><p>A drive in the Mac's own format, APFS.</p></div><div><h4>OWN DevKit does</h4><ul class="ticks"><li>Runs PHP, Node.js, Python and their databases from the drive</li><li>Opens projects in the editor that Mac has, with the kit's tools</li><li>Carries your Git identity in the kit, not on the Mac</li><li>Keeps your projects in the same folder, so they travel too</li></ul></div></div>
+          <div class="who-cols"><div><h4>You bring</h4><p>A drive or a USB stick, formatted APFS or exFAT.</p></div><div><h4>OWN DevKit does</h4><ul class="ticks"><li>Runs PHP, Node.js, Python and their databases from the drive</li><li>Opens projects in the editor that Mac has, with the kit's tools</li><li>Carries your Git identity in the kit, not on the Mac</li><li>Keeps your projects in the same folder, so they travel too</li></ul></div></div>
           <p class="who-on"><b>Turn on</b> Portable kit · Git</p>
           </div>
         </div>
@@ -1004,7 +1004,7 @@ footer a { color: var(--ink); }
       </div>
     </div>
     <dl class="spec">
-      <div><dt><span class="on-win">exFAT is fine</span><span class="on-mac">One line sets it up</span></dt><dd><span class="on-win">exFAT has no folder links, so on an exFAT stick the kit uses each tool straight from its versioned folder.</span><span class="on-mac">Give the <a href="#install">installer</a> a folder on the drive. The drive must be in the Mac's own format, APFS.</span></dd></div>
+      <div><dt><span class="on-win">exFAT is fine</span><span class="on-mac">One line sets it up</span></dt><dd><span class="on-win">exFAT has no folder links, so on an exFAT stick the kit uses each tool straight from its versioned folder.</span><span class="on-mac">Give the <a href="#install">installer</a> a folder on the drive. APFS, the Mac's own format, is fine, and so is exFAT, as most USB sticks have it.</span></dd></div>
       <div><dt>Git travels too</dt><dd>Git is in the kit; in a portable kit, your Git settings and identity live in <code><span class="on-win">data\git\gitconfig</span><span class="on-mac">data/git/gitconfig</span></code>, not on the computer.</dd></div>
       <div><dt>Open in your editor</dt><dd><code>own code</code>, or the button on a project: it opens with the kit's PHP, Node.js and the rest on its PATH.</dd></div>
       <div><dt>Bring your own</dt><dd><span class="on-win">Editors this PC has already are found by themselves: VS Code, Cursor, Windsurf, Antigravity IDE, Zed, Sublime Text, Notepad++ and the JetBrains ones. They keep their own settings.</span><span class="on-mac">Your own PHP, or a nightly Node.js, joins the kit from its folder or archive, and switches like any other version.</span></dd></div>
@@ -1325,7 +1325,7 @@ footer a { color: var(--ink); }
     <div class="go3 on-mac both">
       <div class="go rv"><span class="key">1</span><h3>Terminal</h3><p>Downloads the latest release, checks it against the release's SHA-256 list, puts OWN DevKit in Applications and opens it. The same line updates it, though OWN DevKit updates itself too.</p>
         <div class="ps mac sm"><code>curl -fsSL https://zaimzamzuri.my/own-devkit/mac | sh</code><button class="btn lime sm copy" type="button" data-copy="curl -fsSL https://zaimzamzuri.my/own-devkit/mac | sh">Copy</button></div></div>
-      <div class="go rv"><span class="key">2</span><h3>On a drive of its own</h3><p>Everything in one folder on a drive you carry: OWN DevKit, your tools, databases and projects. The drive must be in the Mac's own format, APFS. Change the folder to yours.</p>
+      <div class="go rv"><span class="key">2</span><h3>On a drive of its own</h3><p>Everything in one folder on a drive or USB stick you carry (APFS or exFAT): OWN DevKit, your tools, databases and projects. Change the folder to yours.</p>
         <div class="ps mac sm"><code>curl -fsSL https://zaimzamzuri.my/own-devkit/mac | sh -s -- --portable=&quot;/Volumes/My Drive/DevKit&quot;</code><button class="btn lime sm copy" type="button" data-copy="curl -fsSL https://zaimzamzuri.my/own-devkit/mac | sh -s -- --portable=&quot;/Volumes/My Drive/DevKit&quot;">Copy</button></div></div>
       <div class="go rv"><span class="key">3</span><h3>A zip</h3><p><code>mac-arm64</code>, to unzip and drag to Applications. macOS blocks an app that came through a browser until you allow it: System Settings, Privacy &amp; Security, <b>Open Anyway</b>.</p>
         <a class="btn" href="https://github.com/zaimzamzuri/own-devkit/releases/latest"><svg class="i"><use href="#i-down"/></svg>Releases</a></div>
@@ -1366,7 +1366,7 @@ footer a { color: var(--ink); }
       <details><summary>Will it touch my existing PHP, Node.js or databases?</summary><div><p>No. It installs into its own folder, puts a tool on PATH only when you switch that on (and puts PATH back exactly when you switch it off), and checks a service's port before starting it, so another database or web server already on 3306 or 80 is left alone. Give OWN DevKit's copy another port instead.</p></div></details>
       <details><summary>Does it need admin rights, WSL or Docker?</summary><div><p>None of them. On Windows it's two programs (<code>OWN DevKit.exe</code> and <code>own.exe</code>) in your user's AppData, or in any folder when portable; the window needs WebView2, which Windows 11 has and Windows 10 gets with Microsoft Edge, and without it opens in your browser. On a Mac it's one app, and it needs none of Apple's developer tools.</p></div></details>
       <details><summary>Does it work on a Mac?</summary><div><p>Yes, on a Mac with Apple silicon (M1 or newer) and macOS 14 or newer: one line in Terminal installs it. It's the same OWN DevKit, as a Mac app with an icon in the menu bar. PHP and MariaDB have no official builds for Macs, so this project builds both from their makers' source on GitHub's own Macs; the other tools are official builds for Apple silicon. Your editors are the ones you have, and <code>.htaccess</code> works through the Apache that comes with macOS. Ruby isn't in the Mac's kit yet: a Ruby project runs with the Ruby you've installed.</p></div></details>
-      <details><summary>How do I make it portable?</summary><div><p>On Windows, use the portable zip, which has a <code>portable.txt</code> next to the program. Everything then lives in that folder: copy it to a USB stick and carry your stack around. exFAT sticks work too. On a Mac, give the installer a folder on a drive (<a href="#install">the line is above</a>); the drive must be in the Mac's own format, APFS. A kit from Windows runs on Windows PCs, and one from a Mac on Macs.</p></div></details>
+      <details><summary>How do I make it portable?</summary><div><p>On Windows, use the portable zip, which has a <code>portable.txt</code> next to the program. Everything then lives in that folder: copy it to a USB stick and carry your stack around. exFAT sticks work too. On a Mac, give the installer a folder on a drive or stick (<a href="#install">the line is above</a>), formatted APFS or exFAT. A kit from Windows runs on Windows PCs, and one from a Mac on Macs.</p></div></details>
       <details><summary>Can I use my own PHP build, or a nightly Node.js?</summary><div><p>Yes: add your own build under a tool's row, or <code>own add-local php 8.4.14-mine D:\Builds\php</code>. It's checked to really be that tool, becomes a version of its own, and switches like any other.</p></div></details>
       <details><summary>Do .htaccess files work?</summary><div><p>Yes: in Settings, Projects, turn on Serve PHP projects with Apache. Caddy stays in front (<code>NAME.localhost</code>, HTTPS, sharing, Pulse) and hands each PHP project to Apache, which reads its <code>.htaccess</code>: WordPress permalinks, rewrite rules and older PHP apps work as on a typical host.</p></div></details>
       <details><summary>Can my projects use HTTPS locally?</summary><div><p>Yes: turn HTTPS on in Settings, and every project also answers at <code>https://NAME.localhost</code>, with a certificate from a certificate authority of the kit's own. Trust that authority once (Windows asks you to confirm, a Mac asks for your password), and the browser shows the padlock; Node.js projects started from OWN DevKit trust it too.</p></div></details>
@@ -1522,7 +1522,7 @@ function kitMac() {
   kitRows(rows);
   const st = [`Opened on ${kit.m}`];
   if (kit.from && kit.from !== kit.d) st.push('The same tools, databases and projects as on the Mac before');
-  st.push('No password asked', 'APFS: versions switched by a link');
+  st.push('No password asked', 'Versions switched by a link');
   $('#kitStatus').innerHTML = st.map((s) => `<span>${esc(s)}</span>`).join('');
 }
 const kitRows = (rows) => { $('#kitTree').innerHTML = rows.map((x, i) => `<li class="${x[0]}" style="animation-delay:${i * 28}ms"><svg aria-hidden="true"><use href="#${ICON[x[0]]}"/></svg><span class="nm">${x[1]}</span><span class="tg${x[3] ? ' lk' : ''}">${x[2]}</span></li>`).join(''); };
@@ -1566,7 +1566,7 @@ const MODES = {
 };
 const MODES_MAC = {
   inst: [['The program', 'OWN DevKit, in Applications'], ['Tools and data', '~/.own-devkit'], ['Projects', '~/Sites, or a folder you choose'], ['Updates', 'one click in the window: it updates and opens again'], ['Admin rights', 'none, ever']],
-  port: [['The program', 'in a folder on your drive, with portable.txt beside it'], ['Tools and data', 'in that same folder'], ['Projects', 'in that folder too, so they travel with it'], ['The drive', "in the Mac's own format, APFS"], ['Admin rights', 'none, ever']],
+  port: [['The program', 'in a folder on your drive, with portable.txt beside it'], ['Tools and data', 'in that same folder'], ['Projects', 'in that folder too, so they travel with it'], ['The drive', 'APFS, or exFAT as most USB sticks have it'], ['Admin rights', 'none, ever']],
 };
 let mode = 'inst';
 function modeDraw(m) {

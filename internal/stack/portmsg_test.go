@@ -39,6 +39,9 @@ func TestPortTakenSaysWhat(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		more, _ = os.Executable()
 		who = filepath.Base(more)
+		if runtime.GOOS == "windows" {
+			more, _ = filepath.EvalSymlinks(more) // written out, not RUNNER~1
+		}
 	}
 	more = " (" + more + ")"
 	if runtime.GOOS == "darwin" && !filepath.IsAbs(os.Args[0]) {
